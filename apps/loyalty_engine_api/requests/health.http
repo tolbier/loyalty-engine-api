@@ -27,3 +27,30 @@ Accept: */*
 # `docker compose start --wait postgres`.
 GET {{baseUrl}}/api/health
 Accept: application/vnd.api+json
+
+### CORS: allowed origin
+# Start the server with CORS_ALLOWED_ORIGINS=http://localhost:3000 for the CORS
+# requests. Expected: 200 with access-control-allow-origin: http://localhost:3000
+# and vary: origin.
+GET {{baseUrl}}/api/health
+Origin: http://localhost:3000
+
+### CORS: origin that is not allowed
+# Expected: 200 without access-control-allow-origin.
+GET {{baseUrl}}/api/health
+Origin: https://other.example
+
+### CORS: preflight from an allowed origin
+# Expected: 200 with access-control-allow-origin, access-control-allow-methods
+# GET,POST, and access-control-allow-headers accept,content-type.
+OPTIONS {{baseUrl}}/api/health
+Origin: http://localhost:3000
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: content-type
+
+### CORS: preflight for a header that is not allowed
+# Expected: 200 without access-control-allow-origin.
+OPTIONS {{baseUrl}}/api/health
+Origin: http://localhost:3000
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization

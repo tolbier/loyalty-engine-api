@@ -1,0 +1,78 @@
+defmodule LoyaltyEngineApi.CorsTest do
+  use LoyaltyEngineApi.ConnCase, async: true
+
+  @moduletag :http
+
+  import Mox
+
+  alias LoyaltyEngine.Health.DatabaseCheckerMock
+
+  # The test configuration allows only this fictitious origin.
+  @allowed_origin "https://client.test"
+  @other_origin "https://other.test"
+
+  setup do
+    stub(DatabaseCheckerMock, :check, fn _time_limit_ms -> :ok end)
+    :ok
+  end
+
+  test "[RM_3_2] allows a configured origin", %{conn: conn} do
+    conn = conn |> put_req_header("origin", @allowed_origin) |> get(~p"/api/health")
+
+    assert conn.status == 200
+    assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
+    assert get_resp_header(conn, "access-control-allow-credentials") == []
+  end
+
+  test "[RM_3_2] gives no CORS permission to an origin that is not configured", %{conn: conn} do
+    conn = conn |> put_req_header("origin", @other_origin) |> get(~p"/api/health")
+
+    assert conn.status == 200
+    assert get_resp_header(conn, "access-control-allow-origin") == []
+  end
+
+  test "[RM_3_2] answers a preflight request from a configured origin", %{conn: conn} do
+    conn = preflight(conn, @allowed_origin, "POST", "accept, content-type")
+
+    assert conn.status == 200
+    assert conn.halted
+    assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
+    assert allowed(conn, "access-control-allow-methods") == ["GET", "POST"]
+    assert allowed(conn, "access-control-allow-headers") == ["accept", "content-type"]
+    assert get_resp_header(conn, "access-control-allow-credentials") == []
+  end
+
+  test "[RM_3_2] gives no preflight permission to an origin that is not configured", %{conn: conn} do
+    conn = preflight(conn, @other_origin, "GET", "accept")
+
+    assert get_resp_header(conn, "access-control-allow-origin") == []
+  end
+
+  test "[RM_3_2] gives no preflight permission for a method that is not allowed", %{conn: conn} do
+    conn = preflight(conn, @allowed_origin, "DELETE", "accept")
+
+    assert get_resp_header(conn, "access-control-allow-origin") == []
+  end
+
+  test "[RM_3_2] gives no preflight permission for a header that is not allowed", %{conn: conn} do
+    conn = preflight(conn, @allowed_origin, "GET", "authorization")
+
+    assert get_resp_header(conn, "access-control-allow-origin") == []
+  end
+
+  defp preflight(conn, origin, method, headers) do
+    conn
+    |> put_req_header("origin", origin)
+    |> put_req_header("access-control-request-method", method)
+    |> put_req_header("access-control-request-headers", headers)
+    |> options(~p"/api/health")
+  end
+
+  defp allowed(conn, header) do
+    conn
+    |> get_resp_header(header)
+    |> Enum.flat_map(&String.split(&1, ","))
+    |> Enum.map(&String.trim/1)
+    |> Enum.sort()
+  end
+end

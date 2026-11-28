@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.HealthTest do
 
   alias LoyaltyEngine.Health
   alias LoyaltyEngine.Health.DatabaseCheckerMock
+  alias LoyaltyEngine.Infrastructure.Config
 
   setup :verify_on_exit!
 
@@ -22,8 +23,9 @@ defmodule LoyaltyEngine.HealthTest do
     assert Health.check_readiness() == {:error, :unavailable}
   end
 
-  test "[RM_3_1] passes the configured readiness time limit to the adapter" do
-    expect(DatabaseCheckerMock, :check, fn 2_000 -> :ok end)
+  test "[RM_3_2] passes the configured readiness time limit to the adapter" do
+    time_limit_ms = Config.fetch!(Health, :readiness_time_limit_ms)
+    expect(DatabaseCheckerMock, :check, fn ^time_limit_ms -> :ok end)
 
     assert Health.check_readiness() == :ok
   end

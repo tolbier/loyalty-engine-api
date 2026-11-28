@@ -334,8 +334,8 @@ is no frontend client planned.
 | `PGUSER` | Development, test | `postgres` |
 | `PGPASSWORD` | Development, test | `postgres` |
 | `PORT` | All | `4000` |
-| `HEALTH_CHECK_TIMEOUT_MS` | All | `2000`, added in step 3.1 (D8) |
-| `CORS_ALLOWED_ORIGINS` | All | No allowed origins |
+| `HEALTH_CHECK_TIMEOUT_MS` | Development, production | `2000`, added in step 3.1 (D8); fixed to `2000` in test |
+| `CORS_ALLOWED_ORIGINS` | Development, production | No allowed origins; fixed to `https://client.test` in test |
 | `DATABASE_URL` | Production | Startup fails |
 | `SECRET_KEY_BASE` | Production | Startup fails |
 
@@ -367,6 +367,24 @@ is no frontend client planned.
 - Browser credentials, such as cookies, are not allowed.
 - Step 6.3 decides the idempotency key header, which must then be added to the
   allowed headers.
+
+Step 3.2 implemented it as follows:
+
+- The `Corsica` library applies the policy, as a plug in the endpoint before the
+  router. It handles preflight requests and the `Vary` header, so the project
+  does not reimplement them. A custom plug was the alternative.
+- `LoyaltyEngineApi.Cors`, next to the endpoint, holds the plug options and
+  checks each origin on each request through a `{module, function, args}`
+  origin, because the endpoint plugs are initialized at compile time in
+  production.
+- `runtime.exs` validates `CORS_ALLOWED_ORIGINS` with `URI.parse/1`: each origin
+  needs an `http` or `https` scheme, a host, a valid port, and no path. A set
+  but empty value allows no origin.
+- The test environment ignores `CORS_ALLOWED_ORIGINS` and always allows the
+  fictitious `https://client.test`, so the tests do not depend on the shell.
+- An invalid preflight request gets `200` without CORS headers, so the browser
+  rejects it. A request from an origin that is not allowed gets no
+  `vary: origin` header; this must be reviewed once responses can be cached.
 
 ### Invalid values
 
@@ -500,6 +518,11 @@ local projects also use, and which had to be created by hand.
 - Development no longer sets `show_sensitive_data_on_connection_error`.
 - The configuration is tested by evaluating `runtime.exs` with
   `Config.Reader.read!/2`.
+- Since step 3.2, the test environment uses fixed values for the settings that
+  only tune behavior, `CORS_ALLOWED_ORIGINS` and `HEALTH_CHECK_TIMEOUT_MS`, and
+  ignores those variables. A developer's `.envrc` therefore cannot change test
+  results. Tests still read the `PG*` variables, because they need the local
+  database.
 
 **Reason.** One place reads the connection, and testing the file checks the real
 configuration without a module that only exists for it. A volume per project

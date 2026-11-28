@@ -107,16 +107,6 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_3_1] uses a readiness time limit of 2000 ms when HEALTH_CHECK_TIMEOUT_MS is unset" do
-    assert health_config(:test)[:readiness_time_limit_ms] == 2_000
-  end
-
-  test "[RM_3_1] reads the readiness time limit from HEALTH_CHECK_TIMEOUT_MS" do
-    System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
-
-    assert health_config(:test)[:readiness_time_limit_ms] == 500
-  end
-
   test "[RM_3_1] reads HEALTH_CHECK_TIMEOUT_MS in production" do
     put_production_env()
     System.put_env("HEALTH_CHECK_TIMEOUT_MS", "1500")
@@ -124,13 +114,29 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     assert health_config(:prod)[:readiness_time_limit_ms] == 1_500
   end
 
+  test "[RM_3_2] uses a readiness time limit of 2000 ms in development when HEALTH_CHECK_TIMEOUT_MS is unset" do
+    assert health_config(:dev)[:readiness_time_limit_ms] == 2_000
+  end
+
+  test "[RM_3_2] reads the development readiness time limit from HEALTH_CHECK_TIMEOUT_MS" do
+    System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
+
+    assert health_config(:dev)[:readiness_time_limit_ms] == 500
+  end
+
+  test "[RM_3_2] uses a fixed readiness time limit of 2000 ms in test, whatever HEALTH_CHECK_TIMEOUT_MS holds" do
+    System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
+
+    assert health_config(:test)[:readiness_time_limit_ms] == 2_000
+  end
+
   for value <- ["", "0", "-1", "abc", "2000ms"] do
-    test "[RM_3_1] rejects #{inspect(value)} as HEALTH_CHECK_TIMEOUT_MS naming the variable" do
+    test "[RM_3_2] rejects #{inspect(value)} as HEALTH_CHECK_TIMEOUT_MS naming the variable" do
       System.put_env("HEALTH_CHECK_TIMEOUT_MS", unquote(value))
 
       assert_raise RuntimeError,
                    "environment variable HEALTH_CHECK_TIMEOUT_MS must be a positive integer",
-                   fn -> health_config(:test) end
+                   fn -> health_config(:dev) end
     end
   end
 

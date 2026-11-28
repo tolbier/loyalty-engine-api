@@ -81,12 +81,15 @@ is set:
 | `PGPASSWORD` | Development, test, and Docker Compose | `postgres` |
 | `PORT` | API | `4000` |
 | `HEALTH_CHECK_TIMEOUT_MS` | Health check time limit | `2000` |
+| `CORS_ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma-separated | None |
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
 `DATABASE_URL` and `SECRET_KEY_BASE`, and reads `POOL_SIZE` (`10` when unset).
-An invalid port, pool size, or health check time limit stops startup.
+An invalid port, pool size, health check time limit, or CORS origin stops
+startup. Tests ignore `HEALTH_CHECK_TIMEOUT_MS` and `CORS_ALLOWED_ORIGINS` and
+use fixed values, so your `.envrc` does not change their results.
 
 PostgreSQL is published only on `127.0.0.1`.
 

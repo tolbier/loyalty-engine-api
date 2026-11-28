@@ -21,9 +21,50 @@ end
 
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: read_port.("PORT", "4000")]
 
-config :loyalty_engine, LoyaltyEngine.Health,
-  readiness_time_limit_ms:
-    read_integer.("HEALTH_CHECK_TIMEOUT_MS", "2000", &(&1 > 0), "a positive integer")
+# An allowed CORS origin is exact: http or https, a host, and an optional port,
+# without a path. Wildcards are not allowed.
+valid_origin? = fn origin ->
+  case URI.parse(origin) do
+    %URI{scheme: scheme, host: host, port: port, path: nil, query: nil, fragment: nil}
+    when scheme in ["http", "https"] and is_binary(host) and host != "" and port in 1..65_535 ->
+      true
+
+    _invalid ->
+      false
+  end
+end
+
+# Reads a comma-separated list of CORS origins, using the default only when the
+# variable is unset. An empty value allows no origin.
+read_origins = fn variable, default ->
+  origins =
+    case System.get_env(variable, default) do
+      "" -> []
+      value -> value |> String.split(",") |> Enum.map(&String.trim/1)
+    end
+
+  if Enum.all?(origins, valid_origin?) do
+    origins
+  else
+    raise "environment variable #{variable} must be a comma-separated list of origins " <>
+            "such as https://app.example.com, without paths or wildcards"
+  end
+end
+
+# Tests use fixed values for settings that only tune behavior, whatever the
+# shell defines, so a developer's .envrc cannot change their results. The PG*
+# variables are still read, because tests need the local database.
+{allowed_origins, readiness_time_limit_ms} =
+  if config_env() == :test do
+    {["https://client.test"], 2_000}
+  else
+    {read_origins.("CORS_ALLOWED_ORIGINS", ""),
+     read_integer.("HEALTH_CHECK_TIMEOUT_MS", "2000", &(&1 > 0), "a positive integer")}
+  end
+
+config :loyalty_engine_api, LoyaltyEngineApi.Cors, allowed_origins: allowed_origins
+
+config :loyalty_engine, LoyaltyEngine.Health, readiness_time_limit_ms: readiness_time_limit_ms
 
 # Local database connection. Production uses DATABASE_URL instead.
 if config_env() in [:dev, :test] do

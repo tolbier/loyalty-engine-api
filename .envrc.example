@@ -10,3 +10,6 @@ export PGPASSWORD=postgres
 
 # Time limit of the health check, in milliseconds.
 # export HEALTH_CHECK_TIMEOUT_MS=2000
+
+# Exact browser origins allowed by CORS, comma-separated. None when unset.
+# export CORS_ALLOWED_ORIGINS=http://localhost:3000

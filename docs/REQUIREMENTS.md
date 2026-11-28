@@ -85,7 +85,7 @@ steps meet their own acceptance criteria in their tickets.
 
 - [x] **3.1** Implement `GET /api/health` test first, with an API integration
   test and no secrets or internal diagnostics in the response.
-- [ ] **3.2** Configure local CORS test first, according to step 1.3.
+- [x] **3.2** Configure local CORS test first, according to step 1.3.
 
 Acceptance: the endpoint returns the agreed JSON and status, and only the
 configured origins are allowed by CORS.

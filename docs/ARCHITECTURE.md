@@ -96,6 +96,7 @@ The HTTP application follows the same layout rules as the domain:
 ```text
 apps/loyalty_engine_api/lib/loyalty_engine_api/
   application.ex, endpoint.ex, router.ex   OTP and Phoenix entry points
+  cors.ex                                  CORS policy of the endpoint
   health/controller.ex                     one folder per capability
   json_api/error_json.ex                   shared JSON:API representation
 apps/loyalty_engine_api/requests/
@@ -147,22 +148,44 @@ flowchart LR
   through `Mox.stub_with/2`. The Ecto adapter is also tested directly against
   the PostgreSQL test database.
 
+### CORS
+
+`LoyaltyEngineApi.Cors` defines the policy of
+[D9](DECISIONS.md#d9-configure-through-environment-variables-and-restrict-cors),
+and the `Corsica` plug applies it in the endpoint, before the router.
+
+```mermaid
+flowchart LR
+  Browser[Browser client] -->|Origin| Corsica[Corsica plug]
+  Corsica -->|allowed_origin?/2| Cors[LoyaltyEngineApi.Cors]
+  Cors -->|reads| Config[CORS_ALLOWED_ORIGINS from runtime.exs]
+  Corsica -->|preflight: halts and answers| Browser
+  Corsica -->|other requests| Router
+```
+
+- Origins come from `CORS_ALLOWED_ORIGINS` and are checked on each request. No
+  origin is allowed unless it is configured.
+- Allowed origins may use `GET` and `POST`, send `Accept` and `Content-Type`,
+  and make preflight requests. Browser credentials are not allowed.
+- An origin that is not allowed, or a preflight for another method or header,
+  gets no CORS headers.
+- CORS belongs to the HTTP adapter and needs no domain port.
+
 ### Configuration
 
 `.tool-versions` pins Erlang/OTP 29.1.2 and Elixir 1.20.5, and both
 applications require Elixir `~> 1.20`. The configuration follows
 [D9](DECISIONS.md#d9-configure-through-environment-variables-and-restrict-cors)
-and [D11](DECISIONS.md#d11-apply-the-local-configuration), except for CORS,
-which is not configured.
+and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 
 ```mermaid
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
-  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS| Runtime[config/runtime.exs]
+  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
-  Runtime --> Endpoint[loyalty_engine_api: endpoint]
+  Runtime --> Endpoint[loyalty_engine_api: endpoint and CORS]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
 ```
@@ -171,9 +194,13 @@ flowchart LR
   Defaults apply only when a variable is unset.
 - Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
   `POOL_SIZE`, `10` when unset.
-- Every environment reads `HEALTH_CHECK_TIMEOUT_MS`, `2000` when unset.
-- An invalid `PORT`, `PGPORT`, `POOL_SIZE`, or `HEALTH_CHECK_TIMEOUT_MS` stops
-  startup with an error that names the variable and contains no values.
+- Development and production read `HEALTH_CHECK_TIMEOUT_MS`, `2000` when
+  unset, and `CORS_ALLOWED_ORIGINS`, with no origin when unset. The test
+  environment ignores both and uses `2000` and `https://client.test`, so a
+  developer's `.envrc` cannot change test results.
+- An invalid `PORT`, `PGPORT`, `POOL_SIZE`, `HEALTH_CHECK_TIMEOUT_MS`, or
+  `CORS_ALLOWED_ORIGINS` stops startup with an error that names the variable
+  and contains no values.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
@@ -189,7 +216,7 @@ conventions test also checks that every controller has a requests file (D14).
 | --- | --- |
 | `:unit` | Health facade with Mox, `Infrastructure.Config`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | Ecto database checker against PostgreSQL |
-| `:http` | Health controller, error rendering |
+| `:http` | Health controller, error rendering, CORS |
 
 ## Planned design
 
@@ -265,16 +292,6 @@ flowchart LR
 A controller validates the shape of the request, calls a facade, and renders the
 result. The domain returns its own results, without HTTP statuses or JSON:API
 structures.
-
-### CORS
-
-[D9](DECISIONS.md#d9-configure-through-environment-variables-and-restrict-cors)
-defines the CORS rules.
-
-- `CORS_ALLOWED_ORIGINS` lists the allowed origins. No origin is allowed unless
-  it is configured.
-- A wildcard or a malformed origin stops the application at startup.
-- CORS belongs to the HTTP adapter and needs no domain port.
 
 ### Dependency injection
 
