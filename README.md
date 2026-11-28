@@ -34,12 +34,11 @@ justifies them.
 ## Run
 
 The scaffold needs Erlang/OTP 29.1.2 and Elixir 1.20.5, pinned in
-`.tool-versions` (`asdf install` installs them with the asdf plugins), Docker
-with Compose, and the external `pgdata` volume (create it once with
-`docker volume create pgdata` if it is missing).
+`.tool-versions` (`asdf install` installs them with the asdf plugins), and
+Docker with Compose. From a clean checkout, run:
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 mix setup
 mix test
 mix phx.server
@@ -52,8 +51,33 @@ boundaries, run:
 mix compile --force --warnings-as-errors
 ```
 
-The server listens on `http://localhost:4000`. The database connection is
-currently set in `config/`; it does not read the variables in `.envrc` yet.
+The server listens on `http://localhost:4000`.
+
+## Configuration
+
+The local defaults need no setup. A variable replaces its default only when it
+is set:
+
+| Variable | Used by | Default |
+| --- | --- | --- |
+| `PGHOST` | Development and test | `localhost` |
+| `PGPORT` | Development, test, and Docker Compose | `5432` |
+| `PGUSER` | Development, test, and Docker Compose | `postgres` |
+| `PGPASSWORD` | Development, test, and Docker Compose | `postgres` |
+| `PORT` | API | `4000` |
+
+To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
+with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
+Compose only sees the variables of the shell that runs it. Production requires
+`DATABASE_URL` and `SECRET_KEY_BASE`. An invalid port stops startup.
+
+PostgreSQL is published only on `127.0.0.1`.
+
+> [!WARNING]
+> PostgreSQL sets `PGUSER` and `PGPASSWORD` only when it initializes an empty
+> volume. Changing them later does not change the credentials of an existing
+> `postgres_data` volume. Change them inside PostgreSQL, or remove the volume
+> with `docker compose down -v`, which deletes all its local data.
 
 Once the health endpoint is implemented, this request will return a successful
 JSON:API response when the API can query PostgreSQL:

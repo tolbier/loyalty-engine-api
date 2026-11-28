@@ -78,10 +78,29 @@ agreed in [D4](DECISIONS.md#d4-follow-jsonapi-and-postpone-openapi).
 ### Configuration
 
 `.tool-versions` pins Erlang/OTP 29.1.2 and Elixir 1.20.5, and both
-applications require Elixir `~> 1.20`. Development and test hardcode the
-database connection and do not read the `PG*` variables. `PORT` is read in every
-environment. Production requires `DATABASE_URL` and `SECRET_KEY_BASE`. Docker
-Compose publishes PostgreSQL on every interface. CORS is not configured.
+applications require Elixir `~> 1.20`. The configuration follows
+[D9](DECISIONS.md#d9-configure-through-environment-variables-and-restrict-cors)
+and [D11](DECISIONS.md#d11-apply-the-local-configuration), except for CORS,
+which is not configured.
+
+```mermaid
+flowchart LR
+  Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
+  Env -->|PG* and PORT| Runtime[config/runtime.exs]
+  Env -->|PG*| Compose[Docker Compose]
+  Runtime --> Repo[loyalty_engine: Repo]
+  Runtime --> Endpoint[loyalty_engine_api: endpoint]
+  Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
+  Repo --> DB
+```
+
+- Development and test read `PGHOST`, `PGPORT`, `PGUSER`, and `PGPASSWORD`.
+  Defaults apply only when a variable is unset.
+- Production requires `DATABASE_URL` and `SECRET_KEY_BASE`.
+- An invalid `PORT` or `PGPORT` stops startup with an error that names the
+  variable and contains no values.
+- Docker Compose has a health check and publishes PostgreSQL only on the
+  loopback address.
 
 ## Planned design
 
@@ -171,28 +190,15 @@ flowchart LR
 The facade has no use case and calls the injected port directly. The target time
 limit of the check is two seconds, including the wait for a connection.
 
-### Environment and CORS
+### CORS
 
 [D9](DECISIONS.md#d9-configure-through-environment-variables-and-restrict-cors)
-defines the variables, their defaults, and the CORS rules.
+defines the CORS rules.
 
-```mermaid
-flowchart LR
-  Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
-  Env --> Config[Application configuration]
-  Env --> Compose[Docker Compose]
-  Defaults[Local defaults] --> Config
-  Config --> Domain[loyalty_engine: Repo]
-  Config --> API[loyalty_engine_api: endpoint and CORS]
-  Compose -->|127.0.0.1 only| DB[(Local PostgreSQL)]
-```
-
-- Local defaults apply when a variable is unset. Production secrets and the
-  database URL have no defaults.
-- Invalid ports or CORS origins stop the application at startup, with an error
-  that names the variable and shows no secrets.
-- CORS belongs to the HTTP adapter and needs no domain port. No origin is
-  allowed unless it is configured.
+- `CORS_ALLOWED_ORIGINS` lists the allowed origins. No origin is allowed unless
+  it is configured.
+- A wildcard or a malformed origin stops the application at startup.
+- CORS belongs to the HTTP adapter and needs no domain port.
 
 ### Dependency injection
 

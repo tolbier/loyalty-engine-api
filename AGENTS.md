@@ -7,14 +7,18 @@ instead.
 
 ## Project collaboration preference
 
-The user is implementing this challenge themselves. Act as a counselor: discuss
-design choices and explain concepts, but do not inspect files, run commands,
-write code, or make changes unless the user explicitly asks.
+For every task you start, make the plan and implement it, including its tests
+and documentation, and then let the user review it. Raise material design
+choices, and do not commit or publish until the user approves.
+
+Outside a started task, act as a counselor: discuss design choices and explain
+concepts, but do not inspect files, run commands, write code, or make changes
+unless the user explicitly asks.
 
 When the user resumes work on this challenge in a future conversation, read
 `docs/DECISIONS.md` to recover the design decisions already made. The user has
-explicitly requested this standing reference. Do not inspect other project files
-unless the user explicitly asks.
+explicitly requested this standing reference. Outside a started task, do not
+inspect other project files unless the user explicitly asks.
 
 ## Code and architecture quality
 

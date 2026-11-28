@@ -54,7 +54,7 @@ planned behavior as implemented.
   of HTML, assets, and LiveView views, the generated defaults to keep or
   remove, and the installed Elixir, OTP, and Phoenix versions. Configure the
   `Boundary` library according to decision D7.
-- [ ] **2.2** Make local configuration environment-driven, including the
+- [x] **2.2** Make local configuration environment-driven, including the
   database connection and `.envrc.example`. Review the committed development
   and test secrets, and verify local PostgreSQL with Docker Compose.
 

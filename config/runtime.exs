@@ -2,13 +2,29 @@ import Config
 
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
-# system starts, so it is typically used to load production configuration
+# system starts, so it is typically used to load configuration
 # and secrets from environment variables or elsewhere. Do not define
 # any compile-time configuration in here, as it won't be applied.
-# The block below contains prod specific runtime configuration.
 
-config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
-  http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+# Reads a port from an environment variable, using the default only when it is
+# unset. The error names the variable and never includes any value.
+read_port = fn variable, default ->
+  case Integer.parse(System.get_env(variable, default)) do
+    {port, ""} when port in 1..65_535 -> port
+    _invalid -> raise "environment variable #{variable} must be an integer between 1 and 65535"
+  end
+end
+
+config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: read_port.("PORT", "4000")]
+
+# Local database connection. Production uses DATABASE_URL instead.
+if config_env() in [:dev, :test] do
+  config :loyalty_engine, LoyaltyEngine.Repo,
+    hostname: System.get_env("PGHOST", "localhost"),
+    port: read_port.("PGPORT", "5432"),
+    username: System.get_env("PGUSER", "postgres"),
+    password: System.get_env("PGPASSWORD", "postgres")
+end
 
 if config_env() == :prod do
   database_url =

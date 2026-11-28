@@ -1,13 +1,9 @@
 import Config
 
-# Configure your database
+# Configure your database. The connection is set in config/runtime.exs.
 config :loyalty_engine, LoyaltyEngine.Repo,
-  username: "postgres",
-  password: "postgres",
-  hostname: "localhost",
   database: "loyalty_engine_dev",
   stacktrace: true,
-  show_sensitive_data_on_connection_error: true,
   pool_size: 10
 
 # For development, we enable code reloading. Debug error pages stay disabled so
@@ -19,6 +15,7 @@ config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
   check_origin: false,
   code_reloader: true,
   debug_errors: false,
+  # Local use only. Never reuse this value in production.
   secret_key_base: "Db9LYBwm1PZoJ63PGtrCyKWP7j8eLwbETAsHnImocRXKypmC+x3s3D+vbDZ7Rp7z"
 
 # ## SSL Support

@@ -410,3 +410,58 @@ clients receive.
   enforce them. The quality gate of D6 must keep that option.
 - Parsing of `application/vnd.api+json` request bodies must be verified when an
   endpoint receives them.
+
+## D11. Apply the local configuration
+
+**Context.** Step 2.2 implements the variables and local safety rules of D9.
+Docker Compose used the external volume `pgdata`, which containers of other
+local projects also use, and which had to be created by hand.
+
+**Decision.**
+
+- `config/runtime.exs` reads the `PG*` variables in development and test.
+  `dev.exs` and `test.exs` keep the database names and the remaining options.
+- A function in `runtime.exs` validates `PORT` in every environment, and
+  `PGPORT` in development and test. A port must be a whole integer from 1 to
+  65535. The error names the variable and contains no values.
+- A default applies only when a variable is unset. An empty port is invalid,
+  and other empty variables are passed as they are. Docker Compose uses the
+  `${VAR-default}` form to behave in the same way.
+- Docker Compose manages its own `postgres_data` volume.
+- Docker Compose has a TCP health check, and the documented command waits for
+  it with `docker compose up -d --wait`.
+- Development no longer sets `show_sensitive_data_on_connection_error`.
+- The configuration is tested by evaluating `runtime.exs` with
+  `Config.Reader.read!/2`.
+
+**Reason.** One place reads the connection, and testing the file checks the real
+configuration without a module that only exists for it. A volume per project
+avoids sharing data and credentials, and works in a clean checkout. Waiting for
+the health check prevents `mix setup` from running before PostgreSQL accepts
+connections. Connection errors must not show sensitive data.
+
+**Consequences.**
+
+- The new volume starts empty. Data in the previous `pgdata` volume is not
+  migrated or deleted.
+- The configuration tests change environment variables, so they do not run
+  asynchronously.
+- Connection errors in development show less detail.
+- Docker Compose does not validate `PGPORT` with the same rules and reports its
+  own errors.
+
+## D12. The assistant implements started tasks
+
+**Context.** Section 10 of the brief says that the learner writes the
+implementation and the assistant mentors and reviews.
+
+**Decision.** For every task that the assistant starts, it plans and implements
+it, and the project owner reviews the result before it is committed. Outside a
+started task, the assistant keeps the advisory role. This replaces that part of
+section 10. Test-driven development and the Definition of Done still apply, and
+`AGENTS.md` records the working rule.
+
+**Reason.** The project owner decided it while starting step 2.2.
+
+**Consequences.** Learning relies on reviewing the work, so the owner must still
+be able to explain the implementation and its trade-offs.

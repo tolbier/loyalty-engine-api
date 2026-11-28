@@ -1,4 +1,9 @@
+# Optional. Copy to .envrc and change only what differs from the defaults, then
+# load it with "source .envrc" or direnv. These are the local defaults.
 export PGHOST=localhost
 export PGPORT=5432
 export PGUSER=postgres
 export PGPASSWORD=postgres
+
+# HTTP port of the API.
+# export PORT=4000

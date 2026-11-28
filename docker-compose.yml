@@ -2,14 +2,22 @@ services:
   postgres:
     image: postgres:18.1
     container_name: postgres_loyalty_engine
+    # "${VAR-default}" applies the default only when the variable is unset, like
+    # config/runtime.exs does.
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: "${PGUSER-postgres}"
+      POSTGRES_PASSWORD: "${PGPASSWORD-postgres}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${PGPORT-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # Checks over TCP, so the temporary server used during initialization,
+      # which only listens on a socket, is not reported as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
-  pgdata:
-    external: true
+  postgres_data:
