@@ -14,7 +14,17 @@ defmodule LoyaltyEngine.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      deps: deps()
+      deps: deps(),
+      # The quality command requires 90% line coverage of the domain (D6). Test
+      # support is not domain code.
+      test_coverage: [
+        summary: [threshold: 90],
+        ignore_modules: [
+          LoyaltyEngine.DataCase,
+          LoyaltyEngine.TestTypes,
+          LoyaltyEngine.Health.DatabaseCheckerMock
+        ]
+      ]
     ]
   end
 

@@ -218,6 +218,22 @@ conventions test also checks that every controller has a requests file (D14).
 | `:integration` | Ecto database checker against PostgreSQL |
 | `:http` | Health controller, error rendering, CORS |
 
+`mix quality` runs the whole quality gate of
+[D6](DECISIONS.md#d6-adopt-the-reference-quality-gate), locally and in the
+GitHub Actions workflow `.github/workflows/quality.yml`, against PostgreSQL.
+Changes reach `main` only through pull requests whose `quality` check passes,
+as decided in
+[D15](DECISIONS.md#d15-merge-into-main-only-through-pull-requests-that-pass-ci).
+
+```mermaid
+flowchart LR
+  Compile[compile with warnings as errors] --> Format[format check]
+  Format --> Unused[unused dependencies]
+  Unused --> Credo[Credo, strict]
+  Credo --> Dialyzer
+  Dialyzer --> Tests[tests with coverage, domain at least 90%]
+```
+
 ## Planned design
 
 This section describes the target design. The parts that already exist, such as

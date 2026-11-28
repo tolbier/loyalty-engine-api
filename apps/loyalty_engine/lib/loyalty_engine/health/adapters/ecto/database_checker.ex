@@ -22,12 +22,12 @@ defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker do
     end
   end
 
+  # Connection failures, such as an unavailable database or no free connection,
+  # are returned as errors, not raised.
   defp query_database do
     case Repo.query("SELECT 1") do
       {:ok, _result} -> :ok
       {:error, _reason} -> {:error, :unavailable}
     end
-  rescue
-    DBConnection.ConnectionError -> {:error, :unavailable}
   end
 end

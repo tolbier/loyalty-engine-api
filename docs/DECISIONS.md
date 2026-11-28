@@ -170,6 +170,28 @@ Dialyzer run is slow. The coverage threshold is a minimum, not evidence that
 business rules are verified. The API still requires its own tests, although it
 is outside the coverage threshold. Until step 4.1, this gate does not exist.
 
+Step 4.1 implemented it as follows:
+
+- The command is `mix quality`, an alias of the umbrella that runs in the test
+  environment. It also checks that the lockfile has no unused dependencies, and
+  it forces the compilation so every warning is shown, including `Boundary`
+  violations.
+- The generated `precommit` alias is removed, so there is only one command.
+- Credo and Dialyzer are dependencies of the umbrella project, only for
+  development and test, and run over both applications. Credo uses its default
+  configuration.
+- Dialyzer keeps its PLTs in `priv/plts/`, ignored by Git, and adds `ex_unit`
+  to them because the test support uses it.
+- Coverage uses Elixir's own tool. The domain application sets the 90%
+  threshold and ignores its test support modules; the API application shows its
+  summary without a threshold.
+- The GitHub Actions workflow `.github/workflows/quality.yml` runs the command
+  with a PostgreSQL service, the versions of `.tool-versions`, and a cache of
+  dependencies, build, and PLTs keyed by OS, versions, and lockfile.
+- Each kind of defect was checked to make the command fail: a format defect, a
+  compiler warning, a `Boundary` violation, a Credo issue, a Dialyzer contract
+  error, a failing test, and a coverage regression.
+
 ## D7. Use a hexagonal architecture with enforced boundaries
 
 **Context.** The brief asks for clear domain boundaries and warns against
@@ -624,3 +646,36 @@ alternative, but they belong to the HTTP application.
   covers every use case; reviews must check that.
 - The requests need a running server and, for most cases, PostgreSQL. They are
   not part of `mix test`.
+
+## D15. Merge into main only through pull requests that pass CI
+
+**Context.** Step 4.1 added `mix quality` and a CI workflow, but CI only reports
+after a push: a commit that breaks the checks can still reach `main`. The project
+owner wants to guarantee that `main` never receives such a commit, and the flow
+must stay easy for a single maintainer.
+
+**Decision.**
+
+- A GitHub ruleset on the default branch requires a pull request and the
+  `quality` check of the CI workflow, and forbids direct pushes, force pushes,
+  and deleting the branch. It requires no approving review, so the owner can
+  merge their own pull requests.
+- Pull requests are merged by squash, so each task stays a single commit on
+  `main` with its `[RM_X_Y]` subject. Merged branches are deleted.
+- Auto-merge is enabled: a pull request merges as soon as the check passes.
+- Each task is published from a branch named after it, such as `rm-4-1`. The
+  `task-approve` workflow opens the pull request, enables auto-merge, waits for
+  the check, and only then comments on the issue and marks it Done.
+
+**Reason.** Only a rule enforced by GitHub guarantees that a failing commit
+cannot reach `main`. A local `pre-push` hook can be skipped and must be
+installed in each clone. Squash merges keep the history as readable as before,
+and auto-merge removes the wait.
+
+**Consequences.**
+
+- Every change, including documentation, goes through a pull request.
+- Publishing a task waits for CI, a few minutes, or longer when the Dialyzer PLT
+  cache is rebuilt.
+- If CI fails, the task is not published: the branch and the pull request stay
+  open until a fix passes.
