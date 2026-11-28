@@ -112,10 +112,11 @@ prerequisites, configuration, and startup.
 - [ ] **5.3** Query members and wallets through the domain's public API.
 - [ ] **5.4** Expose member creation, listing, details, and wallet endpoints
   with API integration tests.
-- [ ] **5.5** Review the architecture with the first persisted context, for
-  example with `/roadmap-review RM5`: check that the ports, adapters, layout,
-  and conventions of decisions D7 and D13 to D14 still help, and simplify those
-  that only add ceremony.
+- [ ] **5.5** Review the architecture of the whole project with the first
+  persisted context, with `/roadmap-review RM*`, which also covers the code of
+  sections 2 and 3: check that the ports, adapters, layout, and conventions of
+  decisions D7 and D13 to D14 still help, and simplify those that only add
+  ceremony.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.
