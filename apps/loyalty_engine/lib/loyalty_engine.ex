@@ -1,10 +1,7 @@
 defmodule LoyaltyEngine do
   @moduledoc """
-  LoyaltyEngine keeps the contexts that define your domain
-  and business logic.
-
-  Contexts are also responsible for managing your data, regardless
-  if it comes from the database, an external API or others.
+  The domain of Loyalty Engine: business rules, contexts, ports, and their
+  persistence adapters. It has no contexts yet.
   """
 
   # The API application is checked explicitly: Boundary only checks an

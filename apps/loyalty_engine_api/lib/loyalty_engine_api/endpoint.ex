@@ -1,8 +1,7 @@
 defmodule LoyaltyEngineApi.Endpoint do
   use Phoenix.Endpoint, otp_app: :loyalty_engine_api
 
-  # Code reloading can be explicitly enabled under the
-  # :code_reloader configuration of your endpoint.
+  # Enabled in development by the :code_reloader setting.
   if code_reloading? do
     plug Phoenix.CodeReloader
   end

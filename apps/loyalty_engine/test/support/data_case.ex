@@ -1,17 +1,9 @@
 defmodule LoyaltyEngine.DataCase do
   @moduledoc """
-  This module defines the setup for tests requiring
-  access to the application's data layer.
-
-  You may define functions here to be used as helpers in
-  your tests.
-
-  Finally, if the test case interacts with the database,
-  we enable the SQL sandbox, so changes done to the database
-  are reverted at the end of every test. If you are using
-  PostgreSQL, you can even run database tests asynchronously
-  by setting `use LoyaltyEngine.DataCase, async: true`, although
-  this option is not recommended for other databases.
+  Test case for tests that use the database. Each test runs inside its own SQL
+  sandbox transaction, rolled back when it ends, and gets `Repo`, `Ecto`,
+  `Ecto.Changeset`, and `Ecto.Query`. The sandbox is shared with other processes
+  unless the test is `async: true`.
   """
 
   # Test support only: ConnCase in the API application reuses the sandbox setup,
@@ -52,12 +44,8 @@ defmodule LoyaltyEngine.DataCase do
   end
 
   @doc """
-  A helper that transforms changeset errors into a map of messages.
-
-      assert {:error, changeset} = Accounts.create_user(%{password: "short"})
-      assert "password is too short" in errors_on(changeset).password
-      assert %{password: ["password is too short"]} = errors_on(changeset)
-
+  Turns changeset errors into a map of field names to messages, with their
+  `%{key}` placeholders replaced by the error values.
   """
   def errors_on(changeset) do
     Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->

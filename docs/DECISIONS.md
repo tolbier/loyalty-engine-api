@@ -385,6 +385,11 @@ it kept browser-oriented settings and features that no requirement needs.
 - Replace the generated text of the application READMEs with each
   application's responsibility and rules. The root README documents how to run
   the project.
+- Step 2.8 removed the generated example comments and commented-out code from
+  configuration, Mix projects, and code, and rewrote the generated
+  documentation of the root modules, the error renderer, and the test cases to
+  describe this project. Comments only explain project decisions or lines whose
+  reason is not obvious.
 - Use `Boundary` 0.12.0 with these first boundaries:
 
 | Boundary | `deps` | Additional `exports` | Checked apps |

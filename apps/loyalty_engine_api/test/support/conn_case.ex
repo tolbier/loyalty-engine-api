@@ -1,30 +1,19 @@
 defmodule LoyaltyEngineApi.ConnCase do
   @moduledoc """
-  This module defines the test case to be used by
-  tests that require setting up a connection.
-
-  Such tests rely on `Phoenix.ConnTest` and also
-  import other functionality to make it easier
-  to build common data structures and query the data layer.
-
-  Finally, if the test case interacts with the database,
-  we enable the SQL sandbox, so changes done to the database
-  are reverted at the end of every test. If you are using
-  PostgreSQL, you can even run database tests asynchronously
-  by setting `use LoyaltyEngineApi.ConnCase, async: true`, although
-  this option is not recommended for other databases.
+  Test case for tests that make HTTP requests to the endpoint. Each test gets a
+  `conn` and verified routes, and always starts a SQL sandbox owner through
+  `LoyaltyEngine.DataCase`, so it needs the test database. Tests that do not
+  need a connection or the database should use `ExUnit.Case`.
   """
 
   use ExUnit.CaseTemplate
 
   using do
     quote do
-      # The default endpoint for testing
       @endpoint LoyaltyEngineApi.Endpoint
 
       use LoyaltyEngineApi, :verified_routes
 
-      # Import conveniences for testing with connections
       import Plug.Conn
       import Phoenix.ConnTest
       import LoyaltyEngineApi.ConnCase

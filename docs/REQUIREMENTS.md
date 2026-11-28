@@ -72,7 +72,7 @@ Steps 2.3 to 2.9 come from the review of this section.
   Revise D9.
 - [x] **2.7** Remove the Telemetry supervisor, which measures and reports
   nothing, and its dependencies. Revise D10.
-- [ ] **2.8** Remove the unused generated examples from configuration and code,
+- [x] **2.8** Remove the unused generated examples from configuration and code,
   and make the test-support documentation describe its behavior.
 - [ ] **2.9** Remove the fixed Docker Compose container name, so isolated
   Compose projects can run at the same time.
