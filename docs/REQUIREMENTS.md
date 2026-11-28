@@ -58,8 +58,28 @@ planned behavior as implemented.
   database connection and `.envrc.example`. Review the committed development
   and test secrets, and verify local PostgreSQL with Docker Compose.
 
+Steps 2.3 to 2.9 come from the review of this section.
+
+- [ ] **2.3** Make the domain boundary check calls into the API application, and
+  document that each boundary exports its root module while `Repo` stays
+  internal.
+- [ ] **2.4** Remove persistence knowledge from the API application: its
+  `ecto_repos`, the Ecto steps of its test alias, and `phoenix_ecto`.
+- [ ] **2.5** Move the sandbox setup of the test helpers into `DataCase`, and
+  test the error renderer without a database connection.
+- [ ] **2.6** Give each runtime setting one source: drop the overridden test
+  HTTP port, validate `POOL_SIZE`, and isolate the configuration tests from it.
+  Revise D9.
+- [ ] **2.7** Remove the Telemetry supervisor, which measures and reports
+  nothing, and its dependencies. Revise D10.
+- [ ] **2.8** Remove the unused generated examples from configuration and code,
+  and make the test-support documentation describe its behavior.
+- [ ] **2.9** Remove the fixed Docker Compose container name, so isolated
+  Compose projects can run at the same time.
+
 Acceptance: from a clean checkout, the documented commands start PostgreSQL,
-run the tests, and start the API. No real credentials are committed.
+run the tests, and start the API. No real credentials are committed. The review
+steps meet their own acceptance criteria in their tickets.
 
 ### 3. Expose the health endpoint
 
