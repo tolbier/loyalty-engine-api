@@ -6,13 +6,20 @@ import Config
 # and secrets from environment variables or elsewhere. Do not define
 # any compile-time configuration in here, as it won't be applied.
 
-# Reads a port from an environment variable, using the default only when it is
-# unset. The error names the variable and never includes any value.
-read_port = fn variable, default ->
-  case Integer.parse(System.get_env(variable, default)) do
-    {port, ""} when port in 1..65_535 -> port
-    _invalid -> raise "environment variable #{variable} must be an integer between 1 and 65535"
+# Reads a whole integer from an environment variable, using the default only
+# when the variable is unset. The error names the variable and what it expects,
+# and never includes the value.
+read_integer = fn variable, default, valid?, expected ->
+  with {value, ""} <- Integer.parse(System.get_env(variable, default)),
+       true <- valid?.(value) do
+    value
+  else
+    _invalid -> raise "environment variable #{variable} must be #{expected}"
   end
+end
+
+read_port = fn variable, default ->
+  read_integer.(variable, default, &(&1 in 1..65_535), "an integer between 1 and 65535")
 end
 
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: read_port.("PORT", "4000")]
@@ -39,7 +46,7 @@ if config_env() == :prod do
   config :loyalty_engine, LoyaltyEngine.Repo,
     # ssl: true,
     url: database_url,
-    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
+    pool_size: read_integer.("POOL_SIZE", "10", &(&1 > 0), "a positive integer"),
     # For machines with several cores, consider starting multiple pools of `pool_size`
     # pool_count: 4,
     socket_options: maybe_ipv6

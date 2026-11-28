@@ -4,7 +4,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   use ExUnit.Case, async: false
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -74,14 +74,42 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_2_2] does not read PGPORT in production" do
+  test "[RM_2_6] does not read PGPORT in production, whatever POOL_SIZE the shell has" do
+    put_production_env()
+    System.put_env("PGPORT", "abc")
+
+    refute Keyword.has_key?(repo_config(:prod), :port)
+  end
+
+  test "[RM_2_6] uses a pool size of 10 in production when POOL_SIZE is unset" do
+    put_production_env()
+
+    assert repo_config(:prod)[:pool_size] == 10
+  end
+
+  test "[RM_2_6] reads the production pool size from POOL_SIZE" do
+    put_production_env()
+    System.put_env("POOL_SIZE", "5")
+
+    assert repo_config(:prod)[:pool_size] == 5
+  end
+
+  for value <- ["", "0", "-1", "abc", "10abc"] do
+    test "[RM_2_6] rejects #{inspect(value)} as POOL_SIZE naming the variable" do
+      put_production_env()
+      System.put_env("POOL_SIZE", unquote(value))
+
+      assert_raise RuntimeError,
+                   "environment variable POOL_SIZE must be a positive integer",
+                   fn -> repo_config(:prod) end
+    end
+  end
+
+  defp put_production_env do
     System.put_env(%{
-      "PGPORT" => "abc",
       "DATABASE_URL" => "ecto://user:pass@db.test/loyalty_engine",
       "SECRET_KEY_BASE" => String.duplicate("a", 64)
     })
-
-    refute Keyword.has_key?(repo_config(:prod), :port)
   end
 
   defp repo_config(env) do

@@ -31,6 +31,16 @@ defmodule LoyaltyEngineApi.RuntimeConfigTest do
     end
   end
 
+  test "[RM_2_6] leaves the test HTTP port to runtime.exs" do
+    endpoint =
+      "../../../../config/config.exs"
+      |> Path.expand(__DIR__)
+      |> Config.Reader.read!(env: :test)
+      |> get_in([:loyalty_engine_api, LoyaltyEngineApi.Endpoint])
+
+    refute Keyword.has_key?(endpoint[:http], :port)
+  end
+
   defp http_port do
     @runtime_config
     |> Config.Reader.read!(env: :test)

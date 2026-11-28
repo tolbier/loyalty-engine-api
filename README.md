@@ -73,7 +73,8 @@ is set:
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
-`DATABASE_URL` and `SECRET_KEY_BASE`. An invalid port stops startup.
+`DATABASE_URL` and `SECRET_KEY_BASE`, and reads `POOL_SIZE` (`10` when unset).
+An invalid port or pool size stops startup.
 
 PostgreSQL is published only on `127.0.0.1`.
 

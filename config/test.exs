@@ -13,7 +13,7 @@ config :loyalty_engine, LoyaltyEngine.Repo,
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
-  http: [ip: {127, 0, 0, 1}, port: 4002],
+  http: [ip: {127, 0, 0, 1}],
   # Local use only. Never reuse this value in production.
   secret_key_base: "pAhFsmy2VEn272ZBijQRDLvhEsS6Ig+9zEC4oFGXcxWyqCzaq+YoZjy1e+9zBhPK",
   server: false

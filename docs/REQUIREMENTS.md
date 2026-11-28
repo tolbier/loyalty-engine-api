@@ -67,7 +67,7 @@ Steps 2.3 to 2.9 come from the review of this section.
   `ecto_repos`, the Ecto steps of its test alias, and `phoenix_ecto`.
 - [x] **2.5** Move the sandbox setup of the test helpers into `DataCase`, and
   test the error renderer without a database connection.
-- [ ] **2.6** Give each runtime setting one source: drop the overridden test
+- [x] **2.6** Give each runtime setting one source: drop the overridden test
   HTTP port, validate `POOL_SIZE`, and isolate the configuration tests from it.
   Revise D9.
 - [ ] **2.7** Remove the Telemetry supervisor, which measures and reports

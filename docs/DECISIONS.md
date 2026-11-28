@@ -303,8 +303,10 @@ is no frontend client planned.
 | `DATABASE_URL` | Production | Startup fails |
 | `SECRET_KEY_BASE` | Production | Startup fails |
 
-- The other generated variables, `POOL_SIZE`, `ECTO_IPV6`, and
-  `MIX_TEST_PARTITION`, keep their behavior. D10 removes `DNS_CLUSTER_QUERY`.
+- The other generated variables, `ECTO_IPV6` and `MIX_TEST_PARTITION`, keep
+  their behavior. D10 removes `DNS_CLUSTER_QUERY`.
+- `POOL_SIZE` sets the production pool size, `10` when unset. Since step 2.6
+  it must be a whole positive integer, or startup fails like an invalid port.
 - Database names stay fixed and different for development and test.
   `MIX_TEST_PARTITION` is still appended to the test database name.
 - `.envrc.example` is committed, and `.envrc` stays ignored. `.envrc` is only
@@ -436,7 +438,9 @@ local projects also use, and which had to be created by hand.
   `dev.exs` and `test.exs` keep the database names and the remaining options.
 - A function in `runtime.exs` validates `PORT` in every environment, and
   `PGPORT` in development and test. A port must be a whole integer from 1 to
-  65535. The error names the variable and contains no values.
+  65535. The error names the variable and contains no values. Since step 2.6,
+  the same function validates `POOL_SIZE` in production.
+- The HTTP port comes only from `runtime.exs`; `test.exs` sets no port.
 - A default applies only when a variable is unset. An empty port is invalid,
   and other empty variables are passed as they are. Docker Compose uses the
   `${VAR-default}` form to behave in the same way.

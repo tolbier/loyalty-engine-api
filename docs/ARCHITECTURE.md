@@ -104,9 +104,10 @@ flowchart LR
 
 - Development and test read `PGHOST`, `PGPORT`, `PGUSER`, and `PGPASSWORD`.
   Defaults apply only when a variable is unset.
-- Production requires `DATABASE_URL` and `SECRET_KEY_BASE`.
-- An invalid `PORT` or `PGPORT` stops startup with an error that names the
-  variable and contains no values.
+- Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
+  `POOL_SIZE`, `10` when unset.
+- An invalid `PORT`, `PGPORT`, or `POOL_SIZE` stops startup with an error that
+  names the variable and contains no values.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
