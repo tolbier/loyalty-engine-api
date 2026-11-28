@@ -36,6 +36,14 @@ defmodule LoyaltyEngine.DataCase do
   end
 
   @doc """
+  Puts the repository sandbox in manual mode. Each test helper calls it once,
+  so test bootstraps do not need to know the repository.
+  """
+  def enable_manual_sandbox do
+    Ecto.Adapters.SQL.Sandbox.mode(LoyaltyEngine.Repo, :manual)
+  end
+
+  @doc """
   Sets up the sandbox based on the test tags.
   """
   def setup_sandbox(tags) do

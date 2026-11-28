@@ -1,2 +1,2 @@
 ExUnit.start()
-Ecto.Adapters.SQL.Sandbox.mode(LoyaltyEngine.Repo, :manual)
+LoyaltyEngine.DataCase.enable_manual_sandbox()

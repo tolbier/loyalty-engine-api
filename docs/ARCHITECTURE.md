@@ -58,6 +58,7 @@ flowchart LR
   API[LoyaltyEngineApi boundary] -->|deps| Domain[LoyaltyEngine boundary]
   Domain -. checked, not allowed .-> API
   ConnCase[ConnCase, test support] -->|sandbox setup| DataCase[DataCase boundary]
+  Helpers[test_helper.exs files] -->|manual mode| DataCase
   DataCase -->|checks disabled| Repo[LoyaltyEngine.Repo]
 ```
 
@@ -68,6 +69,8 @@ violation. Violations are compiler warnings, which fail the build only with
 `--warnings-as-errors`. In that mode, a domain reference to the API also fails
 earlier, because Elixir cannot find the module from the domain application.
 `DataCase` is a top-level boundary without checks, compiled only for tests.
+Both test helpers enable the manual sandbox through it, so they do not name
+`Repo`.
 
 ### HTTP behavior
 

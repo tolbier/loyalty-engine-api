@@ -394,7 +394,8 @@ it kept browser-oriented settings and features that no requirement needs.
 
 - `LoyaltyEngine.DataCase` is the only exception. As test support, it is a
   top-level boundary with its checks disabled, because `ConnCase` in the API
-  application reuses its sandbox setup.
+  application reuses its sandbox setup. Since step 2.5, both test helpers also
+  enable the manual sandbox through it instead of naming `Repo`.
 
 **Reason.** The API serves no user interface, has no planned translations
 because errors use stable codes, and clustering is a non-goal. PubSub and
@@ -410,8 +411,9 @@ clients receive.
 - Development has no debug error page.
 - Elixir 1.17 to 1.19 are no longer supported.
 - Development no longer warns about a missing database or pending migrations.
-- Running the API test suite on its own requires the test database to exist;
-  from the umbrella root, the domain suite creates and migrates it first.
+- When the API test suite runs on its own, its tests that use `ConnCase`
+  require the test database to exist; from the umbrella root, the domain suite
+  creates and migrates it first.
 - Cookie sessions, static files, or translations must be added again if a
   requirement needs them.
 - Each public module of the domain other than its root, such as a context

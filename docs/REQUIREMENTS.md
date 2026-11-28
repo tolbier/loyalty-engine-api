@@ -65,7 +65,7 @@ Steps 2.3 to 2.9 come from the review of this section.
   internal.
 - [x] **2.4** Remove persistence knowledge from the API application: its
   `ecto_repos`, the Ecto steps of its test alias, and `phoenix_ecto`.
-- [ ] **2.5** Move the sandbox setup of the test helpers into `DataCase`, and
+- [x] **2.5** Move the sandbox setup of the test helpers into `DataCase`, and
   test the error renderer without a database connection.
 - [ ] **2.6** Give each runtime setting one source: drop the overridden test
   HTTP port, validate `POOL_SIZE`, and isolate the configuration tests from it.
