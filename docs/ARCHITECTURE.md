@@ -54,15 +54,18 @@ application. No application code publishes or subscribes to events.
 ```mermaid
 flowchart LR
   API[LoyaltyEngineApi boundary] -->|deps| Domain[LoyaltyEngine boundary]
+  Domain -. checked, not allowed .-> API
   ConnCase[ConnCase, test support] -->|sandbox setup| DataCase[DataCase boundary]
   DataCase -->|checks disabled| Repo[LoyaltyEngine.Repo]
 ```
 
-Neither application boundary exports modules, so the API cannot use internal
-modules such as `Repo`. Violations are compiler warnings, which fail the build
-only with `--warnings-as-errors`. A dependency from the domain to the API also
-fails that build, because Elixir cannot find the module. `DataCase` is a
-top-level boundary without checks, compiled only for tests.
+Each boundary exports only its root module, so the API may use `LoyaltyEngine`
+but not internal modules such as `Repo`. The domain boundary checks the API
+application explicitly, so a domain reference to an API module is a `Boundary`
+violation. Violations are compiler warnings, which fail the build only with
+`--warnings-as-errors`. In that mode, a domain reference to the API also fails
+earlier, because Elixir cannot find the module from the domain application.
+`DataCase` is a top-level boundary without checks, compiled only for tests.
 
 ### HTTP behavior
 

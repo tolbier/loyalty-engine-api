@@ -378,10 +378,16 @@ it kept browser-oriented settings and features that no requirement needs.
   the project.
 - Use `Boundary` 0.12.0 with these first boundaries:
 
-| Boundary | `deps` | `exports` |
-| --- | --- | --- |
-| `LoyaltyEngine` | None | None |
-| `LoyaltyEngineApi` | `LoyaltyEngine` | None |
+| Boundary | `deps` | Additional `exports` | Checked apps |
+| --- | --- | --- | --- |
+| `LoyaltyEngine` | None | None | `loyalty_engine_api` |
+| `LoyaltyEngineApi` | `LoyaltyEngine` | None | None |
+
+- A boundary always exports its root module, so the API may use
+  `LoyaltyEngine`, but not internal modules such as `LoyaltyEngine.Repo`.
+- `Boundary` checks an application only when a boundary depends on it or lists
+  it in `check: [apps: ...]`. `LoyaltyEngine` lists the API application, so a
+  domain reference to it is a `Boundary` violation. Step 2.3 added this check.
 
 - `LoyaltyEngine.DataCase` is the only exception. As test support, it is a
   top-level boundary with its checks disabled, because `ConnCase` in the API
@@ -391,8 +397,8 @@ it kept browser-oriented settings and features that no requirement needs.
 because errors use stable codes, and clustering is a non-goal. PubSub and
 channels are needed by the real-time step. `CheckRepoStatus` checks the database
 before the router, so it could interfere with the `503` response of D8; this
-case was not reproduced. Exporting nothing prevents the API from using internal
-modules such as `Repo`. The debug page answered a JSON request with a stack
+case was not reproduced. Exporting no additional modules prevents the API from using
+internal modules such as `Repo`. The debug page answered a JSON request with a stack
 trace and local paths, so development did not show the error contract that
 clients receive.
 
@@ -403,8 +409,8 @@ clients receive.
 - Development no longer warns about a missing database or pending migrations.
 - Cookie sessions, static files, or translations must be added again if a
   requirement needs them.
-- Each public module of the domain, such as a context facade, must be exported
-  before the API can use it.
+- Each public module of the domain other than its root, such as a context
+  facade, must be exported before the API can use it.
 - `Boundary` reports violations as compiler warnings. Only compilation with
   `--warnings-as-errors` fails because of them, and `mix test` alone does not
   enforce them. The quality gate of D6 must keep that option.

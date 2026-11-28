@@ -8,8 +8,9 @@ error renderer, and telemetry. There are no API routes yet.
 
 ## Rules
 
-- It depends on `loyalty_engine`, and may use only the modules that the domain
-  exports through its `Boundary` declaration. `Repo` is not one of them.
+- It depends on `loyalty_engine`, and may use only the domain root module and
+  the modules that the domain exports through its `Boundary` declaration.
+  `Repo` is not one of them.
 - It contains no business rules.
 
 ## Commands

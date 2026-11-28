@@ -60,7 +60,7 @@ planned behavior as implemented.
 
 Steps 2.3 to 2.9 come from the review of this section.
 
-- [ ] **2.3** Make the domain boundary check calls into the API application, and
+- [x] **2.3** Make the domain boundary check calls into the API application, and
   document that each boundary exports its root module while `Repo` stays
   internal.
 - [ ] **2.4** Remove persistence knowledge from the API application: its

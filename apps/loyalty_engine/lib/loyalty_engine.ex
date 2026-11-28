@@ -7,5 +7,7 @@ defmodule LoyaltyEngine do
   if it comes from the database, an external API or others.
   """
 
-  use Boundary, deps: [], exports: []
+  # The API application is checked explicitly: Boundary only checks an
+  # application that a boundary depends on or lists here.
+  use Boundary, deps: [], exports: [], check: [apps: [:loyalty_engine_api]]
 end

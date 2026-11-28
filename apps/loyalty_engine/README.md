@@ -9,8 +9,12 @@ repository and PubSub. There are no contexts, schemas, or migrations yet.
 ## Rules
 
 - It does not depend on Phoenix or on `loyalty_engine_api`.
-- Its `Boundary` declaration exports no modules. Each public module, such as a
-  context facade, must be exported before the API can use it.
+- Its `Boundary` declaration exports only the root module, `LoyaltyEngine`.
+  Internal modules such as `LoyaltyEngine.Repo` stay private, and each other
+  public module, such as a context facade, must be exported before the API can
+  use it.
+- It checks `loyalty_engine_api` explicitly, so a reference to the API is a
+  `Boundary` violation.
 
 ## Commands
 
