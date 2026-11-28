@@ -7,7 +7,8 @@ earn and redeem. This repository contains only the HTTP API.
 See [the project brief](docs/CHALLENGE.md) for requirements, constraints, and
 the working agreement, [the implementation roadmap](docs/REQUIREMENTS.md) for
 the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
-planned structure, and [the design decisions](docs/DECISIONS.md) for their
+planned structure, [the data model](docs/DATA_MODEL.md) for the planned
+tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
 reasons. The behavior below describes the intended result. Today the API only
 exposes the readiness health endpoint; no loyalty domain behavior is implemented
 yet.

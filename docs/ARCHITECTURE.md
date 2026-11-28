@@ -253,8 +253,8 @@ described in the current state above.
   validates the shape of the input. The health controller builds its small
   document itself.
 - Code that several capabilities repeat, such as the JSON:API media type,
-  headers, and error documents, moves to `json_api/` when a second endpoint
-  needs it, at the latest in step 5.1.
+  headers, content negotiation, error documents, and pagination links, moves to
+  `json_api/` in step 5.4 (D18).
 
 ### Hexagonal structure
 
@@ -268,20 +268,36 @@ The design follows [D7](DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforc
 | Port | Behaviour that states what the context needs and its guarantees |
 | Adapter | Implements a port with a concrete technology |
 
-Directories are named after business capabilities. The following layout is an
-example: context names and limits are decided in step 5.1.
+Directories are named after business capabilities. The `Members` context
+decided in [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context)
+will follow this layout; module names inside it are decided as it is built:
 
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
   application.ex              # OTP entry point
   infrastructure/             # Repo and Config, shared by capabilities
-  wallets.ex                  # public facade
-  wallets/
-    redeem_points.ex          # use case
-    movement.ex               # pure rules
-    ports/ledger.ex           # outbound port
+  members.ex                  # public facade
+  members/
+    register_member.ex        # use case
+    registration.ex           # pure validation rules
+    ports/member_store.ex     # outbound port
     adapters/ecto/            # port implementation, schemas, and queries
 ```
+
+```mermaid
+flowchart LR
+  Controller[Members HTTP controller] --> Facade[LoyaltyEngine.Members]
+  Facade --> UseCase[Register member]
+  UseCase --> Rules[Validation rules]
+  UseCase -->|calls through| Port[Ports.MemberStore]
+  Adapter[Adapters.Ecto.MemberStore] -. implements .-> Port
+  Adapter -->|members and wallets, one transaction| Repo[Infrastructure.Repo]
+```
+
+The JSON:API documents, errors, content negotiation, and pagination of the
+member endpoints are decided in
+[D17](DECISIONS.md#d17-define-the-jsonapi-documents-errors-and-content-negotiation)
+and [D18](DECISIONS.md#d18-paginate-collections-and-share-the-jsonapi-code).
 
 ### Request flow
 
@@ -369,6 +385,6 @@ holds, the design requires that:
   the owner is its adapter.
 
 The business rules are listed in section 4 of [the brief](CHALLENGE.md). The
-data model, balance strategy, concurrency, idempotency, and transactions across
-contexts are not decided. OTP processes and real-time events are added only
-when a roadmap step needs them.
+planned model of members and wallets is in [the data model](DATA_MODEL.md)
+(D16). The balance strategy, concurrency, and idempotency are not decided. OTP
+processes and real-time events are added only when a roadmap step needs them.
