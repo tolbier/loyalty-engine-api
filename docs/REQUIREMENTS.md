@@ -74,7 +74,7 @@ Steps 2.3 to 2.9 come from the review of this section.
   nothing, and its dependencies. Revise D10.
 - [x] **2.8** Remove the unused generated examples from configuration and code,
   and make the test-support documentation describe its behavior.
-- [ ] **2.9** Remove the fixed Docker Compose container name, so isolated
+- [x] **2.9** Remove the fixed Docker Compose container name, so isolated
   Compose projects can run at the same time.
 
 Acceptance: from a clean checkout, the documented commands start PostgreSQL,

@@ -456,6 +456,9 @@ local projects also use, and which had to be created by hand.
   and other empty variables are passed as they are. Docker Compose uses the
   `${VAR-default}` form to behave in the same way.
 - Docker Compose manages its own `postgres_data` volume.
+- Docker Compose names the container after the project. Since step 2.9 there is
+  no fixed `container_name`, so Compose projects with different names and ports
+  can run at the same time.
 - Docker Compose has a TCP health check, and the documented command waits for
   it with `docker compose up -d --wait`.
 - Development no longer sets `show_sensitive_data_on_connection_error`.

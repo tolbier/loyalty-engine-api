@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:18.1
-    container_name: postgres_loyalty_engine
     # "${VAR-default}" applies the default only when the variable is unset, like
     # config/runtime.exs does.
     environment:
