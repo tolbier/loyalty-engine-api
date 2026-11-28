@@ -9,7 +9,6 @@ defmodule LoyaltyEngineApi.Application do
   @spec start(Application.start_type(), term()) :: Supervisor.on_start()
   def start(_type, _args) do
     children = [
-      LoyaltyEngineApi.Telemetry,
       # Start a worker by calling: LoyaltyEngineApi.Worker.start_link(arg)
       # {LoyaltyEngineApi.Worker, arg},
       # Start to serve requests, typically the last entry

@@ -70,7 +70,7 @@ Steps 2.3 to 2.9 come from the review of this section.
 - [x] **2.6** Give each runtime setting one source: drop the overridden test
   HTTP port, validate `POOL_SIZE`, and isolate the configuration tests from it.
   Revise D9.
-- [ ] **2.7** Remove the Telemetry supervisor, which measures and reports
+- [x] **2.7** Remove the Telemetry supervisor, which measures and reports
   nothing, and its dependencies. Revise D10.
 - [ ] **2.8** Remove the unused generated examples from configuration and code,
   and make the test-support documentation describe its behavior.

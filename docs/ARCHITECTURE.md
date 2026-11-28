@@ -17,7 +17,7 @@ health endpoint is not implemented.
 | Application | Contents today |
 | --- | --- |
 | `loyalty_engine` | `Repo` for PostgreSQL and an empty root module |
-| `loyalty_engine_api` | Endpoint, empty `/api` router scope, telemetry |
+| `loyalty_engine_api` | Endpoint and empty `/api` router scope |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -41,9 +41,7 @@ starts `loyalty_engine` before the application that depends on it.
 flowchart TB
   DomainSup[LoyaltyEngine.Supervisor] --> Repo[LoyaltyEngine.Repo]
   DomainSup --> PubSub[Phoenix.PubSub]
-  ApiSup[LoyaltyEngineApi.Supervisor] --> Telemetry[Telemetry supervisor]
-  ApiSup --> Endpoint[LoyaltyEngineApi.Endpoint]
-  Telemetry --> Poller[telemetry_poller]
+  ApiSup[LoyaltyEngineApi.Supervisor] --> Endpoint[LoyaltyEngineApi.Endpoint]
 ```
 
 The endpoint is configured to use the PubSub server started by the domain

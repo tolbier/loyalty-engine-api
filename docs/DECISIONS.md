@@ -375,7 +375,11 @@ it kept browser-oriented settings and features that no requirement needs.
   API application, and the Ecto steps of its test alias. Only the domain
   application declares the repository and prepares the database.
 - Disable `debug_errors` in development.
-- Keep PubSub, the channel helper, telemetry, and verified routes.
+- Keep PubSub, the channel helper, and verified routes.
+- Step 2.7 removed `LoyaltyEngineApi.Telemetry` and the `telemetry_metrics`
+  and `telemetry_poller` dependencies. Nothing reported its metrics, and its
+  poller had no measurements. Phoenix and `Plug.Telemetry` still emit request
+  events, which the logger uses.
 - Require Elixir `~> 1.20`, and pin Erlang/OTP 29.1.2 and Elixir
   1.20.5-otp-29 in `.tool-versions`.
 - Replace the generated text of the application READMEs with each
@@ -411,6 +415,8 @@ clients receive.
 **Consequences.**
 
 - Development has no debug error page.
+- No VM measurement events are emitted. Choosing a metrics reporter must add
+  the poller and metric definitions back.
 - Elixir 1.17 to 1.19 are no longer supported.
 - Development no longer warns about a missing database or pending migrations.
 - When the API test suite runs on its own, its tests that use `ConnCase`
