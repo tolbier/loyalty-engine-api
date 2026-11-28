@@ -32,6 +32,7 @@ defmodule LoyaltyEngineApi.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.12.0", runtime: false},
+      {:mox, "~> 1.3", only: :test},
       {:phoenix, "~> 1.8.17"},
       {:loyalty_engine, in_umbrella: true},
       {:jason, "~> 1.2"},

@@ -3,16 +3,18 @@
 The domain application of [Loyalty Engine API](../../README.md). It will own the
 business rules, contexts, ports, persistence adapters, and migrations.
 
-Today it contains only `LoyaltyEngine.Repo` and the supervision of the
-repository and PubSub. There are no contexts, schemas, or migrations yet.
+Today it contains the `Health` capability that checks the database, the shared
+infrastructure under `LoyaltyEngine.Infrastructure` (the repository and the
+configuration reader), and the supervision of the repository and PubSub. There
+are no business contexts, schemas, or migrations yet.
 
 ## Rules
 
 - It does not depend on Phoenix or on `loyalty_engine_api`.
-- Its `Boundary` declaration exports only the root module, `LoyaltyEngine`.
-  Internal modules such as `LoyaltyEngine.Repo` stay private, and each other
-  public module, such as a context facade, must be exported before the API can
-  use it.
+- Its `Boundary` declaration exports the root module, `LoyaltyEngine`, and the
+  `Health` facade. Internal modules such as `LoyaltyEngine.Infrastructure.Repo`
+  stay private, and each other public module, such as a context facade, must be
+  exported before the API can use it.
 - It checks `loyalty_engine_api` explicitly, so a reference to the API is a
   `Boundary` violation.
 

@@ -1,0 +1,29 @@
+# Requests for the readiness health endpoint, GET /api/health (D8).
+# Run them with the VS Code REST Client or the JetBrains HTTP client while the
+# server runs: docker compose up -d --wait && mix phx.server
+
+@baseUrl = http://localhost:4000
+
+### Ready, without an Accept header
+# Expected: 200 with {"meta": {"status": "ok"}}, Content-Type
+# application/vnd.api+json, and Cache-Control: no-store.
+GET {{baseUrl}}/api/health
+
+### Ready, requested as JSON:API
+GET {{baseUrl}}/api/health
+Accept: application/vnd.api+json
+
+### Ready, requested as plain JSON
+GET {{baseUrl}}/api/health
+Accept: application/json
+
+### Ready, requested with any media type
+GET {{baseUrl}}/api/health
+Accept: */*
+
+### Unavailable database
+# Expected: 503 with a service_unavailable error document. Stop PostgreSQL first
+# with `docker compose stop postgres`, and start it again afterwards with
+# `docker compose start --wait postgres`.
+GET {{baseUrl}}/api/health
+Accept: application/vnd.api+json

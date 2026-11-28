@@ -3,6 +3,8 @@ defmodule LoyaltyEngineApi.RuntimeConfigTest do
   # whole VM.
   use ExUnit.Case, async: false
 
+  @moduletag :unit
+
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
 
   setup do

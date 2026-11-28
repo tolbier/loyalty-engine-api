@@ -21,9 +21,13 @@ end
 
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: read_port.("PORT", "4000")]
 
+config :loyalty_engine, LoyaltyEngine.Health,
+  readiness_time_limit_ms:
+    read_integer.("HEALTH_CHECK_TIMEOUT_MS", "2000", &(&1 > 0), "a positive integer")
+
 # Local database connection. Production uses DATABASE_URL instead.
 if config_env() in [:dev, :test] do
-  config :loyalty_engine, LoyaltyEngine.Repo,
+  config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
     hostname: System.get_env("PGHOST", "localhost"),
     port: read_port.("PGPORT", "5432"),
     username: System.get_env("PGUSER", "postgres"),
@@ -40,7 +44,7 @@ if config_env() == :prod do
 
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
-  config :loyalty_engine, LoyaltyEngine.Repo,
+  config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
     url: database_url,
     pool_size: read_integer.("POOL_SIZE", "10", &(&1 > 0), "a positive integer"),
     socket_options: maybe_ipv6

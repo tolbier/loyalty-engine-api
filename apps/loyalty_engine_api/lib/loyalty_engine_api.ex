@@ -36,7 +36,7 @@ defmodule LoyaltyEngineApi do
   @spec controller() :: Macro.t()
   def controller do
     quote do
-      use Phoenix.Controller, formats: [:json]
+      use Phoenix.Controller, formats: [:json, :jsonapi]
 
       import Plug.Conn
 

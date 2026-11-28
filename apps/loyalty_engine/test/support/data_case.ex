@@ -13,7 +13,7 @@ defmodule LoyaltyEngine.DataCase do
 
   using do
     quote do
-      alias LoyaltyEngine.Repo
+      alias LoyaltyEngine.Infrastructure.Repo
 
       import Ecto
       import Ecto.Changeset
@@ -32,14 +32,18 @@ defmodule LoyaltyEngine.DataCase do
   so test bootstraps do not need to know the repository.
   """
   def enable_manual_sandbox do
-    Ecto.Adapters.SQL.Sandbox.mode(LoyaltyEngine.Repo, :manual)
+    Ecto.Adapters.SQL.Sandbox.mode(LoyaltyEngine.Infrastructure.Repo, :manual)
   end
 
   @doc """
   Sets up the sandbox based on the test tags.
   """
   def setup_sandbox(tags) do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(LoyaltyEngine.Repo, shared: not tags[:async])
+    pid =
+      Ecto.Adapters.SQL.Sandbox.start_owner!(LoyaltyEngine.Infrastructure.Repo,
+        shared: not tags[:async]
+      )
+
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
   end
 

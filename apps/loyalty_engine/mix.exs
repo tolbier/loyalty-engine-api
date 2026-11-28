@@ -31,6 +31,7 @@ defmodule LoyaltyEngine.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.12.0", runtime: false},
+      {:mox, "~> 1.3", only: :test},
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},

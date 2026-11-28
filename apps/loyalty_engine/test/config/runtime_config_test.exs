@@ -3,8 +3,10 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   # whole VM.
   use ExUnit.Case, async: false
 
+  @moduletag :unit
+
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -105,6 +107,39 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
+  test "[RM_3_1] uses a readiness time limit of 2000 ms when HEALTH_CHECK_TIMEOUT_MS is unset" do
+    assert health_config(:test)[:readiness_time_limit_ms] == 2_000
+  end
+
+  test "[RM_3_1] reads the readiness time limit from HEALTH_CHECK_TIMEOUT_MS" do
+    System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
+
+    assert health_config(:test)[:readiness_time_limit_ms] == 500
+  end
+
+  test "[RM_3_1] reads HEALTH_CHECK_TIMEOUT_MS in production" do
+    put_production_env()
+    System.put_env("HEALTH_CHECK_TIMEOUT_MS", "1500")
+
+    assert health_config(:prod)[:readiness_time_limit_ms] == 1_500
+  end
+
+  for value <- ["", "0", "-1", "abc", "2000ms"] do
+    test "[RM_3_1] rejects #{inspect(value)} as HEALTH_CHECK_TIMEOUT_MS naming the variable" do
+      System.put_env("HEALTH_CHECK_TIMEOUT_MS", unquote(value))
+
+      assert_raise RuntimeError,
+                   "environment variable HEALTH_CHECK_TIMEOUT_MS must be a positive integer",
+                   fn -> health_config(:test) end
+    end
+  end
+
+  defp health_config(env) do
+    @runtime_config
+    |> Config.Reader.read!(env: env)
+    |> get_in([:loyalty_engine, LoyaltyEngine.Health])
+  end
+
   defp put_production_env do
     System.put_env(%{
       "DATABASE_URL" => "ecto://user:pass@db.test/loyalty_engine",
@@ -115,7 +150,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   defp repo_config(env) do
     @runtime_config
     |> Config.Reader.read!(env: env)
-    |> get_in([:loyalty_engine, LoyaltyEngine.Repo])
+    |> get_in([:loyalty_engine, LoyaltyEngine.Infrastructure.Repo])
   end
 
   defp restore_env({name, nil}), do: System.delete_env(name)

@@ -76,8 +76,9 @@ simpler and less verbose, but every convention would be a project decision.
 - Errors use the top-level `errors` array. This replaces the reference guide's
   `error` object. Error codes must be stable and must not expose internal
   details.
-- The generated error renderer and `:api` pipeline do not follow the
-  specification yet and must be adapted.
+- The generated error renderer does not follow the specification yet and must
+  be adapted. Since step 3.1, the `:api` pipeline accepts
+  `application/vnd.api+json` through the `jsonapi` format.
 - The health response must also be a valid JSON:API document. D8 defines it.
 
 [jsonapi]: https://jsonapi.org/format/
@@ -192,10 +193,25 @@ dependency injection, and boundaries.
   idempotency. The adapter owns the transaction that provides them.
 - **Dependency injection.** Configuration selects each adapter. The facade
   reads it and passes the adapter explicitly to the use case. Tests of a use
-  case can pass a fake. No injection container is used.
+  case pass a test double. No injection container is used.
+- **Test doubles.** Since step 3.1, tests use Mox: `config/test.exs` selects a
+  Mox double of each port, and each test sets its own expectations. Mox owns
+  per-test isolation, so these tests can run async, and it rejects doubles that
+  do not follow the behaviour.
 - **Persistence code.** `Repo` and migrations stay in `loyalty_engine`. Ecto
   schemas and queries belong to the persistence adapter of their context. Use
   cases and rules use neither them nor `Repo`. No third application is added.
+- **Shared infrastructure.** Since step 3.1, modules shared by capabilities that
+  are not a capability, `Repo` and the configuration reader, live under
+  `LoyaltyEngine.Infrastructure`, so the top level shows only capabilities and
+  the OTP entry point. Module names follow their paths.
+- **Adapter names.** Since step 3.1, adapters are named after the library they
+  use, such as `Adapters.Ecto`, not after the database. Ecto makes the queries
+  portable; behavior that depends on PostgreSQL, such as locking, is stated in
+  each port contract.
+- **HTTP layout.** Since step 3.1, the HTTP application groups code by
+  capability, as the domain does, with shared JSON:API code under
+  `LoyaltyEngineApi.JsonApi`. The generated `controllers/` folder is gone.
 - **Enforcement.** Step 2.1 configures the `Boundary` library before any domain
   code exists. Boundaries are declared as modules appear.
 
@@ -211,8 +227,8 @@ visible in the contract.
   while each port has only one production adapter.
 - Part of a rule, such as checking the balance safely during a redemption, must
   be guaranteed by the persistence adapter.
-- A fake can verify orchestration, but not atomicity, locking, constraints, or
-  idempotency. Adapters need tests against PostgreSQL.
+- A test double can verify orchestration, but not atomicity, locking,
+  constraints, or idempotency. Adapters need tests against PostgreSQL.
 - Port contracts use domain types, not Ecto schemas or changesets.
 - A single transaction across contexts is not covered by this decision.
   Creating a member with its wallet may need one, so step 5.1 must decide the
@@ -251,20 +267,39 @@ Both responses use these rules:
 The check works as follows:
 
 - The controller calls the public `Health` facade, which uses an outbound port.
-  A PostgreSQL adapter implements the port by running `SELECT 1`, and
+  An Ecto adapter implements the port by running `SELECT 1`, and
   configuration selects it, as D7 requires.
 - The facade returns a domain result, either `:ok` or
   `{:error, :unavailable}`, without HTTP details.
 - The facade calls the port directly. This is an exception to the flow in D7,
   because a use case that only delegates would add nothing.
-- The target time limit is two seconds, including the wait for a database
-  connection. Step 3.1 verifies how to apply it with Ecto.
+- The time limit is two seconds by default, including the wait for a database
+  connection. Since step 3.1, `HEALTH_CHECK_TIMEOUT_MS` can change it, so it can
+  stay below the timeout of the deployment platform's health check.
+
+Step 3.1 implemented it as follows:
+
+- Configuration selects the adapter under
+  `config :loyalty_engine, LoyaltyEngine.Health, database_checker: ...`, read
+  through `LoyaltyEngine.Infrastructure.Config.fetch!/2`. Every facade uses it
+  for the adapters and settings of its capability.
+- The query `:timeout` limits only the query: waiting for a free connection is
+  not bounded, and took more than five seconds while the pool reconnected. The
+  adapter therefore runs `SELECT 1` in a task and gives up after the limit.
+- `runtime.exs` reads the limit into
+  `config :loyalty_engine, LoyaltyEngine.Health, readiness_time_limit_ms: ...`.
+  The facade passes it to the port as `check(time_limit_ms)`, so every
+  implementation receives the same limit instead of reading configuration.
+- `application/vnd.api+json` is registered as the `jsonapi` format, with a
+  `Jason` format encoder, so the endpoint can also render errors for it.
+- The responses set the media type without a `charset` parameter, which
+  JSON:API does not allow.
 
 **Reason.** The project owner wants a single endpoint with readiness semantics.
 A metadata-only document is valid JSON:API, while a resource would need an
 artificial type and identifier. Disabling caches prevents an old response from
 looking like a current check. Going through a port keeps the HTTP adapter away
-from `Repo`, and a fake can reproduce the failure.
+from `Repo`, and a test double can reproduce the failure.
 
 **Consequences.**
 
@@ -299,6 +334,7 @@ is no frontend client planned.
 | `PGUSER` | Development, test | `postgres` |
 | `PGPASSWORD` | Development, test | `postgres` |
 | `PORT` | All | `4000` |
+| `HEALTH_CHECK_TIMEOUT_MS` | All | `2000`, added in step 3.1 (D8) |
 | `CORS_ALLOWED_ORIGINS` | All | No allowed origins |
 | `DATABASE_URL` | Production | Startup fails |
 | `SECRET_KEY_BASE` | Production | Startup fails |
@@ -394,11 +430,11 @@ it kept browser-oriented settings and features that no requirement needs.
 
 | Boundary | `deps` | Additional `exports` | Checked apps |
 | --- | --- | --- | --- |
-| `LoyaltyEngine` | None | None | `loyalty_engine_api` |
+| `LoyaltyEngine` | None | `Health`, since step 3.1 | `loyalty_engine_api` |
 | `LoyaltyEngineApi` | `LoyaltyEngine` | None | None |
 
 - A boundary always exports its root module, so the API may use
-  `LoyaltyEngine`, but not internal modules such as `LoyaltyEngine.Repo`.
+  `LoyaltyEngine`, but not internal modules such as `LoyaltyEngine.Infrastructure.Repo`.
 - `Boundary` checks an application only when a boundary depends on it or lists
   it in `check: [apps: ...]`. `LoyaltyEngine` lists the API application, so a
   domain reference to it is a `Boundary` violation. Step 2.3 added this check.
@@ -496,3 +532,72 @@ section 10. Test-driven development and the Definition of Done still apply, and
 
 **Consequences.** Learning relies on reviewing the work, so the owner must still
 be able to explain the implementation and its trade-offs.
+
+## D13. Tag tests by type
+
+**Context.** The project owner wants the type of every test to be clear. Test
+files mirror the paths of the modules they test, which is the Elixir convention
+and the one in the reference guide.
+
+**Decision.**
+
+- Every test file declares exactly one type with `@moduletag`:
+
+| Tag | Meaning |
+| --- | --- |
+| `:unit` | One piece in isolation, without the database or HTTP |
+| `:integration` | Runs against the real PostgreSQL test database |
+| `:http` | Exercises the HTTP contract through `Phoenix.ConnTest` |
+
+- Test paths keep mirroring the code. There are no `unit/` or `integration/`
+  directories.
+- A conventions test in each application fails when a test file declares no
+  type or more than one, through `LoyaltyEngine.TestTypes` in the domain test
+  support.
+- The case templates do not add the tag, so it stays visible in each file.
+
+**Reason.** Tags make the type visible and filterable without splitting the
+tests of one module across directory trees, and without moving a file when its
+type changes. Directories by type were the alternative.
+
+**Consequences.**
+
+- `mix test --only unit`, `--only integration`, or `--only http` runs one type.
+  The domain test alias still prepares the database, so PostgreSQL must be
+  running for any of them.
+- A new test file must declare its type, or the conventions test fails.
+- Adding the tag to existing files does not rename their tests, because their
+  titles and bodies do not change.
+
+## D14. Keep a requests file for every controller
+
+**Context.** The HTTP tests use `Phoenix.ConnTest`, which calls the endpoint
+inside the test process. The project owner wants a way to try every use case of
+the endpoints against a running server.
+
+**Decision.**
+
+- `apps/loyalty_engine_api/requests/` holds one `.http` file per controller,
+  named after its capability folder, such as `health.http` for
+  `health/controller.ex`.
+- Each file contains one request per use case of its endpoints, including
+  failures, with the expected result in a comment. A case that needs a special
+  setup, such as a stopped database, explains how to prepare it.
+- The files use the format shared by the VS Code REST Client and the JetBrains
+  HTTP client, with a `@baseUrl` variable. A line that starts with `###`
+  separates requests, so only the title of each request uses it.
+- Every task that adds or changes an endpoint adds or updates its requests in
+  the same change. The conventions test of the HTTP application fails when a
+  controller has no requests file.
+
+**Reason.** The requests live next to the HTTP code they exercise, document the
+contract in a runnable form, and complement the automated tests with manual
+checks against a real server. Placing them at the repository root was the
+alternative, but they belong to the HTTP application.
+
+**Consequences.**
+
+- The conventions test checks that each controller has a file, not that the file
+  covers every use case; reviews must check that.
+- The requests need a running server and, for most cases, PostgreSQL. They are
+  not part of `mix test`.

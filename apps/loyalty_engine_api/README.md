@@ -3,8 +3,10 @@
 The HTTP application of [Loyalty Engine API](../../README.md). It will own
 routing, controllers, the JSON:API representation, and CORS.
 
-Today it contains only the endpoint, an empty `/api` router scope, and the
-generated error renderer. There are no API routes yet.
+Today it contains the endpoint, the `/api` router scope with the readiness
+health endpoint in `health/`, and the shared error renderer in `json_api/`.
+Code is grouped by capability, not by technical category. `requests/` has a
+`.http` file per controller, with a request for each use case of its endpoints.
 
 ## Rules
 

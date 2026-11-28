@@ -9,15 +9,15 @@ backend. It separates what exists today from what is planned. See
 The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
-There are no business contexts, Ecto schemas, migrations, or API routes, and the
-health endpoint is not implemented.
+There are no business contexts, Ecto schemas, or migrations. The only API route
+is the readiness health endpoint.
 
 ### Applications
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Repo` for PostgreSQL and an empty root module |
-| `loyalty_engine_api` | Endpoint and empty `/api` router scope |
+| `loyalty_engine` | `Infrastructure.Repo` and `Infrastructure.Config`, and the `Health` capability with its port and Ecto adapter |
+| `loyalty_engine_api` | Endpoint, `/api` router scope, and the health controller |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -25,10 +25,17 @@ not depend on Phoenix or on the API application. It does declare
 Only the domain application declares the repository and prepares the database:
 the API application has no direct Ecto dependency or configuration.
 
+The top level of `lib/loyalty_engine/` holds the capabilities, such as
+`health.ex` and `health/`, and `application.ex`, the OTP entry point. Shared
+modules that are not a capability live under `infrastructure/`: the Ecto
+repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
+`LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
+Ecto derives from the repository name.
+
 ```mermaid
 flowchart LR
   API[loyalty_engine_api] -->|in_umbrella dependency| Domain[loyalty_engine]
-  Domain --> Repo[LoyaltyEngine.Repo]
+  Domain --> Repo[LoyaltyEngine.Infrastructure.Repo]
   Repo --> DB[(PostgreSQL)]
 ```
 
@@ -39,7 +46,7 @@ starts `loyalty_engine` before the application that depends on it.
 
 ```mermaid
 flowchart TB
-  DomainSup[LoyaltyEngine.Supervisor] --> Repo[LoyaltyEngine.Repo]
+  DomainSup[LoyaltyEngine.Supervisor] --> Repo[LoyaltyEngine.Infrastructure.Repo]
   DomainSup --> PubSub[Phoenix.PubSub]
   ApiSup[LoyaltyEngineApi.Supervisor] --> Endpoint[LoyaltyEngineApi.Endpoint]
 ```
@@ -57,18 +64,19 @@ flowchart LR
   Domain -. checked, not allowed .-> API
   ConnCase[ConnCase, test support] -->|sandbox setup| DataCase[DataCase boundary]
   Helpers[test_helper.exs files] -->|manual mode| DataCase
-  DataCase -->|checks disabled| Repo[LoyaltyEngine.Repo]
+  DataCase -->|checks disabled| Repo[LoyaltyEngine.Infrastructure.Repo]
 ```
 
-Each boundary exports only its root module, so the API may use `LoyaltyEngine`
-but not internal modules such as `Repo`. The domain boundary checks the API
-application explicitly, so a domain reference to an API module is a `Boundary`
-violation. Violations are compiler warnings, which fail the build only with
-`--warnings-as-errors`. In that mode, a domain reference to the API also fails
-earlier, because Elixir cannot find the module from the domain application.
-`DataCase` is a top-level boundary without checks, compiled only for tests.
-Both test helpers enable the manual sandbox through it, so they do not name
-`Repo`.
+Each boundary exports its root module. The domain also exports the `Health`
+facade, so the API may use `LoyaltyEngine` and `LoyaltyEngine.Health`, but not
+internal modules such as `Repo`, ports, or adapters. The domain boundary checks
+the API application explicitly, so a domain reference to an API module is a
+`Boundary` violation. Violations are compiler warnings, which fail the build
+only with `--warnings-as-errors`. In that mode, a domain reference to the API
+also fails earlier, because Elixir cannot find the module from the domain
+application. `DataCase` is a top-level boundary without checks, compiled only
+for tests. Both test helpers enable the manual sandbox through it, so they do
+not name `Repo`.
 
 ### HTTP behavior
 
@@ -76,10 +84,68 @@ The endpoint parses only JSON request bodies. It has no sessions and serves no
 static files. Debug error pages are disabled in development, so errors use the
 same renderer as in the other environments.
 
-The router defines an `/api` scope with a pipeline that accepts `json`, and no
-routes. Errors are rendered by the generated `LoyaltyEngineApi.ErrorJSON`, with
-the shape `{"errors": {"detail": "..."}}`. This is not the JSON:API format
-agreed in [D4](DECISIONS.md#d4-follow-jsonapi-and-postpone-openapi).
+The router defines an `/api` scope with a pipeline that accepts `json` and
+`jsonapi`, the format registered for `application/vnd.api+json`. Errors raised
+by the endpoint are rendered by `LoyaltyEngineApi.JsonApi.ErrorJSON` for both
+formats, with the generated shape `{"errors": {"detail": "..."}}`. This is not
+the JSON:API format agreed in
+[D4](DECISIONS.md#d4-follow-jsonapi-and-postpone-openapi).
+
+The HTTP application follows the same layout rules as the domain:
+
+```text
+apps/loyalty_engine_api/lib/loyalty_engine_api/
+  application.ex, endpoint.ex, router.ex   OTP and Phoenix entry points
+  health/controller.ex                     one folder per capability
+  json_api/error_json.ex                   shared JSON:API representation
+apps/loyalty_engine_api/requests/
+  health.http                              manual requests for each use case
+```
+
+- Each capability of the domain has a folder with its HTTP code.
+- `json_api/` holds what all capabilities share, as `infrastructure/` does in
+  the domain. There is no folder by technical category, such as `controllers/`.
+- `requests/` has one `.http` file per controller, with a request for each use
+  case of its endpoints, as decided in
+  [D14](DECISIONS.md#d14-keep-a-requests-file-for-every-controller).
+
+### Health check
+
+`GET /api/health` reports readiness, with the contract defined in
+[D8](DECISIONS.md#d8-expose-a-single-readiness-health-endpoint). `Health` is an
+operational capability rather than a business context.
+
+```mermaid
+flowchart LR
+  Client[Client or platform] -->|GET /api/health| Controller[LoyaltyEngineApi.Health.Controller]
+  Controller --> Facade[LoyaltyEngine.Health]
+  Facade -->|calls through| Port[Health.Ports.DatabaseChecker]
+  Adapter[Health.Adapters.Ecto.DatabaseChecker] -. implements .-> Port
+  Adapter -->|SELECT 1, in a task| Repo[LoyaltyEngine.Infrastructure.Repo]
+  Repo --> DB[(PostgreSQL)]
+```
+
+| `Health.check_readiness/0` result | HTTP response |
+| --- | --- |
+| `:ok` | `200` with `{"meta": {"status": "ok"}}` |
+| `{:error, :unavailable}` | `503` with a `service_unavailable` error document |
+
+- Both responses use `Content-Type: application/vnd.api+json`, without
+  parameters, and `Cache-Control: no-store`.
+- `config :loyalty_engine, LoyaltyEngine.Health, database_checker: ...` selects
+  the adapter. The facade has no use case, and reads the adapter and the time
+  limit with `LoyaltyEngine.Infrastructure.Config.fetch!/2` on each call.
+- The facade passes the readiness time limit, `readiness_time_limit_ms`, to
+  the port as `check(time_limit_ms)`. `HEALTH_CHECK_TIMEOUT_MS` sets it, and it
+  is `2000` when unset.
+- The adapter runs the query in a task and reports `{:error, :unavailable}`
+  after that limit, because the query timeout does not bound the wait for a
+  free connection.
+- In tests, the configured adapter is `LoyaltyEngine.Health.DatabaseCheckerMock`,
+  a Mox double of the port. Each test sets its own expectation, for example an
+  unavailable database, and the end-to-end `200` test uses the Ecto adapter
+  through `Mox.stub_with/2`. The Ecto adapter is also tested directly against
+  the PostgreSQL test database.
 
 ### Configuration
 
@@ -92,9 +158,10 @@ which is not configured.
 ```mermaid
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
-  Env -->|PG* and PORT| Runtime[config/runtime.exs]
+  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
+  Runtime --> Health[loyalty_engine: Health time limit]
   Runtime --> Endpoint[loyalty_engine_api: endpoint]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
@@ -104,14 +171,31 @@ flowchart LR
   Defaults apply only when a variable is unset.
 - Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
   `POOL_SIZE`, `10` when unset.
-- An invalid `PORT`, `PGPORT`, or `POOL_SIZE` stops startup with an error that
-  names the variable and contains no values.
+- Every environment reads `HEALTH_CHECK_TIMEOUT_MS`, `2000` when unset.
+- An invalid `PORT`, `PGPORT`, `POOL_SIZE`, or `HEALTH_CHECK_TIMEOUT_MS` stops
+  startup with an error that names the variable and contains no values.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
+### Tests
+
+Test files mirror the paths of the modules they test, and each declares one type
+with `@moduletag`, as decided in
+[D13](DECISIONS.md#d13-tag-tests-by-type): `:unit`, `:integration`, or `:http`.
+A conventions test in each application enforces it. The HTTP application's
+conventions test also checks that every controller has a requests file (D14).
+
+| Type | Current tests |
+| --- | --- |
+| `:unit` | Health facade with Mox, `Infrastructure.Config`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | Ecto database checker against PostgreSQL |
+| `:http` | Health controller, error rendering |
+
 ## Planned design
 
-Nothing in this section is implemented yet.
+This section describes the target design. The parts that already exist, such as
+the health check, its port and adapter, and the configuration reader, are
+described in the current state above.
 
 ### Responsibilities
 
@@ -120,6 +204,14 @@ Nothing in this section is implemented yet.
 - `loyalty_engine_api` is the inbound HTTP adapter. It owns routing,
   controllers, the JSON:API representation, CORS, and HTTP integration tests.
   It calls only the public context facades.
+- Each capability folder of the HTTP application separates, when needed, a
+  `controller.ex` that calls the facade and chooses the HTTP status, a `json.ex`
+  that builds the JSON:API document of the resource, and a `params.ex` that
+  validates the shape of the input. The health controller builds its small
+  document itself.
+- Code that several capabilities repeat, such as the JSON:API media type,
+  headers, and error documents, moves to `json_api/` when a second endpoint
+  needs it, at the latest in step 5.1.
 
 ### Hexagonal structure
 
@@ -138,13 +230,14 @@ example: context names and limits are decided in step 5.1.
 
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
-  repo.ex
+  application.ex              # OTP entry point
+  infrastructure/             # Repo and Config, shared by capabilities
   wallets.ex                  # public facade
   wallets/
     redeem_points.ex          # use case
     movement.ex               # pure rules
     ports/ledger.ex           # outbound port
-    adapters/postgres/        # port implementation, schemas, and queries
+    adapters/ecto/            # port implementation, schemas, and queries
 ```
 
 ### Request flow
@@ -162,8 +255,8 @@ flowchart LR
     Facade[Context facade] -->|passes the adapter| UseCase[Use case]
     UseCase --> Rules[Pure rules]
     UseCase -->|calls through| Port[Port behaviour]
-    Adapter[PostgreSQL adapter] -. implements .-> Port
-    Adapter --> Repo[LoyaltyEngine.Repo]
+    Adapter[Ecto adapter] -. implements .-> Port
+    Adapter --> Repo[LoyaltyEngine.Infrastructure.Repo]
   end
   Controller --> Facade
   Repo --> DB[(PostgreSQL)]
@@ -172,30 +265,6 @@ flowchart LR
 A controller validates the shape of the request, calls a facade, and renders the
 result. The domain returns its own results, without HTTP statuses or JSON:API
 structures.
-
-### Health check
-
-`GET /api/health` reports readiness, with the contract defined in
-[D8](DECISIONS.md#d8-expose-a-single-readiness-health-endpoint). `Health` is an
-operational capability rather than a business context.
-
-```mermaid
-flowchart LR
-  Client[Client or platform] -->|GET /api/health| Controller[HealthController]
-  Controller --> Facade[Health facade]
-  Facade -->|calls through| Port[Database check port]
-  Adapter[PostgreSQL adapter] -. implements .-> Port
-  Adapter -->|SELECT 1| Repo[LoyaltyEngine.Repo]
-  Repo --> DB[(PostgreSQL)]
-```
-
-| Facade result | HTTP response |
-| --- | --- |
-| `:ok` | `200` with a `meta` document |
-| `{:error, :unavailable}` | `503` with an `errors` document |
-
-The facade has no use case and calls the injected port directly. The target time
-limit of the check is two seconds, including the wait for a connection.
 
 ### CORS
 
@@ -211,14 +280,29 @@ defines the CORS rules.
 
 Configuration selects the adapter for each port. The facade reads it and passes
 the adapter to the use case as an explicit argument, so a use case never looks
-it up. A test of a use case passes a fake instead. The health check has no use
-case, so its facade calls the selected adapter through the port. Configuration
-keys are not decided.
+it up. A test of a use case passes a Mox double instead. The health check has no
+use case, so its facade calls the selected adapter through the port. Each
+capability's adapters are configured under the capability module, as
+`LoyaltyEngine.Health` does.
+
+- `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
+  under a capability, such as the adapter of a port or a setting. It is internal
+  to the domain and raises if the capability or the key is not configured.
+  Domain modules alias it as `Config`; files under `config/` keep Elixir's own
+  `Config`.
+- Each port defines `@type t :: module()` for the modules that implement it, and
+  the facade specs its adapter lookup with that type, for example
+  `DatabaseChecker.t()`. It documents the role; `@behaviour` and `@impl` check
+  the callbacks at compile time.
+- In tests, `config/test.exs` selects a Mox double for each port, defined in
+  the domain test support. Expectations belong to the test process, so these
+  tests can run async, and Mox checks that the double follows the behaviour.
 
 ### Allowed dependencies
 
-The two application boundaries exist. Boundaries inside the domain are declared
-when their modules appear, and each context facade is then exported to the API.
+The two application boundaries exist, and the domain exports the `Health`
+facade. Boundaries inside the domain are declared when their modules appear, and
+each context facade is then exported to the API.
 The rules between elements of a context are the target of that work.
 
 | From | May use | Must not use |
@@ -233,11 +317,13 @@ health check follows the same rules: its controller does not use `Repo`.
 
 ### Testing
 
-- Rules are tested directly, and use cases with fake adapters.
+- Rules are tested directly, and use cases and facades with Mox doubles of
+  their ports.
 - Persistence adapters are tested against PostgreSQL. Only these tests can
   verify atomicity, locking, constraints, and idempotency.
-- API integration tests cover the HTTP contract and the complete flow.
-- A fake adapter reproduces the unavailable database for the health check.
+- HTTP tests (`:http`) cover the HTTP contract and the complete flow, and each
+  controller has a requests file for manual checks.
+- A Mox expectation reproduces the unavailable database for the health check.
 
 ### Invariants
 

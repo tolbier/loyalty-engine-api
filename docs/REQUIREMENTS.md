@@ -83,7 +83,7 @@ steps meet their own acceptance criteria in their tickets.
 
 ### 3. Expose the health endpoint
 
-- [ ] **3.1** Implement `GET /api/health` test first, with an API integration
+- [x] **3.1** Implement `GET /api/health` test first, with an API integration
   test and no secrets or internal diagnostics in the response.
 - [ ] **3.2** Configure local CORS test first, according to step 1.3.
 
@@ -93,7 +93,10 @@ configured origins are allowed by CORS.
 ### 4. Establish the quality baseline
 
 - [ ] **4.1** Complete the setup, formatter, and test documentation, review the
-  `.gitignore` files, and add a minimal CI workflow.
+  `.gitignore` files, and add the single quality command of decision D6, with
+  compilation with warnings as errors, a format check, strict Credo, Dialyzer,
+  and tests with domain coverage. Run it in a minimal CI workflow with
+  PostgreSQL.
 
 Acceptance: the checks pass locally and in CI, and the README explains
 prerequisites, configuration, and startup.
@@ -101,12 +104,18 @@ prerequisites, configuration, and startup.
 ### 5. Add members and wallets
 
 - [ ] **5.1** Decide the Member and Wallet fields, constraints, response shapes,
-  errors, and pagination. Start `docs/DATA_MODEL.md`.
+  errors, and pagination. Start `docs/DATA_MODEL.md`. Also decide the context
+  limits and who owns a transaction across contexts (D7), the JSON:API error
+  format and content negotiation (D4, D8), and the shared `json_api/` code.
 - [ ] **5.2** Create members with their wallets in the domain, with migrations,
   constraints, and tests.
 - [ ] **5.3** Query members and wallets through the domain's public API.
 - [ ] **5.4** Expose member creation, listing, details, and wallet endpoints
   with API integration tests.
+- [ ] **5.5** Review the architecture with the first persisted context, for
+  example with `/roadmap-review RM5`: check that the ports, adapters, layout,
+  and conventions of decisions D7 and D13 to D14 still help, and simplify those
+  that only add ceremony.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.
@@ -117,7 +126,8 @@ listed. Invalid input gets a predictable error.
   transactional projection.
 - [ ] **6.2** Decide the concurrency and locking strategy.
 - [ ] **6.3** Decide the idempotency-key scope, retention, and
-  duplicate-response semantics.
+  duplicate-response semantics, and add its header to the allowed CORS headers
+  (D9).
 - [ ] **6.4** Model immutable transactions and their database constraints.
 - [ ] **6.5** Implement atomic, idempotent earn operations.
 - [ ] **6.6** Implement atomic, idempotent redemptions that reject insufficient
@@ -176,6 +186,10 @@ the intended reason, implement the smallest change, then refactor. Test business
 rules in the domain, persistence and concurrency against PostgreSQL, and HTTP
 contracts through the API. End-to-end tests are optional until the user journeys
 justify them.
+
+Every step that adds or changes an endpoint also adds or updates its requests
+file in `apps/loyalty_engine_api/requests/`, with one request per use case,
+following decision D14.
 
 Prefix new test names and roadmap commit subjects with the corresponding
 `[RM_X_Y]` step identifier, following the project instructions in

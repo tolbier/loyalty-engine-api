@@ -2,7 +2,7 @@ import Config
 
 # Configure your database. The connection is set in config/runtime.exs.
 # MIX_TEST_PARTITION separates databases when tests run in partitions.
-config :loyalty_engine, LoyaltyEngine.Repo,
+config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
   database: "loyalty_engine_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
@@ -13,6 +13,11 @@ config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
   # Local use only. Never reuse this value in production.
   secret_key_base: "pAhFsmy2VEn272ZBijQRDLvhEsS6Ig+9zEC4oFGXcxWyqCzaq+YoZjy1e+9zBhPK",
   server: false
+
+# Tests replace port adapters with Mox doubles, defined in the domain test
+# support. A test that needs a real adapter uses Mox.stub_with/2.
+config :loyalty_engine, LoyaltyEngine.Health,
+  database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

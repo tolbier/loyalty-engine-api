@@ -8,14 +8,14 @@ See [the project brief](docs/CHALLENGE.md) for requirements, constraints, and
 the working agreement, [the implementation roadmap](docs/REQUIREMENTS.md) for
 the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, and [the design decisions](docs/DECISIONS.md) for their
-reasons. The behavior below describes the intended result. The
-repository currently contains only the Phoenix umbrella scaffold: no health
-endpoint or loyalty domain behavior is implemented yet.
+reasons. The behavior below describes the intended result. Today the API only
+exposes the readiness health endpoint; no loyalty domain behavior is implemented
+yet.
 
 ## How it works
 
 ```text
-API client -> HTTP JSON -> loyalty_engine_api -> loyalty_engine -> PostgreSQL
+API client -> HTTP JSON:API -> loyalty_engine_api -> loyalty_engine -> PostgreSQL
 ```
 
 The repository is an Elixir umbrella with a one-way dependency:
@@ -55,6 +55,17 @@ boundaries, run:
 mix compile --force --warnings-as-errors
 ```
 
+To try the endpoints by hand, open the `.http` files in
+`apps/loyalty_engine_api/requests/` with the VS Code REST Client or the
+JetBrains HTTP client while the server runs. There is one file per controller.
+
+Every test file declares its type with `@moduletag`: `:unit`, `:integration`,
+or `:http`. To run one type:
+
+```bash
+mix test --only unit
+```
+
 The server listens on `http://localhost:4000`.
 
 ## Configuration
@@ -69,12 +80,13 @@ is set:
 | `PGUSER` | Development, test, and Docker Compose | `postgres` |
 | `PGPASSWORD` | Development, test, and Docker Compose | `postgres` |
 | `PORT` | API | `4000` |
+| `HEALTH_CHECK_TIMEOUT_MS` | Health check time limit | `2000` |
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
 `DATABASE_URL` and `SECRET_KEY_BASE`, and reads `POOL_SIZE` (`10` when unset).
-An invalid port or pool size stops startup.
+An invalid port, pool size, or health check time limit stops startup.
 
 PostgreSQL is published only on `127.0.0.1`.
 
@@ -84,12 +96,14 @@ PostgreSQL is published only on `127.0.0.1`.
 > `postgres_data` volume. Change them inside PostgreSQL, or remove the volume
 > with `docker compose down -v`, which deletes all its local data.
 
-Once the health endpoint is implemented, this request will return a successful
-JSON:API response when the API can query PostgreSQL:
+Check that the API can query PostgreSQL:
 
 ```bash
-curl http://localhost:4000/api/health
+curl -i http://localhost:4000/api/health
 ```
+
+It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
+`service_unavailable` error when the database is unavailable.
 
 ## Scope
 

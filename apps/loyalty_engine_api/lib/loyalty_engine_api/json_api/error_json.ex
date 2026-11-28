@@ -1,4 +1,4 @@
-defmodule LoyaltyEngineApi.ErrorJSON do
+defmodule LoyaltyEngineApi.JsonApi.ErrorJSON do
   @moduledoc """
   Renders errors that the endpoint raises on JSON requests, as configured in
   `config/config.exs`. It returns the status message, for example "Not Found"

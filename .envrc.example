@@ -7,3 +7,6 @@ export PGPASSWORD=postgres
 
 # HTTP port of the API.
 # export PORT=4000
+
+# Time limit of the health check, in milliseconds.
+# export HEALTH_CHECK_TIMEOUT_MS=2000

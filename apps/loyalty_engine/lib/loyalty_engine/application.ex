@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Application do
   @spec start(Application.start_type(), term()) :: Supervisor.on_start()
   def start(_type, _args) do
     children = [
-      LoyaltyEngine.Repo,
+      LoyaltyEngine.Infrastructure.Repo,
       {Phoenix.PubSub, name: LoyaltyEngine.PubSub}
     ]
 

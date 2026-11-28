@@ -1,7 +1,7 @@
 import Config
 
 # Configure your database. The connection is set in config/runtime.exs.
-config :loyalty_engine, LoyaltyEngine.Repo,
+config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
   database: "loyalty_engine_dev",
   stacktrace: true,
   pool_size: 10
