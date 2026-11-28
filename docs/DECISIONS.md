@@ -368,7 +368,10 @@ it kept browser-oriented settings and features that no requirement needs.
   `:urlencoded` and `:multipart` parsers.
 - Remove Gettext and its translations.
 - Remove `DNSCluster` and `DNS_CLUSTER_QUERY`.
-- Remove the `Phoenix.Ecto.CheckRepoStatus` development plug.
+- Remove the `Phoenix.Ecto.CheckRepoStatus` development plug. Step 2.4 also
+  removed the unused `phoenix_ecto` dependency, the `ecto_repos` setting of the
+  API application, and the Ecto steps of its test alias. Only the domain
+  application declares the repository and prepares the database.
 - Disable `debug_errors` in development.
 - Keep PubSub, the channel helper, telemetry, and verified routes.
 - Require Elixir `~> 1.20`, and pin Erlang/OTP 29.1.2 and Elixir
@@ -407,6 +410,8 @@ clients receive.
 - Development has no debug error page.
 - Elixir 1.17 to 1.19 are no longer supported.
 - Development no longer warns about a missing database or pending migrations.
+- Running the API test suite on its own requires the test database to exist;
+  from the umbrella root, the domain suite creates and migrates it first.
 - Cookie sessions, static files, or translations must be added again if a
   requirement needs them.
 - Each public module of the domain other than its root, such as a context

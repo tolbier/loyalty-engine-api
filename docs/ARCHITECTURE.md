@@ -22,6 +22,8 @@ health endpoint is not implemented.
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
 `phoenix_pubsub`, a library that is independent from the Phoenix web framework.
+Only the domain application declares the repository and prepares the database:
+the API application has no direct Ecto dependency or configuration.
 
 ```mermaid
 flowchart LR

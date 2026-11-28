@@ -44,6 +44,10 @@ mix test
 mix phx.server
 ```
 
+Run the tests from the repository root: the domain suite creates and migrates
+the test database before the API suite runs. Running the API suite on its own
+requires that database to exist.
+
 To check compilation warnings, including forbidden dependencies between
 boundaries, run:
 

@@ -13,9 +13,7 @@ import Config
 config :loyalty_engine,
   ecto_repos: [LoyaltyEngine.Repo]
 
-config :loyalty_engine_api,
-  ecto_repos: [LoyaltyEngine.Repo],
-  generators: [context_app: :loyalty_engine]
+config :loyalty_engine_api, generators: [context_app: :loyalty_engine]
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

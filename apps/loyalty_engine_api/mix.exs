@@ -40,7 +40,6 @@ defmodule LoyaltyEngineApi.MixProject do
     [
       {:boundary, "~> 0.12.0", runtime: false},
       {:phoenix, "~> 1.8.17"},
-      {:phoenix_ecto, "~> 4.5"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
       {:loyalty_engine, in_umbrella: true},
@@ -54,8 +53,7 @@ defmodule LoyaltyEngineApi.MixProject do
   # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      setup: ["deps.get"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
+      setup: ["deps.get"]
     ]
   end
 end

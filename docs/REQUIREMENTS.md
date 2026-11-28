@@ -63,7 +63,7 @@ Steps 2.3 to 2.9 come from the review of this section.
 - [x] **2.3** Make the domain boundary check calls into the API application, and
   document that each boundary exports its root module while `Repo` stays
   internal.
-- [ ] **2.4** Remove persistence knowledge from the API application: its
+- [x] **2.4** Remove persistence knowledge from the API application: its
   `ecto_repos`, the Ecto steps of its test alias, and `phoenix_ecto`.
 - [ ] **2.5** Move the sandbox setup of the test helpers into `DataCase`, and
   test the error renderer without a database connection.
