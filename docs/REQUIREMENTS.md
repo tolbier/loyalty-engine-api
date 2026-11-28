@@ -103,7 +103,7 @@ prerequisites, configuration, and startup.
 
 ### 5. Add members and wallets
 
-- [ ] **5.1** Decide the Member and Wallet fields, constraints, response shapes,
+- [x] **5.1** Decide the Member and Wallet fields, constraints, response shapes,
   errors, and pagination. Start `docs/DATA_MODEL.md`. Also decide the context
   limits and who owns a transaction across contexts (D7), the JSON:API error
   format and content negotiation (D4, D8), and the shared `json_api/` code.
