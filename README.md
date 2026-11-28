@@ -48,13 +48,6 @@ Run the tests from the repository root: the domain suite creates and migrates
 the test database before the API suite runs. When the API suite runs on its
 own, its tests that use `ConnCase` require that database to exist.
 
-To check compilation warnings, including forbidden dependencies between
-boundaries, run:
-
-```bash
-mix compile --force --warnings-as-errors
-```
-
 To try the endpoints by hand, open the `.http` files in
 `apps/loyalty_engine_api/requests/` with the VS Code REST Client or the
 JetBrains HTTP client while the server runs. There is one file per controller.
@@ -67,6 +60,39 @@ mix test --only unit
 ```
 
 The server listens on `http://localhost:4000`.
+
+## Quality checks
+
+Before committing, run the single quality command, which CI also runs on every
+push to `main` and every pull request:
+
+```bash
+mix quality
+```
+
+It needs PostgreSQL running and runs, in order and stopping at the first
+failure:
+
+1. Compilation with warnings as errors, which also reports forbidden
+   dependencies between boundaries.
+2. A format check that does not rewrite files. Fix formatting with `mix format`.
+3. A check that the lockfile has no unused dependencies.
+4. Credo in strict mode.
+5. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
+   minutes.
+6. All tests with coverage, which fails below 90% line coverage of the domain
+   application. The HTML reports are written to each application's `cover/`.
+
+`main` only accepts changes through pull requests whose `quality` check passes.
+Work on a branch, open a pull request, and let it merge automatically when CI
+passes:
+
+```bash
+git switch -c rm-x-y
+git push -u origin rm-x-y
+gh pr create --fill
+gh pr merge --auto --squash
+```
 
 ## Configuration
 

@@ -92,7 +92,7 @@ configured origins are allowed by CORS.
 
 ### 4. Establish the quality baseline
 
-- [ ] **4.1** Complete the setup, formatter, and test documentation, review the
+- [x] **4.1** Complete the setup, formatter, and test documentation, review the
   `.gitignore` files, and add the single quality command of decision D6, with
   compilation with warnings as errors, a format check, strict Credo, Dialyzer,
   and tests with domain coverage. Run it in a minimal CI workflow with

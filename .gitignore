@@ -26,3 +26,6 @@ erl_crash.dump
 
 # Local database credentials.
 /.envrc
+
+# Dialyzer PLTs, built locally and cached in CI.
+/priv/plts/

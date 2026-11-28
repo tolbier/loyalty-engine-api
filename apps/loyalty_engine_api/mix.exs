@@ -15,6 +15,8 @@ defmodule LoyaltyEngineApi.MixProject do
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
+      # The API has no coverage threshold (D6), but its summary is shown.
+      test_coverage: [summary: [threshold: 0], ignore_modules: [LoyaltyEngineApi.ConnCase]],
       listeners: [Phoenix.CodeReloader]
     ]
   end
