@@ -20,21 +20,6 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
     assert_json_api_headers(conn)
   end
 
-  test "[RM_3_1] GET /api/health returns 503 with a JSON:API error document when the database is unavailable",
-       %{conn: conn} do
-    expect(DatabaseCheckerMock, :check, fn _time_limit_ms -> {:error, :unavailable} end)
-
-    conn = get(conn, ~p"/api/health")
-
-    assert conn.status == 503
-
-    assert Jason.decode!(conn.resp_body) == %{
-             "errors" => [%{"status" => "503", "code" => "service_unavailable"}]
-           }
-
-    assert_json_api_headers(conn)
-  end
-
   for accept <- ["*/*", "application/json", "application/vnd.api+json"] do
     test "[RM_3_1] GET /api/health accepts #{accept}", %{conn: conn} do
       stub(DatabaseCheckerMock, :check, fn _time_limit_ms -> :ok end)
@@ -44,6 +29,27 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
       assert conn.status == 200
       assert_json_api_headers(conn)
     end
+  end
+
+  test "[RM_5_4] GET /api/health returns 503 with a JSON:API error document when the database is unavailable",
+       %{conn: conn} do
+    expect(DatabaseCheckerMock, :check, fn _time_limit_ms -> {:error, :unavailable} end)
+
+    conn = get(conn, ~p"/api/health")
+
+    assert conn.status == 503
+
+    assert Jason.decode!(conn.resp_body) == %{
+             "errors" => [
+               %{
+                 "status" => "503",
+                 "code" => "service_unavailable",
+                 "title" => "Service Unavailable"
+               }
+             ]
+           }
+
+    assert_json_api_headers(conn)
   end
 
   defp assert_json_api_headers(conn) do

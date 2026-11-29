@@ -10,9 +10,9 @@ The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
 The domain has the `Accounts` context, which owns members, the `Loyalty`
-context, which owns wallets, and the operational `Health` capability. The only
-API route is the readiness health endpoint; the member endpoints are planned
-for step 5.4.
+context, which owns wallets, and the operational `Health` capability. The API
+exposes the readiness health endpoint and, since step 5.4, the member and
+wallet endpoints.
 
 ### Applications
 
@@ -92,11 +92,13 @@ static files. Debug error pages are disabled in development, so errors use the
 same renderer as in the other environments.
 
 The router defines an `/api` scope with a pipeline that accepts `json` and
-`jsonapi`, the format registered for `application/vnd.api+json`. Errors raised
-by the endpoint are rendered by `LoyaltyEngineApi.JsonApi.ErrorJSON` for both
-formats, with the generated shape `{"errors": {"detail": "..."}}`. This is not
-the JSON:API format agreed in
-[D4](DECISIONS.md#d4-follow-jsonapi-and-postpone-openapi).
+`jsonapi`, the format registered for `application/vnd.api+json`. An `Accept`
+header that admits neither gets `406`. Errors raised by the endpoint, such as an
+unknown route or a malformed body, are rendered by
+`LoyaltyEngineApi.JsonApi.ErrorJSON` as a JSON:API error document, with the
+`errors` array of
+[D17](DECISIONS.md#d17-define-the-jsonapi-documents-errors-and-content-negotiation)
+and a code taken from the status, such as `not_found` or `bad_request`.
 
 The HTTP application follows the same layout rules as the domain:
 
@@ -105,9 +107,17 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
   application.ex, endpoint.ex, router.ex   OTP and Phoenix entry points
   cors.ex                                  CORS policy of the endpoint
   health/controller.ex                     one folder per capability
-  json_api/error_json.ex                   shared JSON:API representation
+  members/
+    controller.ex                          calls Accounts, chooses the status
+    params.ex                              parses the document and query
+    json.ex, wallet_json.ex                build the JSON:API documents
+  json_api/                                shared JSON:API code (D18)
+    response.ex                            media type and sending documents
+    content_type.ex                        plug that rejects bodies with 415
+    error.ex, error_json.ex                error objects and raised errors
+    pagination.ex                          collection links and meta
 apps/loyalty_engine_api/requests/
-  health.http                              manual requests for each use case
+  health.http, members.http                manual requests for each use case
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -158,6 +168,51 @@ flowchart LR
   unavailable database, and the end-to-end `200` test uses the Ecto adapter
   through `Mox.stub_with/2`. The Ecto adapter is also tested directly against
   the PostgreSQL test database.
+
+### Members endpoints
+
+The member endpoints call only the `Accounts` facade and follow the documents
+and errors of D17 and the pagination of
+[D18](DECISIONS.md#d18-paginate-collections-and-share-the-jsonapi-code).
+
+```mermaid
+flowchart LR
+  Client[API client] --> Router
+  Router --> Controller[Members.Controller]
+  Controller --> Params[Members.Params]
+  Controller -->|register, list_members, fetch_member, fetch_member_wallet| Accounts[LoyaltyEngine.Accounts]
+  Controller --> JSON[Members.JSON and WalletJSON]
+  Controller --> Response[JsonApi.Response and Error]
+```
+
+| Request | Facade | Success |
+| --- | --- | --- |
+| `POST /api/members` | `Accounts.register/1` | `201`, `Location`, and the member |
+| `GET /api/members` | `Accounts.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
+| `GET /api/members/:id` | `Accounts.fetch_member/1` | `200` and the member |
+| `GET /api/members/:id/wallet` | `Accounts.fetch_member_wallet/1` | `200` and the wallet |
+
+| Domain result or request problem | Status and `code` |
+| --- | --- |
+| `{:error, {:invalid, errors}}` | `422`, one error per field with `required`, `too_long`, or `invalid_format` and `source.pointer` |
+| `{:error, :email_taken}` | `422` `taken` on `/data/attributes/email` |
+| `{:error, :not_found}` | `404` `not_found`, also for an id that is not a UUID |
+| `{:error, :invalid_page}`, an invalid page value, or an unknown query parameter | `400` `bad_request` |
+| A document without `data` of type `members` | `400` `bad_request`, or `409` `conflict` for another type |
+| A client-generated `id` | `403` `client_generated_id` |
+| A body without `Content-Type: application/vnd.api+json` | `415` `unsupported_media_type` |
+| `{:error, :wallet_exists}`, which a new member cannot cause | `500` `internal_server_error` |
+
+- A `members` resource has `name` and `email`, a `wallet` relationship with
+  only a `related` link, and `links.self`. A `wallets` resource has `balance`
+  and a `member` relationship with the member's public id.
+- Every `id` is a public id; the internal member id never appears in a response.
+- `Members.Params` turns `page[number]` and `page[size]` into integers, and
+  the domain validates their range with `Infrastructure.Page`. The pagination
+  links are relative paths that keep the page size; `prev` and `next` are
+  `null` on the first and last pages.
+- Every response uses `Content-Type: application/vnd.api+json` without
+  parameters, through `JsonApi.Response`, as the health endpoint does.
 
 ### Accounts and Loyalty
 
@@ -338,7 +393,7 @@ conventions test also checks that every controller has a requests file (D14).
 | --- | --- |
 | `:unit` | Health and Loyalty facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The Accounts facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
-| `:http` | Health controller, error rendering, CORS |
+| `:http` | Health and members controllers, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of
 [D6](DECISIONS.md#d6-adopt-the-reference-quality-gate), locally and in the
@@ -374,9 +429,9 @@ described in the current state above.
   that builds the JSON:API document of the resource, and a `params.ex` that
   validates the shape of the input. The health controller builds its small
   document itself.
-- Code that several capabilities repeat, such as the JSON:API media type,
-  headers, content negotiation, error documents, and pagination links, moves to
-  `json_api/` in step 5.4 (D18).
+- Code that several capabilities share, such as the JSON:API media type,
+  content negotiation, error documents, and pagination links, lives in
+  `json_api/` (D18).
 
 ### Hexagonal structure
 
@@ -384,7 +439,7 @@ The design follows [D7](DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforc
 
 | Element | Role |
 | --- | --- |
-| Facade | Inbound port of a context; injects adapters into use cases |
+| Facade | Inbound port of a context; delegates to its use cases |
 | Use case | Orchestrates one business action through ports |
 | Rules | Pure business logic, without effects |
 | Port | Behaviour that states what the context needs and its guarantees |
@@ -411,7 +466,7 @@ flowchart LR
     Router --> Controller
   end
   subgraph Domain[loyalty_engine]
-    Facade[Context facade] -->|passes the adapter| UseCase[Use case]
+    Facade[Context facade] -->|delegates| UseCase[Use case]
     UseCase --> Rules[Pure rules]
     UseCase -->|calls through| Port[Port behaviour]
     Adapter[Ecto adapter] -. implements .-> Port
