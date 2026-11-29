@@ -3,10 +3,13 @@ defmodule LoyaltyEngine.Infrastructure.Page do
   A validated page of a collection (D18): a page `number` from 1 and a `size`
   from 1 to the configured `max_size`, with the first page of `default_size`
   items by default. `PAGE_DEFAULT_SIZE` and `PAGE_MAX_SIZE` set them, `20` and
-  `100` when unset. Any context that lists a collection receives one.
+  `100` when unset. The page's offset must fit in a PostgreSQL bigint. Any
+  context that lists a collection receives one.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
+
+  @max_offset 9_223_372_036_854_775_807
 
   @enforce_keys [:number, :size]
   defstruct [:number, :size]
@@ -25,7 +28,7 @@ defmodule LoyaltyEngine.Infrastructure.Page do
     number = Map.get(attrs, :number, 1)
     size = Map.get(attrs, :size, Config.fetch!(__MODULE__, :default_size))
 
-    if valid_number?(number) and valid_size?(size),
+    if valid_number?(number) and valid_size?(size) and (number - 1) * size <= @max_offset,
       do: {:ok, %__MODULE__{number: number, size: size}},
       else: {:error, :invalid_page}
   end

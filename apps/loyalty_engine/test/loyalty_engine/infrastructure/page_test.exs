@@ -33,4 +33,15 @@ defmodule LoyaltyEngine.Infrastructure.PageTest do
   test "[RM_5_3] computes the offset of a page" do
     assert Page.offset(%Page{number: 3, size: 20}) == 40
   end
+
+  test "[RM_5_7] accepts the last page whose offset fits in a bigint" do
+    number = div(9_223_372_036_854_775_807, 20) + 1
+
+    assert {:ok, %Page{number: ^number}} = Page.new(%{number: number})
+  end
+
+  test "[RM_5_7] rejects a page whose offset does not fit in a bigint" do
+    assert Page.new(%{number: div(9_223_372_036_854_775_807, 20) + 2}) ==
+             {:error, :invalid_page}
+  end
 end

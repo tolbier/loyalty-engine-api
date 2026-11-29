@@ -329,6 +329,43 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert json_response(conn, 200, @media_type) == document
   end
 
+  test "[RM_5_7] POST /api/members returns 422 too_long for a name of 101 code points",
+       %{conn: conn} do
+    name = String.duplicate("e\u0301", 50) <> "a"
+
+    conn = post_member(conn, %{"name" => name, "email" => "ada@example.com"})
+
+    assert %{"errors" => [%{"code" => "too_long"}]} = json_response(conn, 422, @media_type)
+    assert LoyaltyEngine.Accounts.list_members(%{}) |> elem(1) |> Map.get(:total) == 0
+  end
+
+  test "[RM_5_7] GET /api/members returns 400 for a page whose offset does not fit in a bigint",
+       %{conn: conn} do
+    conn = get(conn, "/api/members?page[number]=9223372036854775807")
+
+    assert %{"errors" => [%{"status" => "400"}]} = json_response(conn, 400, @media_type)
+  end
+
+  for {content_type, status} <- [{"application/json", 415}, {"application/vnd.api+json", 400}] do
+    test "[RM_5_7] POST /api/members with a malformed #{content_type} body returns #{status}",
+         %{conn: conn} do
+      request = fn ->
+        conn
+        |> put_req_header("content-type", unquote(content_type))
+        |> post(~p"/api/members", "{")
+      end
+
+      body =
+        case unquote(status) do
+          415 -> request.().resp_body
+          400 -> assert_error_sent(400, request) |> elem(2)
+        end
+
+      assert %{"errors" => [%{"status" => status}]} = Jason.decode!(body)
+      assert status == Integer.to_string(unquote(status))
+    end
+  end
+
   defp post_member(conn, attributes), do: post_document(conn, member_document(attributes))
 
   defp member_document(attributes),

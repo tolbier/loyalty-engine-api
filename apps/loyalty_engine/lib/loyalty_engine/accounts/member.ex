@@ -8,7 +8,8 @@ defmodule LoyaltyEngine.Accounts.Member do
   the internal database id, which never leaves this context.
 
   The registration rules live in `registration_changeset/1`: values are
-  trimmed, a name is required and has at most 100 characters, and an email is
+  trimmed, a name is required and has at most 100 code points, as the
+  `members_name_length` constraint counts them, and an email is
   required and has a basic `local@domain.tld` format.
   """
 
@@ -62,7 +63,7 @@ defmodule LoyaltyEngine.Accounts.Member do
     |> update_change(:name, &String.trim/1)
     |> update_change(:email, &String.trim/1)
     |> validate_required(@fields)
-    |> validate_length(:name, max: @max_name_length)
+    |> validate_length(:name, max: @max_name_length, count: :codepoints)
     |> validate_format(:email, @email_format)
     |> unique_constraint(:email, name: :members_lower_email_index)
   end

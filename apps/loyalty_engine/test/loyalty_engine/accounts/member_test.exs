@@ -62,4 +62,20 @@ defmodule LoyaltyEngine.Accounts.MemberTest do
       do: {:ok, Ecto.Changeset.apply_changes(changeset) |> Map.take([:name, :email])},
       else: {:error, {:invalid, Member.error_codes(changeset)}}
   end
+
+  # "e" followed by a combining acute accent: one grapheme, two code points.
+  @decomposed_e "e\u0301"
+
+  test "[RM_5_7] accepts a name of 100 code points, as the database counts them" do
+    name = String.duplicate(@decomposed_e, 50)
+
+    assert {:ok, %{name: ^name}} = validate(%{name: name, email: "a@example.com"})
+  end
+
+  test "[RM_5_7] rejects a name of 101 code points with too_long" do
+    name = String.duplicate(@decomposed_e, 50) <> "a"
+
+    assert validate(%{name: name, email: "a@example.com"}) ==
+             {:error, {:invalid, %{name: :too_long}}}
+  end
 end

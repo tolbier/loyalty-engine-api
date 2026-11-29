@@ -11,14 +11,11 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   alias LoyaltyEngine.Accounts
   alias LoyaltyEngine.Loyalty
-  alias LoyaltyEngineApi.JsonApi.ContentType
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.Members.JSON
   alias LoyaltyEngineApi.Members.Params
-
-  plug ContentType when action == :create
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, params) do
