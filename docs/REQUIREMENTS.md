@@ -126,7 +126,7 @@ prerequisites, configuration, and startup.
   do not fit in a bigint, and check the request media type before the body is
   parsed, so each gets a `422`, `400`, or `415` instead of a `500` or a wrong
   status.
-- [ ] **5.8** Simplify the wiring of ports and adapters: one configuration key
+- [x] **5.8** Simplify the wiring of ports and adapters: one configuration key
   and one Mox double per adapter instead of per port, a shared
   `Infrastructure.PublicId.cast/1`, and the wallet's `member_id` type in
   `Loyalty.Wallet`.

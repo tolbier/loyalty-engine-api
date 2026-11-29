@@ -7,8 +7,8 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.Infrastructure.PublicId
   alias LoyaltyEngine.Loyalty.Ports.WalletLister
-  alias LoyaltyEngine.Loyalty.Ports.WalletOpener
   alias LoyaltyEngine.Loyalty.Wallet
 
   @typedoc """
@@ -19,29 +19,22 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
           entries: [Wallet.t()],
           total: non_neg_integer(),
           page: Page.t(),
-          member_id: WalletOpener.member_id()
+          member_id: Wallet.member_id()
         }
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `wallet_lister`
+  Validates the page with `Page.new/1` and lists it through the `wallet_store`
   configured for `LoyaltyEngine.Loyalty`.
   """
   @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page | :not_found}
   def call(member_id, page_attrs) do
-    with {:ok, member_id} <- cast_member_id(member_id),
+    with {:ok, member_id} <- PublicId.cast(member_id),
          {:ok, page} <- Page.new(page_attrs) do
-      listing = wallet_lister().list_by_member(member_id, page)
+      listing = wallet_store().list_by_member(member_id, page)
       {:ok, Map.merge(listing, %{page: page, member_id: member_id})}
     end
   end
 
-  defp cast_member_id(member_id) do
-    case Ecto.UUID.cast(member_id) do
-      {:ok, uuid} -> {:ok, uuid}
-      :error -> {:error, :not_found}
-    end
-  end
-
-  @spec wallet_lister() :: WalletLister.t()
-  defp wallet_lister, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_lister)
+  @spec wallet_store() :: WalletLister.t()
+  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_store)
 end

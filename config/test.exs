@@ -14,20 +14,15 @@ config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
   secret_key_base: "pAhFsmy2VEn272ZBijQRDLvhEsS6Ig+9zEC4oFGXcxWyqCzaq+YoZjy1e+9zBhPK",
   server: false
 
-# Tests replace port adapters with Mox doubles, defined in the domain test
+# Tests replace adapters with Mox doubles, defined in the domain test
 # support. A test that needs a real adapter uses Mox.stub_with/2.
 config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
 config :loyalty_engine, LoyaltyEngine.Accounts,
-  member_registrar: LoyaltyEngine.Accounts.MemberRegistrarMock,
-  member_lister: LoyaltyEngine.Accounts.MemberListerMock,
-  member_fetcher: LoyaltyEngine.Accounts.MemberFetcherMock
+  member_store: LoyaltyEngine.Accounts.MemberStoreMock
 
-config :loyalty_engine, LoyaltyEngine.Loyalty,
-  wallet_opener: LoyaltyEngine.Loyalty.WalletOpenerMock,
-  wallet_fetcher: LoyaltyEngine.Loyalty.WalletFetcherMock,
-  wallet_lister: LoyaltyEngine.Loyalty.WalletListerMock
+config :loyalty_engine, LoyaltyEngine.Loyalty, wallet_store: LoyaltyEngine.Loyalty.WalletStoreMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

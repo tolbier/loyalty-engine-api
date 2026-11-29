@@ -13,11 +13,10 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
-  alias LoyaltyEngine.Loyalty.Ports.WalletOpener
   alias LoyaltyEngine.Loyalty.Wallet
 
   @impl true
-  @spec open(WalletOpener.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
+  @spec open(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
   def open(member_id) do
     case Repo.insert(Wallet.open_changeset(member_id)) do
       {:ok, wallet} -> {:ok, wallet}
@@ -35,7 +34,7 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore do
   end
 
   @impl true
-  @spec list_by_member(WalletOpener.member_id(), Page.t()) :: Page.result(Wallet.t())
+  @spec list_by_member(Wallet.member_id(), Page.t()) :: Page.result(Wallet.t())
   def list_by_member(member_id, page) do
     query = from w in Wallet, where: w.member_id == ^member_id
 
@@ -46,8 +45,8 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore do
   end
 
   @impl true
-  @spec list_by_members([WalletOpener.member_id()]) ::
-          %{WalletOpener.member_id() => [Wallet.t()]}
+  @spec list_by_members([Wallet.member_id()]) ::
+          %{Wallet.member_id() => [Wallet.t()]}
   def list_by_members(member_ids) do
     from(w in Wallet, where: w.member_id in ^member_ids, order_by: w.id)
     |> Repo.all()

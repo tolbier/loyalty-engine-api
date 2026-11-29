@@ -11,12 +11,9 @@ defmodule LoyaltyEngine.Loyalty.Ports.WalletOpener do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @typedoc "The public id of the member who owns the wallet."
-  @type member_id :: Ecto.UUID.t()
-
   @doc """
   Opens the wallet of a member. Returns `{:error, :wallet_exists}` when the
   member already has one.
   """
-  @callback open(member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
+  @callback open(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
 end

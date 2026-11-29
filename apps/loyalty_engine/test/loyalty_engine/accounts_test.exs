@@ -7,12 +7,10 @@ defmodule LoyaltyEngine.AccountsTest do
 
   alias LoyaltyEngine.Accounts
   alias LoyaltyEngine.Accounts.Member
-  alias LoyaltyEngine.Accounts.MemberFetcherMock
-  alias LoyaltyEngine.Accounts.MemberListerMock
-  alias LoyaltyEngine.Accounts.MemberRegistrarMock
+  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Loyalty.Wallet
-  alias LoyaltyEngine.Loyalty.WalletOpenerMock
+  alias LoyaltyEngine.Loyalty.WalletStoreMock
 
   setup :verify_on_exit!
 
@@ -29,14 +27,22 @@ defmodule LoyaltyEngine.AccountsTest do
              {:error, {:invalid, %{name: :required, email: :invalid_format}}}
   end
 
-  test "[RM_5_2] returns the store error for an email already taken, without opening a wallet" do
-    expect(MemberRegistrarMock, :register, fn _registration -> {:error, :email_taken} end)
+  test "[RM_5_3] rejects an invalid page without reading members" do
+    assert Accounts.list_members(%{size: 101}) == {:error, :invalid_page}
+  end
+
+  test "[RM_5_3] returns not found for an id that is not a UUID, without reading members" do
+    assert Accounts.fetch_member("42") == {:error, :not_found}
+  end
+
+  test "[RM_5_8] returns the store error for an email already taken, without opening a wallet" do
+    expect(MemberStoreMock, :register, fn _registration -> {:error, :email_taken} end)
 
     assert Accounts.register(%{name: "Ada", email: "ada@example.com"}) == {:error, :email_taken}
   end
 
-  test "[RM_5_3] lists members of the requested page" do
-    expect(MemberListerMock, :list, fn %Page{number: 2, size: 5} ->
+  test "[RM_5_8] lists members of the requested page" do
+    expect(MemberStoreMock, :list, fn %Page{number: 2, size: 5} ->
       %{entries: [@member], total: 6}
     end)
 
@@ -44,39 +50,31 @@ defmodule LoyaltyEngine.AccountsTest do
              {:ok, %{entries: [@member], total: 6, page: %Page{number: 2, size: 5}}}
   end
 
-  test "[RM_5_3] rejects an invalid page without reading members" do
-    assert Accounts.list_members(%{size: 101}) == {:error, :invalid_page}
-  end
-
-  test "[RM_5_3] fetches a member by public id" do
-    expect(MemberFetcherMock, :fetch, fn public_id when public_id == @member.public_id ->
+  test "[RM_5_8] fetches a member by public id" do
+    expect(MemberStoreMock, :fetch, fn public_id when public_id == @member.public_id ->
       {:ok, @member}
     end)
 
     assert Accounts.fetch_member(@member.public_id) == {:ok, @member}
   end
 
-  test "[RM_5_3] returns not found for an unknown member" do
-    expect(MemberFetcherMock, :fetch, fn _public_id -> {:error, :not_found} end)
+  test "[RM_5_8] returns not found for an unknown member" do
+    expect(MemberStoreMock, :fetch, fn _public_id -> {:error, :not_found} end)
 
     assert Accounts.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
   end
 
-  test "[RM_5_3] returns not found for an id that is not a UUID, without reading members" do
-    assert Accounts.fetch_member("42") == {:error, :not_found}
-  end
-
-  test "[RM_5_6] registers a valid member and opens their wallet by public id in one transaction" do
-    expect(MemberRegistrarMock, :register, fn %Ecto.Changeset{
-                                                changes: %{
-                                                  name: "Ada Lovelace",
-                                                  email: "ada@example.com"
-                                                }
-                                              } ->
+  test "[RM_5_8] registers a valid member and opens their wallet by public id in one transaction" do
+    expect(MemberStoreMock, :register, fn %Ecto.Changeset{
+                                            changes: %{
+                                              name: "Ada Lovelace",
+                                              email: "ada@example.com"
+                                            }
+                                          } ->
       {:ok, @member}
     end)
 
-    expect(WalletOpenerMock, :open, fn public_id when public_id == @member.public_id ->
+    expect(WalletStoreMock, :open, fn public_id when public_id == @member.public_id ->
       {:ok, @wallet}
     end)
 

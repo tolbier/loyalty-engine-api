@@ -7,16 +7,14 @@ defmodule LoyaltyEngine.Accounts.UseCases.FetchMember do
   alias LoyaltyEngine.Accounts.Member
   alias LoyaltyEngine.Accounts.Ports.MemberFetcher
   alias LoyaltyEngine.Infrastructure.Config
+  alias LoyaltyEngine.Infrastructure.PublicId
 
-  @doc "Fetches the member through the `member_fetcher` configured for `LoyaltyEngine.Accounts`."
+  @doc "Fetches the member through the `member_store` configured for `LoyaltyEngine.Accounts`."
   @spec call(term()) :: {:ok, Member.t()} | {:error, :not_found}
   def call(public_id) do
-    case Ecto.UUID.cast(public_id) do
-      {:ok, uuid} -> member_fetcher().fetch(uuid)
-      :error -> {:error, :not_found}
-    end
+    with {:ok, uuid} <- PublicId.cast(public_id), do: member_store().fetch(uuid)
   end
 
-  @spec member_fetcher() :: MemberFetcher.t()
-  defp member_fetcher, do: Config.fetch!(LoyaltyEngine.Accounts, :member_fetcher)
+  @spec member_store() :: MemberFetcher.t()
+  defp member_store, do: Config.fetch!(LoyaltyEngine.Accounts, :member_store)
 end
