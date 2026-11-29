@@ -592,7 +592,7 @@ and the one in the reference guide.
 
 **Decision.**
 
-- Every test file declares exactly one type with `@moduletag`:
+- Every test module declares exactly one type with `@moduletag`:
 
 | Tag | Meaning |
 | --- | --- |
@@ -604,7 +604,10 @@ and the one in the reference guide.
   directories.
 - A conventions test in each application fails when a test file declares no
   type or more than one, through `LoyaltyEngine.TestTypes` in the domain test
-  support.
+  support. Since step 5.10 it parses each file with `Code.string_to_quoted!/2`
+  and checks every `defmodule` of the file on its own, so a second, untagged
+  test module fails and a tag inside a string or heredoc does not count. It
+  first counted text matches per file, which missed both cases (D21).
 - The case templates do not add the tag, so it stays visible in each file.
 
 **Reason.** Tags make the type visible and filterable without splitting the
@@ -616,7 +619,7 @@ type changes. Directories by type were the alternative.
 - `mix test --only unit`, `--only integration`, or `--only http` runs one type.
   The domain test alias still prepares the database, so PostgreSQL must be
   running for any of them.
-- A new test file must declare its type, or the conventions test fails.
+- A new test module must declare its type, or the conventions test fails.
 - Adding the tag to existing files does not rename their tests, because their
   titles and bodies do not change.
 

@@ -134,7 +134,7 @@ prerequisites, configuration, and startup.
   `Infrastructure.Config` moduledoc, the planned design in
   `docs/ARCHITECTURE.md`, and a roadmap note that member emails are public
   until authentication exists.
-- [ ] **5.10** Check the D13 test type tags by parsing each test file, so every
+- [x] **5.10** Check the D13 test type tags by parsing each test file, so every
   test module needs its own `@moduletag` and text inside strings does not
   count.
 
