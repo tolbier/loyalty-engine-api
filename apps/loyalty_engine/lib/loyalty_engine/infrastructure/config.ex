@@ -7,7 +7,8 @@ defmodule LoyaltyEngine.Infrastructure.Config do
         database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe,
         readiness_time_limit_ms: 2_000
 
-  Facades call `fetch!/2` on each call, so tests can replace a value.
+  The use case that needs a value calls `fetch!/2` each time it uses it, so
+  tests can replace the value through the test configuration.
   """
 
   @doc """

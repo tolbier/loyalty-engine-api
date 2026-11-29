@@ -18,8 +18,8 @@ wallet endpoints.
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Infrastructure.Config`, and `Infrastructure.Page`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
-| `loyalty_engine_api` | Endpoint, `/api` router scope, and the health controller |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
+| `loyalty_engine_api` | Endpoint, `/api` router scope, the health, members, and wallets controllers, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -414,6 +414,89 @@ flowchart LR
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
+### Hexagonal structure
+
+The domain follows
+[D7](DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforced-boundaries), as
+revised by [D19](DECISIONS.md#d19-split-members-and-wallets-into-the-accounts-and-loyalty-contexts)
+and [D20](DECISIONS.md#d20-use-ecto-schemas-as-the-context-entities).
+
+| Element | Role |
+| --- | --- |
+| Facade | Inbound port of a context; delegates each operation to a use case |
+| Use case | Orchestrates one business action through ports |
+| Entity | Ecto schema of the context, whose changesets hold the business rules |
+| Port | Behaviour that states what the context needs and its guarantees |
+| Adapter | Implements the ports of a role with a concrete technology |
+
+- `loyalty_engine` owns the domain: contexts, use cases, entities, ports, and
+  the persistence adapters, together with `Repo` and the migrations.
+- `loyalty_engine_api` is the inbound HTTP adapter. It owns routing,
+  controllers, the JSON:API representation, CORS, and HTTP integration tests.
+  It calls only the public facades.
+
+Solid arrows are calls at runtime. Dotted arrows show which module implements a
+port.
+
+```mermaid
+flowchart LR
+  Client[API client] -->|HTTP, JSON:API| Router
+  subgraph API[loyalty_engine_api: inbound adapter]
+    Router --> Controller
+  end
+  subgraph Domain[loyalty_engine]
+    Facade[Context facade] -->|delegates| UseCase[Use case]
+    UseCase -->|changesets| Entity[Entity]
+    UseCase -->|calls through| Port[Port behaviour]
+    Adapter[Ecto adapter] -. implements .-> Port
+    Adapter --> Repo[LoyaltyEngine.Infrastructure.Repo]
+  end
+  Controller --> Facade
+  Repo --> DB[(PostgreSQL)]
+```
+
+A controller validates the shape of the request, calls a facade, and renders the
+result. The domain returns its own results, without HTTP statuses or JSON:API
+structures.
+
+| From | May use | Must not use |
+| --- | --- | --- |
+| HTTP adapter | Context facades | Use cases, entities' changesets, ports, adapters, `Repo` |
+| Use cases | Entities, ports, other facades, `Repo.transact/1` | Adapters, queries, HTTP |
+| Entities | `Ecto.Schema`, `Ecto.Changeset` | `Repo`, ports, HTTP |
+| Persistence adapter | Its ports, entities, Ecto, `Repo` | HTTP |
+
+A facade is the only part of a context that other code calls. No domain module
+names an adapter: the configuration does.
+
+### Dependency injection
+
+Configuration selects one adapter for each adapter role, and that adapter
+implements every port of the role. The use case that calls a port reads the
+adapter with `Config.fetch!/2` where it uses it, and a test selects a Mox double
+through the test configuration. For example, `RegisterMember` and
+`FetchMember` read `member_store`, `OpenWallet` and `ListWallets` read
+`wallet_store`, and `CheckReadiness` reads `database_checker`. Each
+capability's adapters are configured under the
+capability module, as `LoyaltyEngine.Health` does.
+
+- `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
+  under a capability, such as the adapter of a port or a setting. It is internal
+  to the domain and raises if the capability or the key is not configured.
+  Domain modules alias it as `Config`; files under `config/` keep Elixir's own
+  `Config`.
+- Each port defines `@type t :: module()` for the modules that implement it, and
+  the use case specs its adapter lookup with that type, for example
+  `DatabaseChecker.t()`. It documents the role; `@behaviour` and `@impl` check
+  the callbacks at compile time.
+- In tests, `config/test.exs` selects one Mox double for each configured
+  adapter, defined in the domain test support with
+  `Mox.defmock(..., for: [ports])` for all the ports the adapter implements.
+  Expectations belong to the test process, so these tests can run async, and
+  Mox checks that the double follows the behaviours. A test can stub every
+  port with the real adapter through `Mox.stub_with/2` and still `expect/3` one
+  call to fail, as the registration rollback test does with `open/1`.
+
 ### Tests
 
 Test files mirror the paths of the modules they test, and each declares one type
@@ -446,139 +529,22 @@ flowchart LR
 
 ## Planned design
 
-This section describes the target design. The parts that already exist, such as
-the health check, its port and adapter, and the configuration reader, are
-described in the current state above.
+This section describes only what is not built yet. Everything else is described
+in the current state above.
 
-### Responsibilities
-
-- `loyalty_engine` owns the domain: contexts, use cases, rules, ports, and the
-  persistence adapters, together with `Repo` and the migrations.
-- `loyalty_engine_api` is the inbound HTTP adapter. It owns routing,
-  controllers, the JSON:API representation, CORS, and HTTP integration tests.
-  It calls only the public context facades.
-- Each capability folder of the HTTP application separates, when needed, a
-  `controller.ex` that calls the facade and chooses the HTTP status, a `json.ex`
-  that builds the JSON:API document of the resource, and a `params.ex` that
-  validates the shape of the input. The health controller builds its small
-  document itself.
-- Code that several capabilities share, such as the JSON:API media type,
-  content negotiation, error documents, and pagination links, lives in
-  `json_api/` (D18).
-
-### Hexagonal structure
-
-The design follows [D7](DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforced-boundaries).
-
-| Element | Role |
-| --- | --- |
-| Facade | Inbound port of a context; delegates to its use cases |
-| Use case | Orchestrates one business action through ports |
-| Rules | Pure business logic, without effects |
-| Port | Behaviour that states what the context needs and its guarantees |
-| Adapter | Implements a port with a concrete technology |
-
-Directories are named after business capabilities. The `Accounts` and
-`Loyalty` contexts, in the current state above, follow this layout: a facade, a
-folder with use cases, rules, and domain types, `ports/`, and `adapters/ecto/`.
-
-The JSON:API documents, errors, content negotiation, and pagination of the
-member endpoints are decided in
-[D17](DECISIONS.md#d17-define-the-jsonapi-documents-errors-and-content-negotiation)
-and [D18](DECISIONS.md#d18-paginate-collections-and-share-the-jsonapi-code).
-
-### Request flow
-
-Solid arrows are calls at runtime. Dotted arrows show which module implements a
-port.
-
-```mermaid
-flowchart LR
-  Client[API client] -->|HTTP, JSON:API| Router
-  subgraph API[loyalty_engine_api: inbound adapter]
-    Router --> Controller
-  end
-  subgraph Domain[loyalty_engine]
-    Facade[Context facade] -->|delegates| UseCase[Use case]
-    UseCase --> Rules[Pure rules]
-    UseCase -->|calls through| Port[Port behaviour]
-    Adapter[Ecto adapter] -. implements .-> Port
-    Adapter --> Repo[LoyaltyEngine.Infrastructure.Repo]
-  end
-  Controller --> Facade
-  Repo --> DB[(PostgreSQL)]
-```
-
-A controller validates the shape of the request, calls a facade, and renders the
-result. The domain returns its own results, without HTTP statuses or JSON:API
-structures.
-
-### Dependency injection
-
-Configuration selects one adapter for each adapter role, and that adapter
-implements every port of the role. The use case that calls a port reads the
-adapter with `Config.fetch!/2` where it uses it, and a test selects a Mox double
-through the test configuration. For example, `RegisterMember` and
-`FetchMember` read `member_store`, `OpenWallet` and `ListWallets` read
-`wallet_store`, and `CheckReadiness` reads `database_checker`. Each
-capability's adapters are configured under the
-capability module, as `LoyaltyEngine.Health` does.
-
-- `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
-  under a capability, such as the adapter of a port or a setting. It is internal
-  to the domain and raises if the capability or the key is not configured.
-  Domain modules alias it as `Config`; files under `config/` keep Elixir's own
-  `Config`.
-- Each port defines `@type t :: module()` for the modules that implement it, and
-  the facade specs its adapter lookup with that type, for example
-  `DatabaseChecker.t()`. It documents the role; `@behaviour` and `@impl` check
-  the callbacks at compile time.
-- In tests, `config/test.exs` selects one Mox double for each configured
-  adapter, defined in the domain test support with
-  `Mox.defmock(..., for: [ports])` for all the ports the adapter implements.
-  Expectations belong to the test process, so these tests can run async, and
-  Mox checks that the double follows the behaviours. A test can stub every
-  port with the real adapter through `Mox.stub_with/2` and still `expect/3` one
-  call to fail, as the registration rollback test does with `open/1`.
-
-### Allowed dependencies
-
-The two application boundaries exist, and the domain exports the `Health`
-facade. Boundaries inside the domain are declared when their modules appear, and
-each context facade is then exported to the API.
-The rules between elements of a context are the target of that work.
-
-| From | May use | Must not use |
-| --- | --- | --- |
-| HTTP adapter | Context facades | Use cases, ports, adapters, `Repo` |
-| Use cases and rules | Domain types, ports | Adapters, Ecto, `Repo`, HTTP |
-| Persistence adapter | Its port, domain types, Ecto, `Repo` | HTTP |
-
-A facade is the only part of a context that other code calls. It may refer to
-adapters only to wire them, which configuration does by naming the module. The
-health check follows the same rules: its controller does not use `Repo`.
-
-### Testing
-
-- Rules are tested directly, and use cases and facades with Mox doubles of
-  their ports.
-- Persistence adapters are tested against PostgreSQL. Only these tests can
-  verify atomicity, locking, constraints, and idempotency.
-- HTTP tests (`:http`) cover the HTTP contract and the complete flow, and each
-  controller has a requests file for manual checks.
-- A Mox expectation reproduces the unavailable database for the health check.
-
-### Invariants
-
-In addition to the one-way dependency between the applications, which already
-holds, the design requires that:
-
-- Contexts do not depend on each other's persistence internals.
-- PostgreSQL is the source of truth for durable state.
+- The ledger of section 6 joins the `Loyalty` context, so a wallet, its
+  movements, and their locks stay in one context (D19). Its balance strategy,
+  concurrency, and idempotency are not decided yet; steps 6.1 to 6.3 decide
+  them.
 - One owner controls each transaction. For an operation of a persistence port,
-  the owner is its adapter.
+  the owner is its adapter; a use case that spans contexts, such as
+  `RegisterMember`, opens it with `Repo.transact/1`.
+- Persistence adapters are tested against PostgreSQL, because only these tests
+  can verify atomicity, locking, constraints, and idempotency.
+- Contexts do not depend on each other's persistence internals, and PostgreSQL
+  stays the source of truth for durable state.
+- OTP processes and real-time events are added only when a roadmap step needs
+  them.
 
-The business rules are listed in section 4 of [the brief](CHALLENGE.md). The
-planned model of members and wallets is in [the data model](DATA_MODEL.md)
-(D16). The balance strategy, concurrency, and idempotency are not decided. OTP
-processes and real-time events are added only when a roadmap step needs them.
+The business rules are listed in section 4 of [the brief](CHALLENGE.md), and
+the tables in [the data model](DATA_MODEL.md).
