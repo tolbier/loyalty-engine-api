@@ -9,3 +9,15 @@ Mox.defmock(LoyaltyEngine.Accounts.MemberRegistrarMock,
 )
 
 Mox.defmock(LoyaltyEngine.Loyalty.WalletOpenerMock, for: LoyaltyEngine.Loyalty.Ports.WalletOpener)
+
+Mox.defmock(LoyaltyEngine.Accounts.MemberListerMock,
+  for: LoyaltyEngine.Accounts.Ports.MemberLister
+)
+
+Mox.defmock(LoyaltyEngine.Accounts.MemberFetcherMock,
+  for: LoyaltyEngine.Accounts.Ports.MemberFetcher
+)
+
+Mox.defmock(LoyaltyEngine.Loyalty.WalletFetcherMock,
+  for: LoyaltyEngine.Loyalty.Ports.WalletFetcher
+)

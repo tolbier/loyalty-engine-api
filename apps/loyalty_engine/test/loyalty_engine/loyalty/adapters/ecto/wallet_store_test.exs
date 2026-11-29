@@ -39,4 +39,14 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStoreTest do
       assert error_code("DELETE FROM members WHERE id = $1", [member_id]) == :restrict_violation
     end
   end
+
+  test "[RM_5_3] fetches the wallet of a member", %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+
+    assert WalletStore.fetch_by_member(member_id) == {:ok, wallet}
+  end
+
+  test "[RM_5_3] returns not found when the member has no wallet", %{member_id: member_id} do
+    assert WalletStore.fetch_by_member(member_id) == {:error, :not_found}
+  end
 end

@@ -20,10 +20,13 @@ config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
 config :loyalty_engine, LoyaltyEngine.Accounts,
-  member_registrar: LoyaltyEngine.Accounts.MemberRegistrarMock
+  member_registrar: LoyaltyEngine.Accounts.MemberRegistrarMock,
+  member_lister: LoyaltyEngine.Accounts.MemberListerMock,
+  member_fetcher: LoyaltyEngine.Accounts.MemberFetcherMock
 
 config :loyalty_engine, LoyaltyEngine.Loyalty,
-  wallet_opener: LoyaltyEngine.Loyalty.WalletOpenerMock
+  wallet_opener: LoyaltyEngine.Loyalty.WalletOpenerMock,
+  wallet_fetcher: LoyaltyEngine.Loyalty.WalletFetcherMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

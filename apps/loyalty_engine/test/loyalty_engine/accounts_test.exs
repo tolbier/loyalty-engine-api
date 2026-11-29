@@ -7,8 +7,12 @@ defmodule LoyaltyEngine.AccountsTest do
 
   alias LoyaltyEngine.Accounts
   alias LoyaltyEngine.Accounts.Member
+  alias LoyaltyEngine.Accounts.MemberFetcherMock
+  alias LoyaltyEngine.Accounts.MemberListerMock
   alias LoyaltyEngine.Accounts.MemberRegistrarMock
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Loyalty.WalletFetcherMock
   alias LoyaltyEngine.Loyalty.WalletOpenerMock
 
   setup :verify_on_exit!
@@ -46,5 +50,49 @@ defmodule LoyaltyEngine.AccountsTest do
     expect(MemberRegistrarMock, :register, fn _registration -> {:error, :email_taken} end)
 
     assert Accounts.register(%{name: "Ada", email: "ada@example.com"}) == {:error, :email_taken}
+  end
+
+  test "[RM_5_3] lists members of the requested page" do
+    expect(MemberListerMock, :list, fn %Page{number: 2, size: 5} ->
+      %{entries: [@member], total: 6}
+    end)
+
+    assert Accounts.list_members(%{number: 2, size: 5}) ==
+             {:ok, %{entries: [@member], total: 6, page: %Page{number: 2, size: 5}}}
+  end
+
+  test "[RM_5_3] rejects an invalid page without reading members" do
+    assert Accounts.list_members(%{size: 101}) == {:error, :invalid_page}
+  end
+
+  test "[RM_5_3] fetches a member by public id" do
+    expect(MemberFetcherMock, :fetch, fn public_id when public_id == @member.public_id ->
+      {:ok, @member}
+    end)
+
+    assert Accounts.fetch_member(@member.public_id) == {:ok, @member}
+  end
+
+  test "[RM_5_3] returns not found for an unknown member" do
+    expect(MemberFetcherMock, :fetch, fn _public_id -> {:error, :not_found} end)
+
+    assert Accounts.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
+  end
+
+  test "[RM_5_3] returns not found for an id that is not a UUID, without reading members" do
+    assert Accounts.fetch_member("42") == {:error, :not_found}
+  end
+
+  test "[RM_5_3] fetches the wallet of a member through the loyalty context" do
+    expect(MemberFetcherMock, :fetch, fn _public_id -> {:ok, @member} end)
+    expect(WalletFetcherMock, :fetch_by_member, fn 7 -> {:ok, @wallet} end)
+
+    assert Accounts.fetch_member_wallet(@member.public_id) == {:ok, @wallet}
+  end
+
+  test "[RM_5_3] returns not found for the wallet of an unknown member" do
+    expect(MemberFetcherMock, :fetch, fn _public_id -> {:error, :not_found} end)
+
+    assert Accounts.fetch_member_wallet(Ecto.UUID.generate()) == {:error, :not_found}
   end
 end

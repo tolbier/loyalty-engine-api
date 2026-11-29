@@ -12,10 +12,13 @@ config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
 
 config :loyalty_engine, LoyaltyEngine.Accounts,
-  member_registrar: LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
+  member_registrar: LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore,
+  member_lister: LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore,
+  member_fetcher: LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
 
 config :loyalty_engine, LoyaltyEngine.Loyalty,
-  wallet_opener: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
+  wallet_opener: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore,
+  wallet_fetcher: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

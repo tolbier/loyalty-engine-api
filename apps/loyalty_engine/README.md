@@ -5,9 +5,9 @@ business rules, contexts, ports, persistence adapters, and migrations.
 
 Today it contains the `Accounts` context, which owns members, the `Loyalty`
 context, which owns wallets, the `Health` capability that checks the database,
-the shared infrastructure under `LoyaltyEngine.Infrastructure` (the repository
-and the configuration reader), and the supervision of the repository and
-PubSub. The migrations create the `members` and `wallets` tables.
+the shared infrastructure under `LoyaltyEngine.Infrastructure` (the repository,
+the configuration reader, and the page of a collection), and the supervision of
+the repository and PubSub. The migrations create the `members` and `wallets` tables.
 
 ## Rules
 
