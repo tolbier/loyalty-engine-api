@@ -499,10 +499,11 @@ capability module, as `LoyaltyEngine.Health` does.
 
 ### Tests
 
-Test files mirror the paths of the modules they test, and each declares one type
-with `@moduletag`, as decided in
+Test files mirror the paths of the modules they test, and each test module
+declares one type with `@moduletag`, as decided in
 [D13](DECISIONS.md#d13-tag-tests-by-type): `:unit`, `:integration`, or `:http`.
-A conventions test in each application enforces it. The HTTP application's
+A conventions test in each application enforces it for every test module,
+parsing each file so text inside strings does not count. The HTTP application's
 conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
