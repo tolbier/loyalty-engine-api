@@ -37,7 +37,7 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
 
   defp create_member_with_wallet(changeset) do
     with {:ok, member} <- member_registrar().register(changeset),
-         {:ok, wallet} <- Loyalty.open_wallet(member.id) do
+         {:ok, wallet} <- Loyalty.open_wallet(member.public_id) do
       {:ok, %{member: member, wallet: wallet}}
     end
   end

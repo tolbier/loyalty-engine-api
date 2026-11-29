@@ -3,9 +3,9 @@ defmodule LoyaltyEngine.Accounts.Member do
   A person who participates in the loyalty programme. It is the context's
   entity and its Ecto schema.
 
-  `public_id` is the member's identity outside the domain. `id` is the internal
-  database id, which the domain passes to other contexts, such as `Loyalty`,
-  and which must never appear in API responses.
+  `public_id` is the member's identity outside the `Accounts` context: other
+  contexts, such as `Loyalty`, and the API refer to the member by it. `id` is
+  the internal database id, which never leaves this context.
 
   The registration rules live in `registration_changeset/1`: values are
   trimmed, a name is required and has at most 100 characters, and an email is

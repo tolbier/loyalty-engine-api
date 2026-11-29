@@ -4,9 +4,10 @@ The HTTP application of [Loyalty Engine API](../../README.md). It will own
 routing, controllers, the JSON:API representation, and CORS.
 
 Today it contains the endpoint with its CORS policy, the `/api` router scope
-with the readiness health endpoint in `health/`, the member and wallet
-endpoints in `members/`, and the shared JSON:API code in `json_api/`: the media
-type, the `Content-Type` check, error documents, and pagination links.
+with the readiness health endpoint in `health/`, the member endpoints
+in `members/`, the wallet endpoints in `wallets/`, and the shared JSON:API code
+in `json_api/`: the media type, the `Content-Type` check, query parameters,
+error documents, and pagination links.
 Code is grouped by capability, not by technical category. `requests/` has a
 `.http` file per controller, with a request for each use case of its endpoints.
 

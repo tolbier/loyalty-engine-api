@@ -26,7 +26,8 @@ config :loyalty_engine, LoyaltyEngine.Accounts,
 
 config :loyalty_engine, LoyaltyEngine.Loyalty,
   wallet_opener: LoyaltyEngine.Loyalty.WalletOpenerMock,
-  wallet_fetcher: LoyaltyEngine.Loyalty.WalletFetcherMock
+  wallet_fetcher: LoyaltyEngine.Loyalty.WalletFetcherMock,
+  wallet_lister: LoyaltyEngine.Loyalty.WalletListerMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

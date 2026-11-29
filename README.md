@@ -10,9 +10,9 @@ the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, [the data model](docs/DATA_MODEL.md) for the planned
 tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
 reasons. The behavior below describes the intended result. Today the API
-exposes the readiness health endpoint and the member endpoints: create a member
-with their wallet, list members, and fetch a member and their wallet. Points
-movements are planned.
+exposes the readiness health endpoint and the member and wallet endpoints:
+create a member with their wallet, list and fetch members, list a member's
+wallets, and fetch a wallet. Points movements are planned.
 
 ## How it works
 
@@ -139,18 +139,19 @@ curl -i http://localhost:4000/api/health
 It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
 `service_unavailable` error when the database is unavailable.
 
-Create a member and read their wallet:
+Create a member and read their wallets:
 
 ```bash
 curl -i http://localhost:4000/api/members \
   -H 'Content-Type: application/vnd.api+json' \
   -d '{"data":{"type":"members","attributes":{"name":"Ada","email":"ada@example.com"}}}'
 curl -i http://localhost:4000/api/members
-curl -i http://localhost:4000/api/members/<id>/wallet
+curl -i http://localhost:4000/api/members/<id>/wallets
+curl -i http://localhost:4000/api/wallets/<wallet-id>
 ```
 
-`apps/loyalty_engine_api/requests/members.http` has a request for every case,
-including errors.
+`apps/loyalty_engine_api/requests/members.http` and `wallets.http` have a
+request for every case, including errors.
 
 ## Scope
 

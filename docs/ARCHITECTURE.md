@@ -109,15 +109,19 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
   health/controller.ex                     one folder per capability
   members/
     controller.ex                          calls Accounts, chooses the status
-    params.ex                              parses the document and query
-    json.ex, wallet_json.ex                build the JSON:API documents
+    params.ex                              parses the creation document
+    json.ex                                builds the members documents
+  wallets/
+    controller.ex                          calls Loyalty and Accounts
+    json.ex                                builds the wallets documents
   json_api/                                shared JSON:API code (D18)
-    response.ex                            media type and sending documents
+    response.ex                            media type, documents, and errors
+    query.ex                               page and unknown query parameters
     content_type.ex                        plug that rejects bodies with 415
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
 apps/loyalty_engine_api/requests/
-  health.http, members.http                manual requests for each use case
+  health.http, members.http, wallets.http  manual requests for each use case
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -169,20 +173,25 @@ flowchart LR
   through `Mox.stub_with/2`. The Ecto adapter is also tested directly against
   the PostgreSQL test database.
 
-### Members endpoints
+### Members and wallets endpoints
 
-The member endpoints call only the `Accounts` facade and follow the documents
-and errors of D17 and the pagination of
-[D18](DECISIONS.md#d18-paginate-collections-and-share-the-jsonapi-code).
+The member and wallet endpoints call only the domain facades and follow the
+documents and errors of D17 and the pagination of
+[D18](DECISIONS.md#d18-paginate-collections-and-share-the-jsonapi-code). No
+endpoint or relationship assumes that a member has exactly one wallet, although
+the domain has one per member today (D16).
 
 ```mermaid
 flowchart LR
   Client[API client] --> Router
-  Router --> Controller[Members.Controller]
-  Controller --> Params[Members.Params]
-  Controller -->|register, list_members, fetch_member, fetch_member_wallet| Accounts[LoyaltyEngine.Accounts]
-  Controller --> JSON[Members.JSON and WalletJSON]
-  Controller --> Response[JsonApi.Response and Error]
+  Router --> Members[Members.Controller]
+  Router --> Wallets[Wallets.Controller]
+  Members --> Params[Members.Params]
+  Members -->|register, list_members, fetch_member| Accounts[LoyaltyEngine.Accounts]
+  Members -->|list_wallets_by_members| Loyalty
+  Wallets -->|fetch_wallet, list_wallets| Loyalty[LoyaltyEngine.Loyalty]
+  Members --> Shared[JsonApi: Query, Response, Error, Pagination]
+  Wallets --> Shared
 ```
 
 | Request | Facade | Success |
@@ -190,7 +199,8 @@ flowchart LR
 | `POST /api/members` | `Accounts.register/1` | `201`, `Location`, and the member |
 | `GET /api/members` | `Accounts.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
 | `GET /api/members/:id` | `Accounts.fetch_member/1` | `200` and the member |
-| `GET /api/members/:id/wallet` | `Accounts.fetch_member_wallet/1` | `200` and the wallet |
+| `GET /api/members/:id/wallets` | `Loyalty.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
+| `GET /api/wallets/:id` | `Loyalty.fetch_wallet/1` | `200` and the wallet |
 
 | Domain result or request problem | Status and `code` |
 | --- | --- |
@@ -203,11 +213,16 @@ flowchart LR
 | A body without `Content-Type: application/vnd.api+json` | `415` `unsupported_media_type` |
 | `{:error, :wallet_exists}`, which a new member cannot cause | `500` `internal_server_error` |
 
-- A `members` resource has `name` and `email`, a `wallet` relationship with
-  only a `related` link, and `links.self`. A `wallets` resource has `balance`
-  and a `member` relationship with the member's public id.
+- A `members` resource has `name` and `email`, a `wallets` relationship with
+  the identifiers of the member's wallets in `data` and a `related` link to
+  `/api/members/:id/wallets`, and `links.self`. Member documents include those
+  wallets in the top-level `included` array, each with its `links.self`
+  `/api/wallets/:id`. The members controller reads the wallets of a whole page
+  with one `Loyalty.list_wallets_by_members/1` call. A
+  `wallets` resource has `balance`, a `member` relationship with only `data`,
+  the member's public id, and `links.self` `/api/wallets/:id`.
 - Every `id` is a public id; the internal member id never appears in a response.
-- `Members.Params` turns `page[number]` and `page[size]` into integers, and
+- `JsonApi.Query` turns `page[number]` and `page[size]` into integers, and
   the domain validates their range with `Infrastructure.Page`. The pagination
   links are relative paths that keep the page size; `prev` and `next` are
   `null` on the first and last pages.
@@ -224,29 +239,32 @@ The tables and invariants are in [the data model](DATA_MODEL.md).
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
   accounts.ex                 # facade: register/1, list_members/1,
-                              # fetch_member/1, fetch_member_wallet/1
+                              # fetch_member/1
   accounts/
     member.ex                 # entity, Ecto schema, and registration rules
     use_cases/
       register_member.ex      # opens the transaction
       list_members.ex
       fetch_member.ex
-      fetch_member_wallet.ex  # member in Accounts, wallet in Loyalty
     ports/
       member_registrar.ex
       member_lister.ex
       member_fetcher.ex
     adapters/ecto/            # MemberStore, implements the three ports
-  loyalty.ex                  # facade: open_wallet/1, fetch_wallet/1
+  loyalty.ex                  # facade: open_wallet/1, fetch_wallet/1,
+                              # list_wallets/2, list_wallets_by_members/1
   loyalty/
     wallet.ex                 # entity and Ecto schema
     use_cases/
       open_wallet.ex
-      fetch_wallet.ex
+      fetch_wallet.ex         # by the wallet's public id
+      list_wallets.ex         # by the member's public id
+      list_wallets_by_members.ex  # of several members, with one query
     ports/
       wallet_opener.ex
       wallet_fetcher.ex
-    adapters/ecto/            # WalletStore, implements both ports
+      wallet_lister.ex
+    adapters/ecto/            # WalletStore, implements the three ports
   infrastructure/page.ex      # validated page of a collection (D18)
 ```
 
@@ -257,7 +275,7 @@ flowchart LR
   UseCase -->|registration_changeset| Member[Accounts.Member]
   UseCase -->|transact| Repo
   UseCase -->|register| MemberRegistrar[Ports.MemberRegistrar]
-  UseCase -->|open_wallet| Loyalty[LoyaltyEngine.Loyalty]
+  UseCase -->|open_wallet member.public_id| Loyalty[LoyaltyEngine.Loyalty]
   Loyalty --> OpenWallet[OpenWallet]
   OpenWallet -->|open| WalletOpener[Ports.WalletOpener]
   MemberRegistrar -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
@@ -271,25 +289,30 @@ flowchart LR
 | `{:error, :email_taken}` | Another member has the same email, without regard to case; nothing is stored |
 | `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
 
-Reading goes through the same facades. Reading a wallet by the member's public
-id fetches the member from `Accounts` and then asks `Loyalty` for the wallet of
-the member's internal id, so that id never leaves the domain.
+Reading goes through the same facades, and each answers for its own entities:
+`Accounts` for members and `Loyalty` for wallets. Because a wallet stores the
+public id of its member, `Loyalty` lists a member's wallets and fetches a
+wallet without asking `Accounts`. Registering a member always opens a wallet,
+so the API answers `404` for a member whose wallet total is `0`.
 
 ```mermaid
 flowchart LR
   Caller[Caller] --> Accounts[LoyaltyEngine.Accounts]
   Accounts --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
   Accounts --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
-  Accounts --> FetchWallet[FetchMemberWallet] --> Fetch
-  FetchWallet -->|fetch_wallet member.id| Loyalty[LoyaltyEngine.Loyalty]
-  Loyalty --> FW[FetchWallet] -->|fetch_by_member| WFetcher[Ports.WalletFetcher]
+  Caller --> Loyalty[LoyaltyEngine.Loyalty]
+  Loyalty --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
+  Loyalty --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
+  Loyalty --> FW[FetchWallet] -->|fetch public_id| WFetcher[Ports.WalletFetcher]
 ```
 
 | Operation | Result |
 | --- | --- |
 | `Accounts.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
 | `Accounts.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
-| `Accounts.fetch_member_wallet(member_public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` for an unknown member |
+| `Loyalty.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
+| `Loyalty.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
+| `Loyalty.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
 
 - `Infrastructure.Page.new/1` validates the page: `number` from 1, `size` from
   1 to `PAGE_MAX_SIZE`, and the first page of `PAGE_DEFAULT_SIZE` members by
@@ -317,9 +340,9 @@ flowchart LR
   schemas (D20). Use cases may open a transaction with
   `Infrastructure.Repo.transact/1`, but they read and write tables only through
   their ports.
-- `Accounts.Member` carries the internal `id`, which `Accounts` passes to
-  `Loyalty` and which the HTTP adapter must never render. HTTP endpoints belong
-  to step 5.4.
+- Contexts refer to each other's entities by public id: a wallet stores the
+  public id of its member, and the internal `id` of a member never leaves
+  `Accounts` (D19).
 
 ### CORS
 
@@ -393,7 +416,7 @@ conventions test also checks that every controller has a requests file (D14).
 | --- | --- |
 | `:unit` | Health and Loyalty facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The Accounts facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
-| `:http` | Health and members controllers, error rendering, CORS |
+| `:http` | Health, members, and wallets controllers, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of
 [D6](DECISIONS.md#d6-adopt-the-reference-quality-gate), locally and in the

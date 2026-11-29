@@ -18,7 +18,8 @@ config :loyalty_engine, LoyaltyEngine.Accounts,
 
 config :loyalty_engine, LoyaltyEngine.Loyalty,
   wallet_opener: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore,
-  wallet_fetcher: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
+  wallet_fetcher: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore,
+  wallet_lister: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

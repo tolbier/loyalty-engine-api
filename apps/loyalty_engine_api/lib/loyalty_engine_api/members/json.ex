@@ -1,13 +1,16 @@
 defmodule LoyaltyEngineApi.Members.JSON do
   @moduledoc """
   Renders members as JSON:API `members` resources (D17). The resource `id` is
-  the member's public id; the internal id is never rendered. The `wallet`
-  relationship has only a `related` link, so listing members reads no wallets.
+  the member's public id; the internal id is never rendered. The `wallets`
+  relationship has the identifiers of the member's wallets and a `related` link
+  to their collection, and the wallets themselves, with their
+  `/api/wallets/:id` link, are in the top-level `included` array.
   """
 
   use LoyaltyEngineApi, :verified_routes
 
   alias LoyaltyEngineApi.JsonApi.Pagination
+  alias LoyaltyEngineApi.Wallets
 
   @typedoc "The member fields that are rendered; other fields are ignored."
   @type member :: %{
@@ -17,16 +20,30 @@ defmodule LoyaltyEngineApi.Members.JSON do
           optional(atom()) => term()
         }
 
-  @doc "A document with one member."
-  @spec show(member()) :: map()
-  def show(member), do: %{data: resource(member)}
+  @typedoc "The wallets of each member, by member public id."
+  @type wallets_by_member :: %{String.t() => [Wallets.JSON.wallet()]}
 
-  @doc "A document with a page of members, its pagination links, and the total."
-  @spec index(%{entries: [member()], total: non_neg_integer(), page: Pagination.page()}) ::
-          map()
-  def index(%{entries: members, total: total, page: page}) do
+  @doc "A document with one member, including their wallets."
+  @spec show(member(), [Wallets.JSON.wallet()]) :: map()
+  def show(member, wallets) do
+    %{data: resource(member, wallets), included: Enum.map(wallets, &Wallets.JSON.resource/1)}
+  end
+
+  @doc """
+  A document with a page of members, including their wallets, its pagination
+  links, and the total.
+  """
+  @spec index(
+          %{entries: [member()], total: non_neg_integer(), page: Pagination.page()},
+          wallets_by_member()
+        ) :: map()
+  def index(%{entries: members, total: total, page: page}, wallets_by_member) do
+    wallets = &Map.get(wallets_by_member, &1.public_id, [])
+
     %{
-      data: Enum.map(members, &resource/1),
+      data: Enum.map(members, &resource(&1, wallets.(&1))),
+      included:
+        for(member <- members, wallet <- wallets.(member), do: Wallets.JSON.resource(wallet)),
       links: Pagination.links(~p"/api/members", page, total),
       meta: Pagination.meta(total)
     }
@@ -36,13 +53,16 @@ defmodule LoyaltyEngineApi.Members.JSON do
   @spec path(String.t()) :: String.t()
   def path(public_id), do: ~p"/api/members/#{public_id}"
 
-  defp resource(member) do
+  defp resource(member, wallets) do
     %{
       type: "members",
       id: member.public_id,
       attributes: %{name: member.name, email: member.email},
       relationships: %{
-        wallet: %{links: %{related: ~p"/api/members/#{member.public_id}/wallet"}}
+        wallets: %{
+          data: Enum.map(wallets, &%{type: "wallets", id: &1.public_id}),
+          links: %{related: ~p"/api/members/#{member.public_id}/wallets"}
+        }
       },
       links: %{self: path(member.public_id)}
     }

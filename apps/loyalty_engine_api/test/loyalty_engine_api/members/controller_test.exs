@@ -11,6 +11,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   alias LoyaltyEngine.Accounts.MemberRegistrarMock
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Loyalty.WalletFetcherMock
+  alias LoyaltyEngine.Loyalty.WalletListerMock
   alias LoyaltyEngine.Loyalty.WalletOpenerMock
 
   @media_type "application/vnd.api+json"
@@ -21,30 +22,13 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     for mock <- [MemberRegistrarMock, MemberListerMock, MemberFetcherMock],
         do: stub_with(mock, MemberStore)
 
-    for mock <- [WalletOpenerMock, WalletFetcherMock], do: stub_with(mock, WalletStore)
+    for mock <- [WalletOpenerMock, WalletFetcherMock, WalletListerMock],
+        do: stub_with(mock, WalletStore)
+
     :ok
   end
 
   describe "POST /api/members" do
-    test "[RM_5_4] POST /api/members creates a member with its wallet", %{conn: conn} do
-      conn = post_member(conn, %{"name" => "Ada Lovelace", "email" => "ada@example.com"})
-
-      assert %{"data" => data} = json_response(conn, 201, @media_type)
-      assert %{"type" => "members", "id" => id} = data
-      assert data["attributes"] == %{"name" => "Ada Lovelace", "email" => "ada@example.com"}
-      assert data["links"] == %{"self" => "/api/members/#{id}"}
-
-      assert data["relationships"] == %{
-               "wallet" => %{"links" => %{"related" => "/api/members/#{id}/wallet"}}
-             }
-
-      assert get_resp_header(conn, "location") == ["/api/members/#{id}"]
-      assert {:ok, _uuid} = Ecto.UUID.cast(id)
-
-      wallet_conn = get(build_conn(), ~p"/api/members/#{id}/wallet")
-      assert %{"data" => %{"type" => "wallets"}} = json_response(wallet_conn, 200, @media_type)
-    end
-
     test "[RM_5_4] POST /api/members returns one 422 error per invalid attribute",
          %{conn: conn} do
       conn = post_member(conn, %{"name" => "", "email" => "ada"})
@@ -210,15 +194,6 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   end
 
   describe "GET /api/members/:id" do
-    test "[RM_5_4] GET /api/members/:id returns the member", %{conn: conn} do
-      created = conn |> post_member(%{"name" => "Ada", "email" => "ada@example.com"})
-      %{"data" => %{"id" => id} = data} = json_response(created, 201, @media_type)
-
-      conn = get(build_conn(), ~p"/api/members/#{id}")
-
-      assert json_response(conn, 200, @media_type) == %{"data" => data}
-    end
-
     for id <- [Ecto.UUID.generate(), "42"] do
       test "[RM_5_4] GET /api/members/#{id} returns 404 for an unknown member", %{conn: conn} do
         conn = get(conn, "/api/members/" <> unquote(id))
@@ -236,49 +211,6 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  describe "GET /api/members/:id/wallet" do
-    test "[RM_5_4] GET /api/members/:id/wallet returns the wallet with a zero balance",
-         %{conn: conn} do
-      created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
-      member_id = json_response(created, 201, @media_type)["data"]["id"]
-
-      conn = get(build_conn(), ~p"/api/members/#{member_id}/wallet")
-
-      assert %{"data" => data} = json_response(conn, 200, @media_type)
-      assert %{"type" => "wallets", "id" => wallet_id, "attributes" => %{"balance" => 0}} = data
-      assert {:ok, _uuid} = Ecto.UUID.cast(wallet_id)
-      assert data["links"] == %{"self" => "/api/members/#{member_id}/wallet"}
-
-      assert data["relationships"] == %{
-               "member" => %{
-                 "data" => %{"type" => "members", "id" => member_id},
-                 "links" => %{"related" => "/api/members/#{member_id}"}
-               }
-             }
-    end
-
-    test "[RM_5_4] GET /api/members/:id/wallet returns 404 for an unknown member",
-         %{conn: conn} do
-      conn = get(conn, ~p"/api/members/#{Ecto.UUID.generate()}/wallet")
-
-      assert %{"errors" => [%{"status" => "404", "code" => "not_found"}]} =
-               json_response(conn, 404, @media_type)
-    end
-  end
-
-  test "[RM_5_4] responses never contain the internal member id", %{conn: conn} do
-    created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
-    id = json_response(created, 201, @media_type)["data"]["id"]
-    {:ok, member} = LoyaltyEngine.Accounts.fetch_member(id)
-
-    for path <- ["/api/members", "/api/members/#{id}", "/api/members/#{id}/wallet"] do
-      body = get(build_conn(), path).resp_body
-
-      refute body =~ ~s("id":#{member.id})
-      refute body =~ ~s("member_id")
-    end
-  end
-
   test "[RM_5_4] returns 406 for an Accept header that admits no JSON format", %{conn: conn} do
     {406, _headers, body} =
       assert_error_sent(406, fn ->
@@ -286,6 +218,115 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       end)
 
     assert %{"errors" => [%{"status" => "406", "code" => "not_acceptable"}]} = Jason.decode!(body)
+  end
+
+  test "[RM_5_6] POST /api/members creates a member with its wallet", %{conn: conn} do
+    conn = post_member(conn, %{"name" => "Ada Lovelace", "email" => "ada@example.com"})
+
+    assert %{"data" => data} = json_response(conn, 201, @media_type)
+    assert %{"type" => "members", "id" => id} = data
+    assert data["attributes"] == %{"name" => "Ada Lovelace", "email" => "ada@example.com"}
+    assert data["links"] == %{"self" => "/api/members/#{id}"}
+
+    assert get_resp_header(conn, "location") == ["/api/members/#{id}"]
+    assert {:ok, _uuid} = Ecto.UUID.cast(id)
+
+    wallets_conn = get(build_conn(), ~p"/api/members/#{id}/wallets")
+
+    assert %{"data" => [%{"type" => "wallets", "id" => wallet_id}], "meta" => %{"total" => 1}} =
+             json_response(wallets_conn, 200, @media_type)
+
+    assert data["relationships"] == %{
+             "wallets" => %{
+               "data" => [%{"type" => "wallets", "id" => wallet_id}],
+               "links" => %{"related" => "/api/members/#{id}/wallets"}
+             }
+           }
+
+    assert json_response(conn, 201, @media_type)["included"] == [
+             %{
+               "type" => "wallets",
+               "id" => wallet_id,
+               "attributes" => %{"balance" => 0},
+               "relationships" => %{
+                 "member" => %{"data" => %{"type" => "members", "id" => id}}
+               },
+               "links" => %{"self" => "/api/wallets/#{wallet_id}"}
+             }
+           ]
+  end
+
+  test "[RM_5_6] responses never contain the internal member id", %{conn: conn} do
+    created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
+    id = json_response(created, 201, @media_type)["data"]["id"]
+    {:ok, member} = LoyaltyEngine.Accounts.fetch_member(id)
+    wallets = json_response(get(build_conn(), ~p"/api/members/#{id}/wallets"), 200, @media_type)
+    [%{"id" => wallet_id}] = wallets["data"]
+
+    for path <- [
+          "/api/members",
+          "/api/members/#{id}",
+          "/api/members/#{id}/wallets",
+          "/api/wallets/#{wallet_id}"
+        ] do
+      body = get(build_conn(), path).resp_body
+
+      refute body =~ ~s("id":#{member.id})
+      refute body =~ ~s("member_id")
+    end
+  end
+
+  test "[RM_5_6] GET /api/members/:id identifies and includes the member's wallets", %{conn: conn} do
+    created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
+    id = json_response(created, 201, @media_type)["data"]["id"]
+    wallets = json_response(get(build_conn(), ~p"/api/members/#{id}/wallets"), 200, @media_type)
+    [%{"id" => wallet_id}] = wallets["data"]
+
+    for path_id <- [id, String.upcase(id)] do
+      document = json_response(get(build_conn(), "/api/members/#{path_id}"), 200, @media_type)
+
+      assert document["data"]["id"] == id
+
+      assert document["data"]["relationships"]["wallets"]["data"] == [
+               %{"type" => "wallets", "id" => wallet_id}
+             ]
+
+      assert document["included"] == wallets["data"]
+    end
+  end
+
+  test "[RM_5_6] GET /api/members identifies and includes each member's wallets", %{conn: conn} do
+    for n <- 1..2, do: post_member(conn, %{"name" => "M#{n}", "email" => "m#{n}@example.com"})
+
+    document = json_response(get(build_conn(), ~p"/api/members"), 200, @media_type)
+    data = document["data"]
+
+    for member <- data do
+      wallets =
+        json_response(
+          get(build_conn(), member["relationships"]["wallets"]["links"]["related"]),
+          200,
+          @media_type
+        )
+
+      assert member["relationships"]["wallets"]["data"] ==
+               Enum.map(wallets["data"], &Map.take(&1, ["type", "id"]))
+    end
+
+    identified_ids =
+      for member <- data, wallet <- member["relationships"]["wallets"]["data"], do: wallet["id"]
+
+    assert Enum.map(document["included"], & &1["id"]) == identified_ids
+    assert Enum.all?(document["included"], &(&1["links"]["self"] == "/api/wallets/#{&1["id"]}"))
+  end
+
+  test "[RM_5_6] GET /api/members/:id returns the same document as its creation", %{conn: conn} do
+    created = conn |> post_member(%{"name" => "Ada", "email" => "ada@example.com"})
+    %{"data" => %{"id" => id}} = document = json_response(created, 201, @media_type)
+
+    conn = get(build_conn(), ~p"/api/members/#{id}")
+
+    assert json_response(conn, 200, @media_type) == document
   end
 
   defp post_member(conn, attributes), do: post_document(conn, member_document(attributes))

@@ -117,7 +117,7 @@ prerequisites, configuration, and startup.
   sections 2 and 3: check that the ports, adapters, layout, and conventions of
   decisions D7 and D13 to D14 still help, and simplify those that only add
   ceremony.
-- [ ] **5.6** Make the wallet API independent of one wallet per member: expose
+- [x] **5.6** Make the wallet API independent of one wallet per member: expose
   `GET /api/wallets/:id` and the `GET /api/members/:id/wallets` collection, and
   rename the member's relationship to `wallets`, while the domain keeps one
   wallet per member.
