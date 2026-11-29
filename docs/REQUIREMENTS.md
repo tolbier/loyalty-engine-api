@@ -110,13 +110,17 @@ prerequisites, configuration, and startup.
 - [x] **5.2** Create members with their wallets in the domain, with migrations,
   constraints, and tests.
 - [x] **5.3** Query members and wallets through the domain's public API.
-- [ ] **5.4** Expose member creation, listing, details, and wallet endpoints
+- [x] **5.4** Expose member creation, listing, details, and wallet endpoints
   with API integration tests.
 - [ ] **5.5** Review the architecture of the whole project with the first
   persisted context, with `/roadmap-review RM*`, which also covers the code of
   sections 2 and 3: check that the ports, adapters, layout, and conventions of
   decisions D7 and D13 to D14 still help, and simplify those that only add
   ceremony.
+- [ ] **5.6** Make the wallet API independent of one wallet per member: expose
+  `GET /api/wallets/:id` and the `GET /api/members/:id/wallets` collection, and
+  rename the member's relationship to `wallets`, while the domain keeps one
+  wallet per member.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.

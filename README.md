@@ -9,10 +9,10 @@ the working agreement, [the implementation roadmap](docs/REQUIREMENTS.md) for
 the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, [the data model](docs/DATA_MODEL.md) for the planned
 tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
-reasons. The behavior below describes the intended result. Today the API only
-exposes the readiness health endpoint. The domain can register a member with
-their wallet, list members, and fetch a member and their wallet; their HTTP
-endpoints are planned.
+reasons. The behavior below describes the intended result. Today the API
+exposes the readiness health endpoint and the member endpoints: create a member
+with their wallet, list members, and fetch a member and their wallet. Points
+movements are planned.
 
 ## How it works
 
@@ -138,6 +138,19 @@ curl -i http://localhost:4000/api/health
 
 It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
 `service_unavailable` error when the database is unavailable.
+
+Create a member and read their wallet:
+
+```bash
+curl -i http://localhost:4000/api/members \
+  -H 'Content-Type: application/vnd.api+json' \
+  -d '{"data":{"type":"members","attributes":{"name":"Ada","email":"ada@example.com"}}}'
+curl -i http://localhost:4000/api/members
+curl -i http://localhost:4000/api/members/<id>/wallet
+```
+
+`apps/loyalty_engine_api/requests/members.http` has a request for every case,
+including errors.
 
 ## Scope
 

@@ -1,0 +1,94 @@
+# Requests for the members endpoints (D17, D18).
+# Run them with the VS Code REST Client or the JetBrains HTTP client while the
+# server runs: docker compose up -d --wait && mix phx.server
+# Replace @memberId with the id returned by the first request.
+
+@baseUrl = http://localhost:4000
+@memberId = ce37a1ba-fdfc-4d54-9ca8-20f489c49815
+
+### Create a member with their wallet
+# Expected: 201 with the member document and Location: /api/members/<id>.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada@example.com"}}}
+
+### Create a member with an email already used, in another case
+# Expected: 422 with code taken on /data/attributes/email.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Another Ada", "email": "ADA@example.com"}}}
+
+### Create a member with invalid attributes
+# Expected: 422 with required on /data/attributes/name and invalid_format on
+# /data/attributes/email.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "", "email": "ada"}}}
+
+### Create a resource of another type
+# Expected: 409 with code conflict.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "wallets", "attributes": {}}}
+
+### Create a member with a client-generated id
+# Expected: 403 with code client_generated_id.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "id": "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f", "attributes": {"name": "Ada", "email": "ada2@example.com"}}}
+
+### Create a member with malformed JSON
+# Expected: 400 with code bad_request.
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data":
+
+### Create a member as plain JSON
+# Expected: 415 with code unsupported_media_type.
+POST {{baseUrl}}/api/members
+Content-Type: application/json
+
+{"data": {"type": "members", "attributes": {"name": "Ada", "email": "ada3@example.com"}}}
+
+### List members, first page of the default size
+# Expected: 200 with data, links first/prev/next/last, and meta.total.
+GET {{baseUrl}}/api/members
+Accept: application/vnd.api+json
+
+### List members, second page of two
+GET {{baseUrl}}/api/members?page[number]=2&page[size]=2
+
+### List members with a page size above the maximum
+# Expected: 400 with code bad_request (PAGE_MAX_SIZE is 100 when unset).
+GET {{baseUrl}}/api/members?page[size]=101
+
+### List members with an unknown query parameter
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/members?sort=name
+
+### List members as HTML
+# Expected: 406 with code not_acceptable.
+GET {{baseUrl}}/api/members
+Accept: text/html
+
+### Fetch a member
+# Expected: 200 with the member document.
+GET {{baseUrl}}/api/members/{{memberId}}
+
+### Fetch an unknown member
+# Expected: 404 with code not_found; an id that is not a UUID also gets 404.
+GET {{baseUrl}}/api/members/42
+
+### Fetch the wallet of a member
+# Expected: 200 with a wallets resource, balance 0, and a member relationship.
+GET {{baseUrl}}/api/members/{{memberId}}/wallet
+
+### Fetch the wallet of an unknown member
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/members/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/wallet

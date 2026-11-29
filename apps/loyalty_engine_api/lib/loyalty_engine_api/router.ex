@@ -9,5 +9,8 @@ defmodule LoyaltyEngineApi.Router do
     pipe_through :api
 
     get "/health", Health.Controller, :show
+
+    resources "/members", Members.Controller, only: [:index, :show, :create]
+    get "/members/:id/wallet", Members.Controller, :wallet
   end
 end

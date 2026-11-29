@@ -783,6 +783,21 @@ semantically invalid documents.
   its tests with it. This also changes the health check's unknown route errors.
 - Domain errors must map one to one to codes, so new domain errors need a code.
 
+Step 5.4 implemented it and settled the details the decision left open:
+
+- The `wallet` relationship of a member has only a `related` link to
+  `/api/members/:id/wallet`, without `data`, so listing members does not read
+  wallets from the `Loyalty` context. The wallet's `member` relationship has
+  `data`, because the member's public id is in the request path.
+- A document whose `data.type` is not `members` gets `409 Conflict`, as the
+  JSON:API specification requires.
+- `{:error, :wallet_exists}` cannot happen for a new member, so it is a `500`
+  without a code of its own.
+- Errors that the endpoint raises, such as an unknown route, a malformed body,
+  or an unacceptable `Accept` header, take their code from the status, such as
+  `not_found`, `bad_request`, or `not_acceptable`, and their title from its
+  reason phrase.
+
 ## D18. Paginate collections and share the JSON:API code
 
 **Context.** Listing members needs pagination, and the health controller holds

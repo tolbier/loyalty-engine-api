@@ -5,14 +5,17 @@ defmodule LoyaltyEngineApi.JsonApi.ErrorJSONTest do
 
   alias LoyaltyEngineApi.JsonApi.ErrorJSON
 
-  test "[RM_4_1] renders 404 without a database connection" do
+  test "[RM_5_4] renders 404 as a JSON:API error document without a database connection" do
     assert ErrorJSON.render("404.json", %{}) == %{
-             errors: %{detail: "Not Found"}
+             errors: [%{status: "404", code: "not_found", title: "Not Found"}]
            }
   end
 
-  test "[RM_4_1] renders 500 without a database connection" do
-    assert ErrorJSON.render("500.json", %{}) ==
-             %{errors: %{detail: "Internal Server Error"}}
+  test "[RM_5_4] renders 500 as a JSON:API error document without a database connection" do
+    assert ErrorJSON.render("500.json", %{}) == %{
+             errors: [
+               %{status: "500", code: "internal_server_error", title: "Internal Server Error"}
+             ]
+           }
   end
 end
