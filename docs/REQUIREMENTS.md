@@ -121,6 +121,22 @@ prerequisites, configuration, and startup.
   `GET /api/wallets/:id` and the `GET /api/members/:id/wallets` collection, and
   rename the member's relationship to `wallets`, while the domain keeps one
   wallet per member.
+- [ ] **5.7** Fix the input edge cases found in the 5.5 review: validate the
+  name length in code points as the database does, reject page offsets that
+  do not fit in a bigint, and check the request media type before the body is
+  parsed, so each gets a `422`, `400`, or `415` instead of a `500` or a wrong
+  status.
+- [ ] **5.8** Simplify the wiring of ports and adapters: one configuration key
+  and one Mox double per adapter instead of per port, a shared
+  `Infrastructure.PublicId.cast/1`, and the wallet's `member_id` type in
+  `Loyalty.Wallet`.
+- [ ] **5.9** Update the documentation that the 5.5 review found outdated: the
+  `Infrastructure.Config` moduledoc, the planned design in
+  `docs/ARCHITECTURE.md`, and a roadmap note that member emails are public
+  until authentication exists.
+- [ ] **5.10** Check the D13 test type tags by parsing each test file, so every
+  test module needs its own `@moduletag` and text inside strings does not
+  count.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.
