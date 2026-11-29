@@ -977,3 +977,35 @@ database; persistence remains behind ports.
   reviews check it.
 - Step 5.5 reviews whether this choice still holds with the first persisted
   contexts.
+
+## D21. Keep the conventions reviewed in step 5.5 and simplify their wiring
+
+**Context.** Step 5.5 reviewed the whole project with `/roadmap-review RM*`,
+by Claude and Codex independently and then in a two-round debate, to check that
+the ports, adapters, layout, and conventions of D7, D13, D14, and D20 still help
+with the first persisted contexts.
+
+**Decision.**
+
+- Kept: every operation of a context or capability is a use case behind its
+  facade, even when it only calls a port (D19); removing `OpenWallet` was
+  proposed and rejected.
+- Kept: one `.http` file per controller with one request per use case,
+  including failures (D14), although HTTP tests cover the same cases.
+- Kept: Ecto schemas as context entities with their changesets (D20).
+- Simplified in step 5.8: one configuration key and one Mox double per adapter
+  instead of per port, while the port behaviours stay one per operation.
+- Strengthened in step 5.10: the D13 type tags are checked per test module by
+  parsing the code, not by counting text.
+- Fixed in step 5.7: three input edge cases that answered `500` or a wrong
+  status. Step 5.9 updates the outdated documentation.
+
+**Reason.** The kept conventions are choices of the project owner that make the
+code easy to navigate; the simplified ones only repeated wiring for each new
+read.
+
+**Consequences.**
+
+- D20 still holds with the first persisted contexts.
+- The member emails are public until authentication exists; step 5.9 records
+  that decision for the authentication step.
