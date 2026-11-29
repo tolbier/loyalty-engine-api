@@ -107,7 +107,7 @@ prerequisites, configuration, and startup.
   errors, and pagination. Start `docs/DATA_MODEL.md`. Also decide the context
   limits and who owns a transaction across contexts (D7), the JSON:API error
   format and content negotiation (D4, D8), and the shared `json_api/` code.
-- [ ] **5.2** Create members with their wallets in the domain, with migrations,
+- [x] **5.2** Create members with their wallets in the domain, with migrations,
   constraints, and tests.
 - [ ] **5.3** Query members and wallets through the domain's public API.
 - [ ] **5.4** Expose member creation, listing, details, and wallet endpoints

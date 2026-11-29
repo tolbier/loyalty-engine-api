@@ -3,3 +3,9 @@
 Mox.defmock(LoyaltyEngine.Health.DatabaseCheckerMock,
   for: LoyaltyEngine.Health.Ports.DatabaseChecker
 )
+
+Mox.defmock(LoyaltyEngine.Accounts.MemberRegistrarMock,
+  for: LoyaltyEngine.Accounts.Ports.MemberRegistrar
+)
+
+Mox.defmock(LoyaltyEngine.Loyalty.WalletOpenerMock, for: LoyaltyEngine.Loyalty.Ports.WalletOpener)

@@ -6,5 +6,8 @@ defmodule LoyaltyEngine do
 
   # The API application is checked explicitly: Boundary only checks an
   # application that a boundary depends on or lists here.
-  use Boundary, deps: [], exports: [Health], check: [apps: [:loyalty_engine_api]]
+  use Boundary,
+    deps: [],
+    exports: [Health, Accounts, Loyalty],
+    check: [apps: [:loyalty_engine_api]]
 end

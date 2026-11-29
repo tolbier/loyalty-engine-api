@@ -215,7 +215,9 @@ dependency injection, and boundaries.
   idempotency. The adapter owns the transaction that provides them.
 - **Dependency injection.** Configuration selects each adapter. The facade
   reads it and passes the adapter explicitly to the use case. Tests of a use
-  case pass a test double. No injection container is used.
+  case pass a test double. No injection container is used. Step 5.2 replaced
+  this rule: the module that calls a port reads its adapter from the
+  configuration (D19).
 - **Test doubles.** Since step 3.1, tests use Mox: `config/test.exs` selects a
   Mox double of each port, and each test sets its own expectations. Mox owns
   per-test isolation, so these tests can run async, and it rejects doubles that
@@ -251,7 +253,8 @@ visible in the contract.
   be guaranteed by the persistence adapter.
 - A test double can verify orchestration, but not atomicity, locking,
   constraints, or idempotency. Adapters need tests against PostgreSQL.
-- Port contracts use domain types, not Ecto schemas or changesets.
+- Port contracts use domain types, not Ecto schemas or changesets. D20 replaced
+  this rule: context entities are their Ecto schemas.
 - A single transaction across contexts is not covered by this decision. Step
   5.1 avoided one for members and wallets with a single context (D16).
 - `Boundary` becomes a new dependency. It does not verify runtime behavior or
@@ -293,7 +296,9 @@ The check works as follows:
 - The facade returns a domain result, either `:ok` or
   `{:error, :unavailable}`, without HTTP details.
 - The facade calls the port directly. This is an exception to the flow in D7,
-  because a use case that only delegates would add nothing.
+  because a use case that only delegates would add nothing. Step 5.2 removed
+  the exception for consistency: the facade delegates to the `CheckReadiness`
+  use case (D19).
 - The time limit is two seconds by default, including the wait for a database
   connection. Since step 3.1, `HEALTH_CHECK_TIMEOUT_MS` can change it, so it can
   stay below the timeout of the deployment platform's health check.
@@ -681,6 +686,9 @@ and auto-merge removes the wait.
 
 ## D16. Model members and wallets in one Members context
 
+**Status.** Superseded by D19 for the contexts, the ports, and the internal
+ids. The fields, constraints, and public ids still apply.
+
 **Context.** Section 5 adds members and wallets. A member has one wallet in the
 initial model, and creating a member must create its wallet. D7 left open the
 context limits and who owns a transaction across contexts.
@@ -695,7 +703,7 @@ context limits and who owns a transaction across contexts.
   contract and the API use.
 - The email is unique without regard to case, through a unique index on
   `lower(email)`, without the `citext` extension.
-- The outbound port `LoyaltyEngine.Members.Ports.MemberStore` has operations
+- The outbound port `LoyaltyEngine.Members.Ports.MemberRegistrar` has operations
   that follow the use cases:
   - `register(attrs)` creates a member and its wallet atomically, and returns
     `{:error, :email_taken}` for a repeated email. Its adapter owns the
@@ -799,3 +807,109 @@ consistent.
 - Concurrent inserts may move items between pages, and `meta.total` and the page
   are two queries that may not match exactly.
 - The domain receives validated page values, not raw query parameters.
+
+## D19. Split members and wallets into the Accounts and Loyalty contexts
+
+**Context.** D16 put members and wallets in one `Members` context to avoid a
+transaction across contexts. The project owner prefers a member in an accounts
+context and a wallet in a loyalty context. The loyalty context will also own the
+ledger of section 6, so the wallet, its movements, and their locks stay in one
+context.
+
+**Decision.**
+
+- `LoyaltyEngine.Accounts` owns members, and `LoyaltyEngine.Loyalty` owns
+  wallets. They replace the `Members` context of D16.
+- `Accounts.register/1` calls the `Accounts.UseCases.RegisterMember` use case,
+  which lives in the `use_cases/` folder of its context. It validates the
+  data with `Member.registration_changeset/1` and then, in one transaction,
+  creates
+  the member through its `MemberRegistrar` port and opens the wallet through the
+  public facade `Loyalty.open_wallet/1`. If either fails, nothing is stored.
+- The use case opens the transaction itself with
+  `Infrastructure.Repo.transact/1`, which rolls back when the function returns
+  an error. The `WalletOpener` port of `Loyalty` joins the caller's transaction.
+  The use case reads its `member_registrar` adapter from the `Accounts`
+  configuration itself, instead of receiving it from the facade. This replaces
+  the D7 rule that facades pass adapters to use cases as arguments: tests
+  already select doubles through the configuration, and the use case already
+  reached `Loyalty` and `Repo` without arguments.
+  `Loyalty.open_wallet/1` delegates to the `Loyalty.UseCases.OpenWallet` use
+  case in the same way, and so does `Health.check_readiness/0` to
+  `Health.UseCases.CheckReadiness`, so every operation of a context or a
+  capability is a use case. `Health` also became its own boundary.
+  A `UnitOfWork` port was tried and removed: `Infrastructure` already exports
+  `Repo`, the transaction is not a replaceable detail, and the port only spared
+  one test a database connection. `Repo.transaction/1` was not used because it
+  commits when the function returns an error.
+- `wallets.member_id` keeps its foreign key to the member's internal `id`. The
+  internal id therefore leaves the `Accounts` adapter: the domain type
+  `Accounts.Member` carries it, so `Accounts` can pass it to `Loyalty`. It is
+  never part of an API response, which uses `public_id` only.
+- `Boundary` enforces the direction: `Accounts` depends on `Loyalty` and
+  `Infrastructure`, `Loyalty` depends only on `Infrastructure`, and
+  `Infrastructure` exports `Repo` and `Config`. The `Loyalty` schema has no Ecto
+  association to the `Accounts` schema.
+- The Ecto adapters translate only their unique indexes: a repeated email into
+  `{:error, :email_taken}` and a second wallet into `{:error, :wallet_exists}`.
+  Any other database failure raises. `Ecto.Multi` was avoided because Dialyzer
+  reports a false opaque-type error on it.
+
+**Reason.** The loyalty context will own the wallet and its ledger, which keeps
+the balance and its locks in one place. A transaction owned by the use case is
+the reference guide's pattern for operations across contexts, and it can be
+tested: a failing wallet store leaves no member. A foreign key to the internal
+id keeps the database compact, as the project owner chose; a reference by
+`public_id` was the alternative.
+
+**Consequences.**
+
+- Two Mox doubles and two facades replace one context.
+- This is an exception to D7: use cases may open a transaction with `Repo`, but
+  they read and write tables only through their ports. Tests of a use case that
+  opens one need the Ecto sandbox and are integration tests.
+- `Loyalty` must be able to run inside a transaction it does not own.
+- Reading a member's wallet, in step 5.3, goes through `Accounts` to get the
+  member's internal id and then through `Loyalty`.
+- The internal member id is a domain value, so the HTTP adapter must never
+  render it.
+
+## D20. Use Ecto schemas as the context entities
+
+**Context.** D7 required port contracts to use domain types instead of Ecto
+schemas, so step 5.2 had a domain struct and a private Ecto schema per table,
+and adapters converted one into the other. The project owner prefers the
+idiomatic Phoenix style.
+
+**Decision.**
+
+- Each context entity is its Ecto schema: `LoyaltyEngine.Accounts.Member` and
+  `LoyaltyEngine.Loyalty.Wallet`. Ports return these schemas, and there is no
+  separate persistence schema or conversion.
+- The schema also defines its changesets, which hold the business validation
+  as well as casting and the translation of database constraints. For example,
+  `Member.registration_changeset/1` holds the registration rules, and
+  `Member.error_codes/1` turns its errors into one code per field. A separate
+  `Accounts.Registration` module of pure rules was tried and removed, because
+  it validated the same fields as the changeset in a second place. Ports that
+  create an entity receive its valid changeset.
+- `Ecto.Schema` and `Ecto.Changeset` are part of the domain; `Ecto.Repo` and
+  queries stay in the adapters. The only exception is that a use case may open
+  a transaction with `Repo.transact/1` (D19).
+- There are no Ecto associations between contexts. `Wallet.member_id` is a plain
+  field, and `Wallet.balance` is virtual.
+
+**Reason.** It removes a struct and a conversion per entity, and it is the
+style that Phoenix documents. `Ecto.Schema` describes data and does not need a
+database; persistence remains behind ports.
+
+**Consequences.**
+
+- This replaces the D7 rule that port contracts use domain types instead of Ecto
+  schemas.
+- Schemas carry `__meta__` and their table fields, so the HTTP adapter must
+  render only the fields of the JSON:API documents, never the whole struct.
+- Preloads and associations must not cross context boundaries; `Boundary` and
+  reviews check it.
+- Step 5.5 reviews whether this choice still holds with the first persisted
+  contexts.

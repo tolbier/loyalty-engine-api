@@ -1,7 +1,8 @@
-defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker do
+defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe do
   @moduledoc """
-  Ecto implementation of the database checker port. It runs `SELECT 1`
-  through `LoyaltyEngine.Infrastructure.Repo` and gives up after the given time limit.
+  Ecto database probe, which implements the `DatabaseChecker` port. It runs
+  `SELECT 1` through `LoyaltyEngine.Infrastructure.Repo` and gives up after the
+  given time limit.
 
   The query runs in a task because the query `:timeout` does not bound the wait
   for a free connection, which can take longer while the pool reconnects.

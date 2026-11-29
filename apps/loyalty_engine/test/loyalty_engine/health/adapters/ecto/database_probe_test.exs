@@ -1,19 +1,19 @@
-defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseCheckerTest do
+defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbeTest do
   use LoyaltyEngine.DataCase, async: true
 
   @moduletag :integration
 
-  alias LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker
+  alias LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
 
   test "[RM_3_1] reports a reachable PostgreSQL database within the time limit" do
-    assert DatabaseChecker.check(2_000) == :ok
+    assert DatabaseProbe.check(2_000) == :ok
   end
 
   test "[RM_4_1] reports an unavailable database when it cannot get a connection" do
     # A process without access to the test's sandbox connection, as when the
     # pool has no connection to give.
     parent = self()
-    spawn(fn -> send(parent, {:checked, DatabaseChecker.check(2_000)}) end)
+    spawn(fn -> send(parent, {:checked, DatabaseProbe.check(2_000)}) end)
 
     assert_receive {:checked, {:error, :unavailable}}, 2_000
   end
@@ -33,7 +33,7 @@ defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseCheckerTest do
     # Generous wait: the first transaction can be slow right after compiling.
     assert_receive :connection_held, 2_000
 
-    assert DatabaseChecker.check(100) == {:error, :unavailable}
+    assert DatabaseProbe.check(100) == {:error, :unavailable}
 
     send(holder.pid, :release)
     Task.await(holder)

@@ -10,8 +10,8 @@ the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, [the data model](docs/DATA_MODEL.md) for the planned
 tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
 reasons. The behavior below describes the intended result. Today the API only
-exposes the readiness health endpoint; no loyalty domain behavior is implemented
-yet.
+exposes the readiness health endpoint. The domain can register a member with
+their wallet, and its HTTP endpoints are planned.
 
 ## How it works
 

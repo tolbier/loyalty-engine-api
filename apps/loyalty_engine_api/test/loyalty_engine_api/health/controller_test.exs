@@ -5,13 +5,13 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
 
   import Mox
 
-  alias LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker
+  alias LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
   alias LoyaltyEngine.Health.DatabaseCheckerMock
 
   setup :verify_on_exit!
 
   test "[RM_3_1] GET /api/health returns 200 with a JSON:API meta document", %{conn: conn} do
-    stub_with(DatabaseCheckerMock, DatabaseChecker)
+    stub_with(DatabaseCheckerMock, DatabaseProbe)
 
     conn = get(conn, ~p"/api/health")
 

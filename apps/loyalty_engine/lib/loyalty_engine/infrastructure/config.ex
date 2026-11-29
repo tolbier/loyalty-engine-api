@@ -4,7 +4,7 @@ defmodule LoyaltyEngine.Infrastructure.Config do
   setting. Each capability is configured under its own module, for example:
 
       config :loyalty_engine, LoyaltyEngine.Health,
-        database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker,
+        database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe,
         readiness_time_limit_ms: 2_000
 
   Facades call `fetch!/2` on each call, so tests can replace a value.
