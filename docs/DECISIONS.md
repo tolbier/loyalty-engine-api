@@ -806,6 +806,14 @@ Step 5.4 implemented it and settled the details the decision left open:
   `not_found`, `bad_request`, or `not_acceptable`, and their title from its
   reason phrase.
 
+Step 5.7 fixed two edge cases found in the 5.5 review (D21):
+
+- The media type check runs in the endpoint before `Plug.Parsers`, for every
+  request with a body, so a malformed `application/json` body gets `415`, not
+  the parser's `400`, and future write endpoints need no plug of their own.
+- The name length is counted in code points, as the database's `char_length`
+  does, so a name that the changeset accepts always fits the constraint.
+
 Step 5.6 made the wallet API independent of one wallet per member, so allowing
 several later changes only the domain and the database:
 
@@ -861,7 +869,9 @@ consistent.
   `{:error, :invalid_page}` for values that are not integers in range. The
   default and maximum sizes are configured with `PAGE_DEFAULT_SIZE` and
   `PAGE_MAX_SIZE`, `20` and `100` when unset, and are fixed in test. The API
-  parses the query parameters into integers in step 5.4.
+  parses the query parameters into integers in step 5.4. Since step 5.7, a
+  page whose offset does not fit in a PostgreSQL bigint is also
+  `{:error, :invalid_page}`, so a huge page number gets `400`, not `500`.
 
 ## D19. Split members and wallets into the Accounts and Loyalty contexts
 

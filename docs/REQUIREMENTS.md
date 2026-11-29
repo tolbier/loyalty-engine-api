@@ -121,7 +121,7 @@ prerequisites, configuration, and startup.
   `GET /api/wallets/:id` and the `GET /api/members/:id/wallets` collection, and
   rename the member's relationship to `wallets`, while the domain keeps one
   wallet per member.
-- [ ] **5.7** Fix the input edge cases found in the 5.5 review: validate the
+- [x] **5.7** Fix the input edge cases found in the 5.5 review: validate the
   name length in code points as the database does, reject page offsets that
   do not fit in a bigint, and check the request media type before the body is
   parsed, so each gets a `422`, `400`, or `415` instead of a `500` or a wrong

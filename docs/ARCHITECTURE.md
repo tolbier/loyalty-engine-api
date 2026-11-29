@@ -87,9 +87,12 @@ not name `Repo`.
 
 ### HTTP behavior
 
-The endpoint parses only JSON request bodies. It has no sessions and serves no
-static files. Debug error pages are disabled in development, so errors use the
-same renderer as in the other environments.
+The endpoint parses only JSON request bodies. Before parsing,
+`JsonApi.ContentType` answers `415` to any request with a body whose
+`Content-Type` is not exactly `application/vnd.api+json`, so such a body is
+never decoded. It has no sessions and serves no static files. Debug error
+pages are disabled in development, so errors use the same renderer as in the
+other environments.
 
 The router defines an `/api` scope with a pipeline that accepts `json` and
 `jsonapi`, the format registered for `application/vnd.api+json`. An `Accept`
@@ -117,7 +120,7 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
   json_api/                                shared JSON:API code (D18)
     response.ex                            media type, documents, and errors
     query.ex                               page and unknown query parameters
-    content_type.ex                        plug that rejects bodies with 415
+    content_type.ex                        endpoint plug: 415 before parsing
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
 apps/loyalty_engine_api/requests/

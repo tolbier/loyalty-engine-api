@@ -133,6 +133,13 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     end
   end
 
+  test "[RM_5_7] GET /api/members/:id/wallets returns 400 for a page whose offset does not fit in a bigint",
+       %{conn: conn, member_id: member_id} do
+    conn = get(conn, "/api/members/#{member_id}/wallets?page[number]=9223372036854775807")
+
+    assert %{"errors" => [%{"status" => "400"}]} = json_response(conn, 400, @media_type)
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert get_resp_header(conn, "content-type") == [media_type]

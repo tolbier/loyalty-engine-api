@@ -12,6 +12,9 @@ defmodule LoyaltyEngineApi.Endpoint do
   # Before the router, so preflight requests do not reach it.
   plug Corsica, LoyaltyEngineApi.Cors.corsica_options()
 
+  # Before the parsers, so a body that is not JSON:API is rejected undecoded.
+  plug LoyaltyEngineApi.JsonApi.ContentType
+
   plug Plug.Parsers,
     parsers: [:json],
     pass: ["*/*"],
