@@ -898,7 +898,8 @@ context.
   configuration itself, instead of receiving it from the facade. This replaces
   the D7 rule that facades pass adapters to use cases as arguments: tests
   already select doubles through the configuration, and the use case already
-  reached `Loyalty` and `Repo` without arguments.
+  reached `Loyalty` and `Repo` without arguments. Step 5.8 renamed the key to
+  `member_store`: one key per adapter, not per port (D21).
   `Loyalty.open_wallet/1` delegates to the `Loyalty.UseCases.OpenWallet` use
   case in the same way, and so does `Health.check_readiness/0` to
   `Health.UseCases.CheckReadiness`, so every operation of a context or a
@@ -1004,7 +1005,11 @@ with the first persisted contexts.
   including failures (D14), although HTTP tests cover the same cases.
 - Kept: Ecto schemas as context entities with their changesets (D20).
 - Simplified in step 5.8: one configuration key and one Mox double per adapter
-  instead of per port, while the port behaviours stay one per operation.
+  instead of per port, while the port behaviours stay one per operation. The
+  keys are `member_store`, `wallet_store`, and `database_checker`, named after
+  the adapter role; the doubles use `Mox.defmock(..., for: [ports])`. The UUID
+  cast shared by three use cases became `Infrastructure.PublicId.cast/1`, and
+  the `member_id` type moved from the `WalletOpener` port to `Loyalty.Wallet`.
 - Strengthened in step 5.10: the D13 type tags are checked per test module by
   parsing the code, not by counting text.
 - Fixed in step 5.7: three input edge cases that answered `500` or a wrong

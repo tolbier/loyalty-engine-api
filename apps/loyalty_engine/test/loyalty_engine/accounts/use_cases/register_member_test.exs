@@ -7,24 +7,20 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
 
   alias LoyaltyEngine.Accounts
   alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberFetcherMock
-  alias LoyaltyEngine.Accounts.MemberListerMock
-  alias LoyaltyEngine.Accounts.MemberRegistrarMock
+  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.WalletFetcherMock
-  alias LoyaltyEngine.Loyalty.WalletListerMock
-  alias LoyaltyEngine.Loyalty.WalletOpenerMock
+  alias LoyaltyEngine.Loyalty.WalletStoreMock
 
   setup :verify_on_exit!
 
   setup do
-    stub_with(MemberRegistrarMock, MemberStore)
+    stub_with(MemberStoreMock, MemberStore)
     :ok
   end
 
-  test "[RM_5_2] creates a member with their wallet in both contexts" do
-    stub_with(WalletOpenerMock, WalletStore)
+  test "[RM_5_8] creates a member with their wallet in both contexts" do
+    stub_with(WalletStoreMock, WalletStore)
 
     assert {:ok, %{member: member, wallet: wallet}} =
              Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"})
@@ -35,8 +31,8 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
     assert count("wallets") == 1
   end
 
-  test "[RM_5_2] leaves no member when the wallet cannot be opened" do
-    expect(WalletOpenerMock, :open, fn _member_id -> {:error, :wallet_exists} end)
+  test "[RM_5_8] leaves no member when the wallet cannot be opened" do
+    expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
     assert Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"}) ==
              {:error, :wallet_exists}
@@ -45,15 +41,8 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
     assert count("wallets") == 0
   end
 
-  defp count(table) do
-    %{rows: [[count]]} = Repo.query!("SELECT count(*) FROM #{table}")
-    count
-  end
-
-  test "[RM_5_6] a registered member and their wallet can be read back from both contexts" do
-    stub_with(WalletOpenerMock, WalletStore)
-    for mock <- [MemberListerMock, MemberFetcherMock], do: stub_with(mock, MemberStore)
-    for mock <- [WalletFetcherMock, WalletListerMock], do: stub_with(mock, WalletStore)
+  test "[RM_5_8] a registered member and their wallet can be read back from both contexts" do
+    stub_with(WalletStoreMock, WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
       Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"})
@@ -62,5 +51,10 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
     assert {:ok, %{entries: [^member], total: 1}} = Accounts.list_members(%{})
     assert {:ok, %{entries: [^wallet], total: 1}} = Loyalty.list_wallets(member.public_id, %{})
     assert Loyalty.fetch_wallet(wallet.public_id) == {:ok, wallet}
+  end
+
+  defp count(table) do
+    %{rows: [[count]]} = Repo.query!("SELECT count(*) FROM #{table}")
+    count
   end
 end

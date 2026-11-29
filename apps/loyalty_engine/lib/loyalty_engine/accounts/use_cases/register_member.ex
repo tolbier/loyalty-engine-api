@@ -20,7 +20,7 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
   @type error :: {:invalid, Member.errors()} | :email_taken | :wallet_exists
 
   @doc """
-  Registers a member through the `member_registrar` configured for
+  Registers a member through the `member_store` configured for
   `LoyaltyEngine.Accounts`. The use case opens the transaction with
   `Repo.transact/1`, which rolls back when either step returns an error.
   """
@@ -36,12 +36,12 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
   end
 
   defp create_member_with_wallet(changeset) do
-    with {:ok, member} <- member_registrar().register(changeset),
+    with {:ok, member} <- member_store().register(changeset),
          {:ok, wallet} <- Loyalty.open_wallet(member.public_id) do
       {:ok, %{member: member, wallet: wallet}}
     end
   end
 
-  @spec member_registrar() :: MemberRegistrar.t()
-  defp member_registrar, do: Config.fetch!(LoyaltyEngine.Accounts, :member_registrar)
+  @spec member_store() :: MemberRegistrar.t()
+  defp member_store, do: Config.fetch!(LoyaltyEngine.Accounts, :member_store)
 end

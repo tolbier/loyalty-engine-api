@@ -6,22 +6,17 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
   import Mox
 
   alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberFetcherMock
-  alias LoyaltyEngine.Accounts.MemberRegistrarMock
+  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.WalletFetcherMock
-  alias LoyaltyEngine.Loyalty.WalletListerMock
-  alias LoyaltyEngine.Loyalty.WalletOpenerMock
+  alias LoyaltyEngine.Loyalty.WalletStoreMock
 
   @media_type "application/vnd.api+json"
 
   setup :verify_on_exit!
 
   setup do
-    for mock <- [MemberRegistrarMock, MemberFetcherMock], do: stub_with(mock, MemberStore)
-
-    for mock <- [WalletOpenerMock, WalletFetcherMock, WalletListerMock],
-        do: stub_with(mock, WalletStore)
+    stub_with(MemberStoreMock, MemberStore)
+    stub_with(WalletStoreMock, WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
       LoyaltyEngine.Accounts.register(%{name: "Ada", email: "ada@example.com"})

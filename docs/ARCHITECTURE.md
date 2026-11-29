@@ -76,14 +76,14 @@ modules such as `Repo`, ports, or adapters. Inside the domain, `Accounts`,
 `Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Accounts`
 depends on `Loyalty` and `Infrastructure`, `Loyalty` and `Health` only on
 `Infrastructure`, and
-`Infrastructure` exports `Repo`, `Config`, and `Page`. The domain boundary checks
-the API application explicitly, so a domain reference to an API module is a
-`Boundary` violation. Violations are compiler warnings, which fail the build
-only with `--warnings-as-errors`. In that mode, a domain reference to the API
-also fails earlier, because Elixir cannot find the module from the domain
-application. `DataCase` is a top-level boundary without checks, compiled only
-for tests. Both test helpers enable the manual sandbox through it, so they do
-not name `Repo`.
+`Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
+boundary checks the API application explicitly, so a domain reference to an API
+module is a `Boundary` violation. Violations are compiler warnings, which fail
+the build only with `--warnings-as-errors`. In that mode, a domain reference to
+the API also fails earlier, because Elixir cannot find the module from the
+domain application. `DataCase` is a top-level boundary without checks, compiled
+only for tests. Both test helpers enable the manual sandbox through it, so they
+do not name `Repo`.
 
 ### HTTP behavior
 
@@ -269,6 +269,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       wallet_lister.ex
     adapters/ecto/            # WalletStore, implements the three ports
   infrastructure/page.ex      # validated page of a collection (D18)
+  infrastructure/public_id.ex # casts a client's public id (D21)
 ```
 
 ```mermaid
@@ -321,15 +322,21 @@ flowchart LR
   1 to `PAGE_MAX_SIZE`, and the first page of `PAGE_DEFAULT_SIZE` members by
   default, `100` and `20` when unset. Members are listed by
   internal id, the order of insertion, and `total` counts every member (D18).
-- An id that is not a UUID is not found without a database lookup.
+- An id that is not a UUID is not found without a database lookup:
+  `Infrastructure.PublicId.cast/1` returns `{:error, :not_found}` for it, and
+  the three use cases that take a public id use it.
+- `Loyalty.Wallet.member_id()` is the type of the public id of the member who
+  owns a wallet, shared by every `Loyalty` port.
 
-- The `LoyaltyEngine.Accounts` configuration selects `member_registrar`,
-  `member_lister`, and `member_fetcher`, and the `LoyaltyEngine.Loyalty`
-  configuration selects `wallet_opener` and `wallet_fetcher`. In tests they are
-  Mox doubles.
+- The `LoyaltyEngine.Accounts` configuration selects one `member_store`, and
+  the `LoyaltyEngine.Loyalty` configuration one `wallet_store`, which implement
+  every port of their context. In tests they are the Mox doubles
+  `MemberStoreMock` and `WalletStoreMock`.
 - A port is named after the operation it offers, such as `MemberRegistrar`,
-  `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`, and its configuration
-  key matches. The port, its use case, and its facade function share the verb.
+  `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`. A configuration key is
+  named after the adapter role, not the port, such as `member_store` or
+  `database_checker`, so a new port of an existing adapter adds no key. The
+  port, its use case, and its facade function share the verb.
   A read that returns `{:ok, value}` or `{:error, :not_found}` is a `fetch`, as
   in Elixir's `Map.fetch/2`; `find` and `get` are not used. An
   adapter is named after what it is, such as the `MemberStore` that persists
@@ -508,11 +515,13 @@ structures.
 
 ### Dependency injection
 
-Configuration selects the adapter for each port. The use case that calls
-the port reads it with `Config.fetch!/2` where it uses it, and a test selects a
-Mox double through the test configuration. For example, `RegisterMember` reads
-`member_registrar`, `OpenWallet` reads `wallet_opener`, and `CheckReadiness`
-reads `database_checker`. Each capability's adapters are configured under the
+Configuration selects one adapter for each adapter role, and that adapter
+implements every port of the role. The use case that calls a port reads the
+adapter with `Config.fetch!/2` where it uses it, and a test selects a Mox double
+through the test configuration. For example, `RegisterMember` and
+`FetchMember` read `member_store`, `OpenWallet` and `ListWallets` read
+`wallet_store`, and `CheckReadiness` reads `database_checker`. Each
+capability's adapters are configured under the
 capability module, as `LoyaltyEngine.Health` does.
 
 - `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
@@ -524,9 +533,13 @@ capability module, as `LoyaltyEngine.Health` does.
   the facade specs its adapter lookup with that type, for example
   `DatabaseChecker.t()`. It documents the role; `@behaviour` and `@impl` check
   the callbacks at compile time.
-- In tests, `config/test.exs` selects a Mox double for each port, defined in
-  the domain test support. Expectations belong to the test process, so these
-  tests can run async, and Mox checks that the double follows the behaviour.
+- In tests, `config/test.exs` selects one Mox double for each configured
+  adapter, defined in the domain test support with
+  `Mox.defmock(..., for: [ports])` for all the ports the adapter implements.
+  Expectations belong to the test process, so these tests can run async, and
+  Mox checks that the double follows the behaviours. A test can stub every
+  port with the real adapter through `Mox.stub_with/2` and still `expect/3` one
+  call to fail, as the registration rollback test does with `open/1`.
 
 ### Allowed dependencies
 

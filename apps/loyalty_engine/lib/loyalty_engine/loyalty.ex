@@ -7,7 +7,6 @@ defmodule LoyaltyEngine.Loyalty do
   # Loyalty depends on no other context.
   use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Wallet]
 
-  alias LoyaltyEngine.Loyalty.Ports.WalletOpener
   alias LoyaltyEngine.Loyalty.UseCases.FetchWallet
   alias LoyaltyEngine.Loyalty.UseCases.ListWallets
   alias LoyaltyEngine.Loyalty.UseCases.ListWalletsByMembers
@@ -21,7 +20,7 @@ defmodule LoyaltyEngine.Loyalty do
   Opens the wallet of the member with the given public id. It joins the
   caller's transaction when there is one.
   """
-  @spec open_wallet(WalletOpener.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
+  @spec open_wallet(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
   defdelegate open_wallet(member_id), to: OpenWallet, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
@@ -42,7 +41,7 @@ defmodule LoyaltyEngine.Loyalty do
   Returns the wallets of each of the members with the given public ids, with
   one lookup. A member without wallets maps to `[]`.
   """
-  @spec list_wallets_by_members([WalletOpener.member_id()]) ::
+  @spec list_wallets_by_members([Wallet.member_id()]) ::
           ListWalletsByMembers.wallets_by_member()
   defdelegate list_wallets_by_members(member_ids), to: ListWalletsByMembers, as: :call
 end

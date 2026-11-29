@@ -6,24 +6,17 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   import Mox
 
   alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberFetcherMock
-  alias LoyaltyEngine.Accounts.MemberListerMock
-  alias LoyaltyEngine.Accounts.MemberRegistrarMock
+  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.WalletFetcherMock
-  alias LoyaltyEngine.Loyalty.WalletListerMock
-  alias LoyaltyEngine.Loyalty.WalletOpenerMock
+  alias LoyaltyEngine.Loyalty.WalletStoreMock
 
   @media_type "application/vnd.api+json"
 
   setup :verify_on_exit!
 
   setup do
-    for mock <- [MemberRegistrarMock, MemberListerMock, MemberFetcherMock],
-        do: stub_with(mock, MemberStore)
-
-    for mock <- [WalletOpenerMock, WalletFetcherMock, WalletListerMock],
-        do: stub_with(mock, WalletStore)
+    stub_with(MemberStoreMock, MemberStore)
+    stub_with(WalletStoreMock, WalletStore)
 
     :ok
   end
@@ -114,16 +107,6 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
         assert %{"errors" => [%{"status" => "415", "code" => "unsupported_media_type"}]} =
                  json_response(conn, 415, @media_type)
       end
-    end
-
-    test "[RM_5_4] POST /api/members returns 500 if the new member already has a wallet",
-         %{conn: conn} do
-      expect(WalletOpenerMock, :open, fn _member_id -> {:error, :wallet_exists} end)
-
-      conn = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
-
-      assert %{"errors" => [%{"status" => "500", "code" => "internal_server_error"}]} =
-               json_response(conn, 500, @media_type)
     end
   end
 
@@ -364,6 +347,16 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       assert %{"errors" => [%{"status" => status}]} = Jason.decode!(body)
       assert status == Integer.to_string(unquote(status))
     end
+  end
+
+  test "[RM_5_8] POST /api/members returns 500 if the new member already has a wallet",
+       %{conn: conn} do
+    expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
+
+    conn = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
+
+    assert %{"errors" => [%{"status" => "500", "code" => "internal_server_error"}]} =
+             json_response(conn, 500, @media_type)
   end
 
   defp post_member(conn, attributes), do: post_document(conn, member_document(attributes))

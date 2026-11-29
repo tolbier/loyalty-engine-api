@@ -11,10 +11,13 @@ defmodule LoyaltyEngine.Loyalty.Wallet do
 
   import Ecto.Changeset
 
+  @typedoc "The public id of the member who owns the wallet."
+  @type member_id :: Ecto.UUID.t()
+
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
           public_id: Ecto.UUID.t() | nil,
-          member_id: Ecto.UUID.t() | nil,
+          member_id: member_id() | nil,
           balance: non_neg_integer(),
           inserted_at: DateTime.t() | nil
         }
@@ -28,7 +31,7 @@ defmodule LoyaltyEngine.Loyalty.Wallet do
   end
 
   @doc "Changeset that opens the wallet of a member, with the unique member index."
-  @spec open_changeset(Ecto.UUID.t()) :: Ecto.Changeset.t()
+  @spec open_changeset(member_id()) :: Ecto.Changeset.t()
   def open_changeset(member_id) do
     %__MODULE__{member_id: member_id}
     |> change()

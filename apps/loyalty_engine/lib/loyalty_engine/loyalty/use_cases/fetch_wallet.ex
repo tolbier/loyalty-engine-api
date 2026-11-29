@@ -5,18 +5,16 @@ defmodule LoyaltyEngine.Loyalty.UseCases.FetchWallet do
   """
 
   alias LoyaltyEngine.Infrastructure.Config
+  alias LoyaltyEngine.Infrastructure.PublicId
   alias LoyaltyEngine.Loyalty.Ports.WalletFetcher
   alias LoyaltyEngine.Loyalty.Wallet
 
-  @doc "Fetches the wallet through the `wallet_fetcher` configured for `LoyaltyEngine.Loyalty`."
+  @doc "Fetches the wallet through the `wallet_store` configured for `LoyaltyEngine.Loyalty`."
   @spec call(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
   def call(public_id) do
-    case Ecto.UUID.cast(public_id) do
-      {:ok, uuid} -> wallet_fetcher().fetch(uuid)
-      :error -> {:error, :not_found}
-    end
+    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_store().fetch(uuid)
   end
 
-  @spec wallet_fetcher() :: WalletFetcher.t()
-  defp wallet_fetcher, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_fetcher)
+  @spec wallet_store() :: WalletFetcher.t()
+  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_store)
 end
