@@ -18,7 +18,7 @@ for step 5.4.
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo` and `Infrastructure.Config`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
+| `loyalty_engine` | `Infrastructure.Repo`, `Infrastructure.Config`, and `Infrastructure.Page`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
 | `loyalty_engine_api` | Endpoint, `/api` router scope, and the health controller |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -76,7 +76,7 @@ modules such as `Repo`, ports, or adapters. Inside the domain, `Accounts`,
 `Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Accounts`
 depends on `Loyalty` and `Infrastructure`, `Loyalty` and `Health` only on
 `Infrastructure`, and
-`Infrastructure` exports `Repo` and `Config`. The domain boundary checks
+`Infrastructure` exports `Repo`, `Config`, and `Page`. The domain boundary checks
 the API application explicitly, so a domain reference to an API module is a
 `Boundary` violation. Violations are compiler warnings, which fail the build
 only with `--warnings-as-errors`. In that mode, a domain reference to the API
@@ -168,20 +168,31 @@ The tables and invariants are in [the data model](DATA_MODEL.md).
 
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
-  accounts.ex                 # facade: register/1
+  accounts.ex                 # facade: register/1, list_members/1,
+                              # fetch_member/1, fetch_member_wallet/1
   accounts/
     member.ex                 # entity, Ecto schema, and registration rules
     use_cases/
-      register_member.ex      # use case, opens the transaction
-    ports/member_registrar.ex # outbound port
-    adapters/ecto/            # MemberStore, implements MemberRegistrar
-  loyalty.ex                  # facade: open_wallet/1
+      register_member.ex      # opens the transaction
+      list_members.ex
+      fetch_member.ex
+      fetch_member_wallet.ex  # member in Accounts, wallet in Loyalty
+    ports/
+      member_registrar.ex
+      member_lister.ex
+      member_fetcher.ex
+    adapters/ecto/            # MemberStore, implements the three ports
+  loyalty.ex                  # facade: open_wallet/1, fetch_wallet/1
   loyalty/
     wallet.ex                 # entity and Ecto schema
     use_cases/
-      open_wallet.ex          # use case
-    ports/wallet_opener.ex    # outbound port
-    adapters/ecto/            # WalletStore, implements WalletOpener
+      open_wallet.ex
+      fetch_wallet.ex
+    ports/
+      wallet_opener.ex
+      wallet_fetcher.ex
+    adapters/ecto/            # WalletStore, implements both ports
+  infrastructure/page.ex      # validated page of a collection (D18)
 ```
 
 ```mermaid
@@ -205,11 +216,41 @@ flowchart LR
 | `{:error, :email_taken}` | Another member has the same email, without regard to case; nothing is stored |
 | `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
 
-- The `LoyaltyEngine.Accounts` configuration selects `member_registrar`, and
-  the `LoyaltyEngine.Loyalty` configuration selects `wallet_opener`. In tests
-  they are Mox doubles.
+Reading goes through the same facades. Reading a wallet by the member's public
+id fetches the member from `Accounts` and then asks `Loyalty` for the wallet of
+the member's internal id, so that id never leaves the domain.
+
+```mermaid
+flowchart LR
+  Caller[Caller] --> Accounts[LoyaltyEngine.Accounts]
+  Accounts --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
+  Accounts --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
+  Accounts --> FetchWallet[FetchMemberWallet] --> Fetch
+  FetchWallet -->|fetch_wallet member.id| Loyalty[LoyaltyEngine.Loyalty]
+  Loyalty --> FW[FetchWallet] -->|fetch_by_member| WFetcher[Ports.WalletFetcher]
+```
+
+| Operation | Result |
+| --- | --- |
+| `Accounts.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
+| `Accounts.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
+| `Accounts.fetch_member_wallet(member_public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` for an unknown member |
+
+- `Infrastructure.Page.new/1` validates the page: `number` from 1, `size` from
+  1 to `PAGE_MAX_SIZE`, and the first page of `PAGE_DEFAULT_SIZE` members by
+  default, `100` and `20` when unset. Members are listed by
+  internal id, the order of insertion, and `total` counts every member (D18).
+- An id that is not a UUID is not found without a database lookup.
+
+- The `LoyaltyEngine.Accounts` configuration selects `member_registrar`,
+  `member_lister`, and `member_fetcher`, and the `LoyaltyEngine.Loyalty`
+  configuration selects `wallet_opener` and `wallet_fetcher`. In tests they are
+  Mox doubles.
 - A port is named after the operation it offers, such as `MemberRegistrar`,
-  `WalletOpener`, or `DatabaseChecker`, and its configuration key matches. An
+  `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`, and its configuration
+  key matches. The port, its use case, and its facade function share the verb.
+  A read that returns `{:ok, value}` or `{:error, :not_found}` is a `fetch`, as
+  in Elixir's `Map.fetch/2`; `find` and `get` are not used. An
   adapter is named after what it is, such as the `MemberStore` that persists
   members or the `DatabaseProbe` that queries the database, so one adapter can
   implement several ports of its context.
@@ -258,10 +299,11 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 ```mermaid
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
-  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
+  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
+  Runtime --> Page[loyalty_engine: page sizes]
   Runtime --> Endpoint[loyalty_engine_api: endpoint and CORS]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
@@ -275,9 +317,12 @@ flowchart LR
   unset, and `CORS_ALLOWED_ORIGINS`, with no origin when unset. The test
   environment ignores both and uses `2000` and `https://client.test`, so a
   developer's `.envrc` cannot change test results.
-- An invalid `PORT`, `PGPORT`, `POOL_SIZE`, `HEALTH_CHECK_TIMEOUT_MS`, or
-  `CORS_ALLOWED_ORIGINS` stops startup with an error that names the variable
-  and contains no values.
+- Development and production read `PAGE_DEFAULT_SIZE`, `20` when unset, and
+  `PAGE_MAX_SIZE`, `100` when unset; the default cannot exceed the maximum.
+  The test environment uses `20` and `100`.
+- An invalid `PORT`, `PGPORT`, `POOL_SIZE`, `HEALTH_CHECK_TIMEOUT_MS`,
+  `PAGE_DEFAULT_SIZE`, `PAGE_MAX_SIZE`, or `CORS_ALLOWED_ORIGINS` stops startup
+  with an error that names the variable and contains no values.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
@@ -291,8 +336,8 @@ conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health, Accounts, and Loyalty facades and use cases with Mox, the member registration changeset, `Infrastructure.Config`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | Ecto database checker, member store, and wallet store against PostgreSQL, the registration transaction across both contexts, and direct checks of the table constraints |
+| `:unit` | Health and Loyalty facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Accounts facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
 | `:http` | Health controller, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of

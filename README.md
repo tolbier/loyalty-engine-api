@@ -11,7 +11,8 @@ planned structure, [the data model](docs/DATA_MODEL.md) for the planned
 tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
 reasons. The behavior below describes the intended result. Today the API only
 exposes the readiness health endpoint. The domain can register a member with
-their wallet, and its HTTP endpoints are planned.
+their wallet, list members, and fetch a member and their wallet; their HTTP
+endpoints are planned.
 
 ## How it works
 
@@ -109,14 +110,17 @@ is set:
 | `PORT` | API | `4000` |
 | `HEALTH_CHECK_TIMEOUT_MS` | Health check time limit | `2000` |
 | `CORS_ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma-separated | None |
+| `PAGE_DEFAULT_SIZE` | Items per page of a collection when not requested | `20` |
+| `PAGE_MAX_SIZE` | Largest page size a client can request | `100` |
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
 `DATABASE_URL` and `SECRET_KEY_BASE`, and reads `POOL_SIZE` (`10` when unset).
-An invalid port, pool size, health check time limit, or CORS origin stops
-startup. Tests ignore `HEALTH_CHECK_TIMEOUT_MS` and `CORS_ALLOWED_ORIGINS` and
-use fixed values, so your `.envrc` does not change their results.
+An invalid port, pool size, health check time limit, page size, or CORS origin
+stops startup. Tests ignore `HEALTH_CHECK_TIMEOUT_MS`, `PAGE_DEFAULT_SIZE`,
+`PAGE_MAX_SIZE`, and `CORS_ALLOWED_ORIGINS` and use fixed values, so your
+`.envrc` does not change their results.
 
 PostgreSQL is published only on `127.0.0.1`.
 

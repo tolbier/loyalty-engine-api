@@ -66,6 +66,29 @@ config :loyalty_engine_api, LoyaltyEngineApi.Cors, allowed_origins: allowed_orig
 
 config :loyalty_engine, LoyaltyEngine.Health, readiness_time_limit_ms: readiness_time_limit_ms
 
+# Page sizes of every paginated collection (D18). The default size cannot exceed
+# the maximum.
+{page_default_size, page_max_size} =
+  if config_env() == :test do
+    {20, 100}
+  else
+    max_size = read_integer.("PAGE_MAX_SIZE", "100", &(&1 > 0), "a positive integer")
+
+    default_size =
+      read_integer.(
+        "PAGE_DEFAULT_SIZE",
+        "20",
+        &(&1 in 1..max_size),
+        "an integer between 1 and PAGE_MAX_SIZE"
+      )
+
+    {default_size, max_size}
+  end
+
+config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
+  default_size: page_default_size,
+  max_size: page_max_size
+
 # Local database connection. Production uses DATABASE_URL instead.
 if config_env() in [:dev, :test] do
   config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,

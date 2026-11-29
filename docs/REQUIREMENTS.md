@@ -109,7 +109,7 @@ prerequisites, configuration, and startup.
   format and content negotiation (D4, D8), and the shared `json_api/` code.
 - [x] **5.2** Create members with their wallets in the domain, with migrations,
   constraints, and tests.
-- [ ] **5.3** Query members and wallets through the domain's public API.
+- [x] **5.3** Query members and wallets through the domain's public API.
 - [ ] **5.4** Expose member creation, listing, details, and wallet endpoints
   with API integration tests.
 - [ ] **5.5** Review the architecture of the whole project with the first

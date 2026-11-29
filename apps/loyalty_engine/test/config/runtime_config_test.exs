@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -138,6 +138,49 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
                    "environment variable HEALTH_CHECK_TIMEOUT_MS must be a positive integer",
                    fn -> health_config(:dev) end
     end
+  end
+
+  test "[RM_5_3] uses pages of 20 members and at most 100 when the page variables are unset" do
+    assert page_config(:dev) == [default_size: 20, max_size: 100]
+  end
+
+  test "[RM_5_3] reads the page sizes from PAGE_DEFAULT_SIZE and PAGE_MAX_SIZE" do
+    put_production_env()
+    System.put_env(%{"PAGE_DEFAULT_SIZE" => "10", "PAGE_MAX_SIZE" => "50"})
+
+    assert page_config(:prod) == [default_size: 10, max_size: 50]
+  end
+
+  test "[RM_5_3] uses fixed page sizes in test, whatever the page variables hold" do
+    System.put_env(%{"PAGE_DEFAULT_SIZE" => "10", "PAGE_MAX_SIZE" => "50"})
+
+    assert page_config(:test) == [default_size: 20, max_size: 100]
+  end
+
+  for value <- ["", "0", "-1", "abc"] do
+    test "[RM_5_3] rejects #{inspect(value)} as PAGE_MAX_SIZE naming the variable" do
+      System.put_env("PAGE_MAX_SIZE", unquote(value))
+
+      assert_raise RuntimeError,
+                   "environment variable PAGE_MAX_SIZE must be a positive integer",
+                   fn -> page_config(:dev) end
+    end
+  end
+
+  for value <- ["0", "51", "abc"] do
+    test "[RM_5_3] rejects #{inspect(value)} as PAGE_DEFAULT_SIZE above PAGE_MAX_SIZE or invalid" do
+      System.put_env(%{"PAGE_DEFAULT_SIZE" => unquote(value), "PAGE_MAX_SIZE" => "50"})
+
+      assert_raise RuntimeError,
+                   "environment variable PAGE_DEFAULT_SIZE must be an integer between 1 and PAGE_MAX_SIZE",
+                   fn -> page_config(:dev) end
+    end
+  end
+
+  defp page_config(env) do
+    @runtime_config
+    |> Config.Reader.read!(env: env)
+    |> get_in([:loyalty_engine, LoyaltyEngine.Infrastructure.Page])
   end
 
   defp health_config(env) do

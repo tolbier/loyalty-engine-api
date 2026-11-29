@@ -362,6 +362,8 @@ is no frontend client planned.
 | `PORT` | All | `4000` |
 | `HEALTH_CHECK_TIMEOUT_MS` | Development, production | `2000`, added in step 3.1 (D8); fixed to `2000` in test |
 | `CORS_ALLOWED_ORIGINS` | Development, production | No allowed origins; fixed to `https://client.test` in test |
+| `PAGE_DEFAULT_SIZE` | Development, production | `20`, added in step 5.3 (D18); fixed to `20` in test |
+| `PAGE_MAX_SIZE` | Development, production | `100`, added in step 5.3 (D18); fixed to `100` in test |
 | `DATABASE_URL` | Production | Startup fails |
 | `SECRET_KEY_BASE` | Production | Startup fails |
 
@@ -806,7 +808,13 @@ consistent.
 
 - Concurrent inserts may move items between pages, and `meta.total` and the page
   are two queries that may not match exactly.
-- The domain receives validated page values, not raw query parameters.
+- The domain receives validated page values, not raw query parameters. Step
+  5.3 implemented them as `LoyaltyEngine.Infrastructure.Page`, shared by every
+  context that lists a collection: `Page.new/1` returns
+  `{:error, :invalid_page}` for values that are not integers in range. The
+  default and maximum sizes are configured with `PAGE_DEFAULT_SIZE` and
+  `PAGE_MAX_SIZE`, `20` and `100` when unset, and are fixed in test. The API
+  parses the query parameters into integers in step 5.4.
 
 ## D19. Split members and wallets into the Accounts and Loyalty contexts
 
@@ -869,8 +877,11 @@ id keeps the database compact, as the project owner chose; a reference by
   they read and write tables only through their ports. Tests of a use case that
   opens one need the Ecto sandbox and are integration tests.
 - `Loyalty` must be able to run inside a transaction it does not own.
-- Reading a member's wallet, in step 5.3, goes through `Accounts` to get the
-  member's internal id and then through `Loyalty`.
+- Reading a member's wallet goes through `Accounts` to get the member's internal
+  id and then through `Loyalty`. Step 5.3 implemented it as the
+  `Accounts.fetch_member_wallet/1` use case, which calls
+  `Loyalty.fetch_wallet/1`. Each read has its own port, `MemberLister`,
+  `MemberFetcher`, and `WalletFetcher`, implemented by the existing Ecto stores.
 - The internal member id is a domain value, so the HTTP adapter must never
   render it.
 

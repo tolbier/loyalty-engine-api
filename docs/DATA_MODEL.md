@@ -8,8 +8,9 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 The `members` and `wallets` tables exist since step 5.2. The `Accounts` context
 owns members, the `Loyalty` context owns wallets, and registering a member opens
-their wallet in the same transaction (D19). Reading members and wallets is
-planned for step 5.3. The `Health` capability does not persist data.
+their wallet in the same transaction (D19). Since step 5.3, the domain lists
+members by page and fetches a member and their wallet by public id. The
+`Health` capability does not persist data.
 
 ## Members and wallets
 
