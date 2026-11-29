@@ -130,7 +130,7 @@ prerequisites, configuration, and startup.
   and one Mox double per adapter instead of per port, a shared
   `Infrastructure.PublicId.cast/1`, and the wallet's `member_id` type in
   `Loyalty.Wallet`.
-- [ ] **5.9** Update the documentation that the 5.5 review found outdated: the
+- [x] **5.9** Update the documentation that the 5.5 review found outdated: the
   `Infrastructure.Config` moduledoc, the planned design in
   `docs/ARCHITECTURE.md`, and a roadmap note that member emails are public
   until authentication exists.
@@ -222,6 +222,8 @@ Product expansion (Sprint 6) and the deployment and portfolio milestone are
 outside this initial roadmap. Plan them once the core workflow is stable,
 checking current provider pricing and limits. Before public write access,
 address authentication, demo isolation, rate limiting, and abuse prevention.
+The authentication step also decides the visibility of member emails, which
+`GET /api/members` and `GET /api/members/:id` show to any client until then.
 
 Do not add Kubernetes, distributed clustering, an event-sourcing framework,
 GenServers for ordinary CRUD, real payments, or blockchain features.

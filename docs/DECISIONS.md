@@ -1013,7 +1013,7 @@ with the first persisted contexts.
 - Strengthened in step 5.10: the D13 type tags are checked per test module by
   parsing the code, not by counting text.
 - Fixed in step 5.7: three input edge cases that answered `500` or a wrong
-  status. Step 5.9 updates the outdated documentation.
+  status. Step 5.9 updated the outdated documentation.
 
 **Reason.** The kept conventions are choices of the project owner that make the
 code easy to navigate; the simplified ones only repeated wiring for each new
