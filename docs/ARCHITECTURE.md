@@ -9,14 +9,16 @@ backend. It separates what exists today from what is planned. See
 The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
-There are no business contexts, Ecto schemas, or migrations. The only API route
-is the readiness health endpoint.
+The domain has the `Accounts` context, which owns members, the `Loyalty`
+context, which owns wallets, and the operational `Health` capability. The only
+API route is the readiness health endpoint; the member endpoints are planned
+for step 5.4.
 
 ### Applications
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo` and `Infrastructure.Config`, and the `Health` capability with its port and Ecto adapter |
+| `loyalty_engine` | `Infrastructure.Repo` and `Infrastructure.Config`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
 | `loyalty_engine_api` | Endpoint, `/api` router scope, and the health controller |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -25,8 +27,9 @@ not depend on Phoenix or on the API application. It does declare
 Only the domain application declares the repository and prepares the database:
 the API application has no direct Ecto dependency or configuration.
 
-The top level of `lib/loyalty_engine/` holds the capabilities, such as
-`health.ex` and `health/`, and `application.ex`, the OTP entry point. Shared
+The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
+a folder: `accounts`, `loyalty`, and `health`. It also holds `application.ex`,
+the OTP entry point. Shared
 modules that are not a capability live under `infrastructure/`: the Ecto
 repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
 `LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
@@ -67,9 +70,13 @@ flowchart LR
   DataCase -->|checks disabled| Repo[LoyaltyEngine.Infrastructure.Repo]
 ```
 
-Each boundary exports its root module. The domain also exports the `Health`
-facade, so the API may use `LoyaltyEngine` and `LoyaltyEngine.Health`, but not
-internal modules such as `Repo`, ports, or adapters. The domain boundary checks
+Each boundary exports its root module. The domain also exports the `Health`,
+`Accounts`, and `Loyalty` facades, so the API may use them, but not internal
+modules such as `Repo`, ports, or adapters. Inside the domain, `Accounts`,
+`Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Accounts`
+depends on `Loyalty` and `Infrastructure`, `Loyalty` and `Health` only on
+`Infrastructure`, and
+`Infrastructure` exports `Repo` and `Config`. The domain boundary checks
 the API application explicitly, so a domain reference to an API module is a
 `Boundary` violation. Violations are compiler warnings, which fail the build
 only with `--warnings-as-errors`. In that mode, a domain reference to the API
@@ -120,8 +127,9 @@ operational capability rather than a business context.
 flowchart LR
   Client[Client or platform] -->|GET /api/health| Controller[LoyaltyEngineApi.Health.Controller]
   Controller --> Facade[LoyaltyEngine.Health]
-  Facade -->|calls through| Port[Health.Ports.DatabaseChecker]
-  Adapter[Health.Adapters.Ecto.DatabaseChecker] -. implements .-> Port
+  Facade --> UseCase[Health.UseCases.CheckReadiness]
+  UseCase -->|check| Port[Health.Ports.DatabaseChecker]
+  Adapter[Health.Adapters.Ecto.DatabaseProbe] -. implements .-> Port
   Adapter -->|SELECT 1, in a task| Repo[LoyaltyEngine.Infrastructure.Repo]
   Repo --> DB[(PostgreSQL)]
 ```
@@ -134,9 +142,12 @@ flowchart LR
 - Both responses use `Content-Type: application/vnd.api+json`, without
   parameters, and `Cache-Control: no-store`.
 - `config :loyalty_engine, LoyaltyEngine.Health, database_checker: ...` selects
-  the adapter. The facade has no use case, and reads the adapter and the time
-  limit with `LoyaltyEngine.Infrastructure.Config.fetch!/2` on each call.
-- The facade passes the readiness time limit, `readiness_time_limit_ms`, to
+  the adapter. The facade delegates to the `CheckReadiness` use case, which
+  reads the adapter and the time limit with
+  `LoyaltyEngine.Infrastructure.Config.fetch!/2` on each call.
+- `Health` is its own boundary, like the contexts: it depends only on
+  `Infrastructure` and exports nothing but its facade.
+- The use case passes the readiness time limit, `readiness_time_limit_ms`, to
   the port as `check(time_limit_ms)`. `HEALTH_CHECK_TIMEOUT_MS` sets it, and it
   is `2000` when unset.
 - The adapter runs the query in a task and reports `{:error, :unavailable}`
@@ -147,6 +158,72 @@ flowchart LR
   unavailable database, and the end-to-end `200` test uses the Ecto adapter
   through `Mox.stub_with/2`. The Ecto adapter is also tested directly against
   the PostgreSQL test database.
+
+### Accounts and Loyalty
+
+`LoyaltyEngine.Accounts` owns members and `LoyaltyEngine.Loyalty` owns wallets,
+following
+[D19](DECISIONS.md#d19-split-members-and-wallets-into-the-accounts-and-loyalty-contexts).
+The tables and invariants are in [the data model](DATA_MODEL.md).
+
+```text
+apps/loyalty_engine/lib/loyalty_engine/
+  accounts.ex                 # facade: register/1
+  accounts/
+    member.ex                 # entity, Ecto schema, and registration rules
+    use_cases/
+      register_member.ex      # use case, opens the transaction
+    ports/member_registrar.ex # outbound port
+    adapters/ecto/            # MemberStore, implements MemberRegistrar
+  loyalty.ex                  # facade: open_wallet/1
+  loyalty/
+    wallet.ex                 # entity and Ecto schema
+    use_cases/
+      open_wallet.ex          # use case
+    ports/wallet_opener.ex    # outbound port
+    adapters/ecto/            # WalletStore, implements WalletOpener
+```
+
+```mermaid
+flowchart LR
+  Caller[Caller] --> Accounts[LoyaltyEngine.Accounts]
+  Accounts --> UseCase[RegisterMember]
+  UseCase -->|registration_changeset| Member[Accounts.Member]
+  UseCase -->|transact| Repo
+  UseCase -->|register| MemberRegistrar[Ports.MemberRegistrar]
+  UseCase -->|open_wallet| Loyalty[LoyaltyEngine.Loyalty]
+  Loyalty --> OpenWallet[OpenWallet]
+  OpenWallet -->|open| WalletOpener[Ports.WalletOpener]
+  MemberRegistrar -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
+  WalletOpener -.->|Ecto WalletStore| Repo
+```
+
+| `Accounts.register/1` result | Meaning |
+| --- | --- |
+| `{:ok, %{member: member, wallet: wallet}}` | Both were created in one transaction; the wallet balance is `0` |
+| `{:error, {:invalid, errors}}` | One error code per invalid field; no transaction starts |
+| `{:error, :email_taken}` | Another member has the same email, without regard to case; nothing is stored |
+| `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
+
+- The `LoyaltyEngine.Accounts` configuration selects `member_registrar`, and
+  the `LoyaltyEngine.Loyalty` configuration selects `wallet_opener`. In tests
+  they are Mox doubles.
+- A port is named after the operation it offers, such as `MemberRegistrar`,
+  `WalletOpener`, or `DatabaseChecker`, and its configuration key matches. An
+  adapter is named after what it is, such as the `MemberStore` that persists
+  members or the `DatabaseProbe` that queries the database, so one adapter can
+  implement several ports of its context.
+- Each context keeps its entities, with their changesets, at its root, its use
+  cases in `use_cases/`, its ports in `ports/`, and its adapters in
+  `adapters/`. Every operation of a context is a use case, and the facade
+  delegates to it with `defdelegate`.
+- `Accounts.Member` and `Loyalty.Wallet` are the entities and their Ecto
+  schemas (D20). Use cases may open a transaction with
+  `Infrastructure.Repo.transact/1`, but they read and write tables only through
+  their ports.
+- `Accounts.Member` carries the internal `id`, which `Accounts` passes to
+  `Loyalty` and which the HTTP adapter must never render. HTTP endpoints belong
+  to step 5.4.
 
 ### CORS
 
@@ -214,8 +291,8 @@ conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health facade with Mox, `Infrastructure.Config`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | Ecto database checker against PostgreSQL |
+| `:unit` | Health, Accounts, and Loyalty facades and use cases with Mox, the member registration changeset, `Infrastructure.Config`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | Ecto database checker, member store, and wallet store against PostgreSQL, the registration transaction across both contexts, and direct checks of the table constraints |
 | `:http` | Health controller, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of
@@ -268,31 +345,9 @@ The design follows [D7](DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforc
 | Port | Behaviour that states what the context needs and its guarantees |
 | Adapter | Implements a port with a concrete technology |
 
-Directories are named after business capabilities. The `Members` context
-decided in [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context)
-will follow this layout; module names inside it are decided as it is built:
-
-```text
-apps/loyalty_engine/lib/loyalty_engine/
-  application.ex              # OTP entry point
-  infrastructure/             # Repo and Config, shared by capabilities
-  members.ex                  # public facade
-  members/
-    register_member.ex        # use case
-    registration.ex           # pure validation rules
-    ports/member_store.ex     # outbound port
-    adapters/ecto/            # port implementation, schemas, and queries
-```
-
-```mermaid
-flowchart LR
-  Controller[Members HTTP controller] --> Facade[LoyaltyEngine.Members]
-  Facade --> UseCase[Register member]
-  UseCase --> Rules[Validation rules]
-  UseCase -->|calls through| Port[Ports.MemberStore]
-  Adapter[Adapters.Ecto.MemberStore] -. implements .-> Port
-  Adapter -->|members and wallets, one transaction| Repo[Infrastructure.Repo]
-```
+Directories are named after business capabilities. The `Accounts` and
+`Loyalty` contexts, in the current state above, follow this layout: a facade, a
+folder with use cases, rules, and domain types, `ports/`, and `adapters/ecto/`.
 
 The JSON:API documents, errors, content negotiation, and pagination of the
 member endpoints are decided in
@@ -327,12 +382,12 @@ structures.
 
 ### Dependency injection
 
-Configuration selects the adapter for each port. The facade reads it and passes
-the adapter to the use case as an explicit argument, so a use case never looks
-it up. A test of a use case passes a Mox double instead. The health check has no
-use case, so its facade calls the selected adapter through the port. Each
-capability's adapters are configured under the capability module, as
-`LoyaltyEngine.Health` does.
+Configuration selects the adapter for each port. The use case that calls
+the port reads it with `Config.fetch!/2` where it uses it, and a test selects a
+Mox double through the test configuration. For example, `RegisterMember` reads
+`member_registrar`, `OpenWallet` reads `wallet_opener`, and `CheckReadiness`
+reads `database_checker`. Each capability's adapters are configured under the
+capability module, as `LoyaltyEngine.Health` does.
 
 - `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
   under a capability, such as the adapter of a port or a setting. It is internal

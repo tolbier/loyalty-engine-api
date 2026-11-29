@@ -9,7 +9,13 @@ config :loyalty_engine_api, generators: [context_app: :loyalty_engine]
 
 # Adapters of the domain ports.
 config :loyalty_engine, LoyaltyEngine.Health,
-  database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseChecker
+  database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
+
+config :loyalty_engine, LoyaltyEngine.Accounts,
+  member_registrar: LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
+
+config :loyalty_engine, LoyaltyEngine.Loyalty,
+  wallet_opener: LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

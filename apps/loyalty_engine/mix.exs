@@ -21,8 +21,11 @@ defmodule LoyaltyEngine.MixProject do
         summary: [threshold: 90],
         ignore_modules: [
           LoyaltyEngine.DataCase,
+          LoyaltyEngine.SqlConstraints,
           LoyaltyEngine.TestTypes,
-          LoyaltyEngine.Health.DatabaseCheckerMock
+          LoyaltyEngine.Health.DatabaseCheckerMock,
+          LoyaltyEngine.Accounts.MemberRegistrarMock,
+          LoyaltyEngine.Loyalty.WalletOpenerMock
         ]
       ]
     ]
