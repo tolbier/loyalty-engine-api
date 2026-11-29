@@ -12,7 +12,6 @@ defmodule LoyaltyEngine.AccountsTest do
   alias LoyaltyEngine.Accounts.MemberRegistrarMock
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Loyalty.Wallet
-  alias LoyaltyEngine.Loyalty.WalletFetcherMock
   alias LoyaltyEngine.Loyalty.WalletOpenerMock
 
   setup :verify_on_exit!
@@ -24,22 +23,6 @@ defmodule LoyaltyEngine.AccountsTest do
     email: "ada@example.com"
   }
   @wallet %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
-
-  test "[RM_5_2] registers a valid member and opens their wallet inside one transaction" do
-    expect(MemberRegistrarMock, :register, fn %Ecto.Changeset{
-                                                changes: %{
-                                                  name: "Ada Lovelace",
-                                                  email: "ada@example.com"
-                                                }
-                                              } ->
-      {:ok, @member}
-    end)
-
-    expect(WalletOpenerMock, :open, fn 7 -> {:ok, @wallet} end)
-
-    assert Accounts.register(%{name: " Ada Lovelace ", email: "ada@example.com"}) ==
-             {:ok, %{member: @member, wallet: @wallet}}
-  end
 
   test "[RM_5_2] returns validation errors without starting a transaction" do
     assert Accounts.register(%{name: "", email: "ada"}) ==
@@ -83,16 +66,21 @@ defmodule LoyaltyEngine.AccountsTest do
     assert Accounts.fetch_member("42") == {:error, :not_found}
   end
 
-  test "[RM_5_3] fetches the wallet of a member through the loyalty context" do
-    expect(MemberFetcherMock, :fetch, fn _public_id -> {:ok, @member} end)
-    expect(WalletFetcherMock, :fetch_by_member, fn 7 -> {:ok, @wallet} end)
+  test "[RM_5_6] registers a valid member and opens their wallet by public id in one transaction" do
+    expect(MemberRegistrarMock, :register, fn %Ecto.Changeset{
+                                                changes: %{
+                                                  name: "Ada Lovelace",
+                                                  email: "ada@example.com"
+                                                }
+                                              } ->
+      {:ok, @member}
+    end)
 
-    assert Accounts.fetch_member_wallet(@member.public_id) == {:ok, @wallet}
-  end
+    expect(WalletOpenerMock, :open, fn public_id when public_id == @member.public_id ->
+      {:ok, @wallet}
+    end)
 
-  test "[RM_5_3] returns not found for the wallet of an unknown member" do
-    expect(MemberFetcherMock, :fetch, fn _public_id -> {:error, :not_found} end)
-
-    assert Accounts.fetch_member_wallet(Ecto.UUID.generate()) == {:error, :not_found}
+    assert Accounts.register(%{name: " Ada Lovelace ", email: "ada@example.com"}) ==
+             {:ok, %{member: @member, wallet: @wallet}}
   end
 end

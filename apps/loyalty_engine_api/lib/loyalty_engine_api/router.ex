@@ -11,6 +11,7 @@ defmodule LoyaltyEngineApi.Router do
     get "/health", Health.Controller, :show
 
     resources "/members", Members.Controller, only: [:index, :show, :create]
-    get "/members/:id/wallet", Members.Controller, :wallet
+    get "/members/:member_id/wallets", Wallets.Controller, :index
+    get "/wallets/:id", Wallets.Controller, :show
   end
 end

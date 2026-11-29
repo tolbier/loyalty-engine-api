@@ -6,6 +6,8 @@ defmodule LoyaltyEngineApi.JsonApi.Response do
 
   import Plug.Conn
 
+  alias LoyaltyEngineApi.JsonApi.Error
+
   @media_type "application/vnd.api+json"
 
   @doc "The JSON:API media type."
@@ -26,7 +28,18 @@ defmodule LoyaltyEngineApi.JsonApi.Response do
   end
 
   @doc "Sends an error document with the status of its errors."
-  @spec send_errors(Plug.Conn.t(), Plug.Conn.status(), [LoyaltyEngineApi.JsonApi.Error.t()]) ::
+  @spec send_errors(Plug.Conn.t(), Plug.Conn.status(), [Error.t()]) ::
           Plug.Conn.t()
   def send_errors(conn, status, errors), do: send_document(conn, status, %{errors: errors})
+
+  @doc """
+  Sends the error of a reason that every capability shares: `400` for a bad
+  request or an invalid page, and `404` for a resource that is not found.
+  """
+  @spec send_common_error(Plug.Conn.t(), :bad_request | :invalid_page | :not_found) ::
+          Plug.Conn.t()
+  def send_common_error(conn, :not_found), do: send_errors(conn, 404, [Error.new(404)])
+
+  def send_common_error(conn, reason) when reason in [:bad_request, :invalid_page],
+    do: send_errors(conn, 400, [Error.new(400)])
 end

@@ -5,6 +5,7 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStoreTest do
 
   import LoyaltyEngine.SqlConstraints
 
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Loyalty.Wallet
 
@@ -28,25 +29,53 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStoreTest do
     assert count("wallets") == 1
   end
 
-  describe "wallets table constraints" do
-    test "[RM_5_2] reject a wallet for a member that does not exist" do
-      assert error_code(@insert_wallet, [-1]) == :foreign_key_violation
-    end
-
-    test "[RM_5_2] reject deleting a member that has a wallet", %{member_id: member_id} do
-      assert {:ok, _wallet} = WalletStore.open(member_id)
-
-      assert error_code("DELETE FROM members WHERE id = $1", [member_id]) == :restrict_violation
-    end
-  end
-
-  test "[RM_5_3] fetches the wallet of a member", %{member_id: member_id} do
+  test "[RM_5_6] fetches a wallet by public id", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
 
-    assert WalletStore.fetch_by_member(member_id) == {:ok, wallet}
+    assert WalletStore.fetch(wallet.public_id) == {:ok, wallet}
   end
 
-  test "[RM_5_3] returns not found when the member has no wallet", %{member_id: member_id} do
-    assert WalletStore.fetch_by_member(member_id) == {:error, :not_found}
+  test "[RM_5_6] returns not found for an unknown public id" do
+    assert WalletStore.fetch(Ecto.UUID.generate()) == {:error, :not_found}
+  end
+
+  test "[RM_5_6] lists the wallets of a member with the total", %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+    other_member_id = insert_member!("other@example.com")
+    {:ok, _other_wallet} = WalletStore.open(other_member_id)
+    {:ok, page} = Page.new(%{})
+
+    assert WalletStore.list_by_member(member_id, page) == %{entries: [wallet], total: 1}
+  end
+
+  test "[RM_5_6] returns no wallets after the last page", %{member_id: member_id} do
+    {:ok, _wallet} = WalletStore.open(member_id)
+    {:ok, page} = Page.new(%{number: 2, size: 1})
+
+    assert WalletStore.list_by_member(member_id, page) == %{entries: [], total: 1}
+  end
+
+  test "[RM_5_6] lists the wallets of several members in one call", %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+    other_member_id = insert_member!("other@example.com")
+    {:ok, other_wallet} = WalletStore.open(other_member_id)
+    member_without_wallet = insert_member!("none@example.com")
+
+    assert WalletStore.list_by_members([member_id, other_member_id, member_without_wallet]) ==
+             %{member_id => [wallet], other_member_id => [other_wallet]}
+  end
+
+  describe "wallets table constraints by the member's public id" do
+    test "[RM_5_6] reject a wallet for a member that does not exist" do
+      assert error_code(@insert_wallet, [Ecto.UUID.dump!(Ecto.UUID.generate())]) ==
+               :foreign_key_violation
+    end
+
+    test "[RM_5_6] reject deleting a member that has a wallet", %{member_id: member_id} do
+      assert {:ok, _wallet} = WalletStore.open(member_id)
+
+      assert error_code("DELETE FROM members WHERE public_id = $1", [Ecto.UUID.dump!(member_id)]) ==
+               :restrict_violation
+    end
   end
 end

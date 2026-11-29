@@ -21,3 +21,5 @@ Mox.defmock(LoyaltyEngine.Accounts.MemberFetcherMock,
 Mox.defmock(LoyaltyEngine.Loyalty.WalletFetcherMock,
   for: LoyaltyEngine.Loyalty.Ports.WalletFetcher
 )
+
+Mox.defmock(LoyaltyEngine.Loyalty.WalletListerMock, for: LoyaltyEngine.Loyalty.Ports.WalletLister)

@@ -24,14 +24,15 @@ defmodule LoyaltyEngine.SqlConstraints do
     count
   end
 
+  # Returns the public id, which other contexts use to refer to the member.
   def insert_member!(email) do
-    %{rows: [[id]]} =
+    %{rows: [[public_id]]} =
       Repo.query!(
         "INSERT INTO members (public_id, name, email, inserted_at, updated_at) " <>
-          "VALUES (gen_random_uuid(), 'Member', $1, now(), now()) RETURNING id",
+          "VALUES (gen_random_uuid(), 'Member', $1, now(), now()) RETURNING public_id",
         [email]
       )
 
-    id
+    Ecto.UUID.load!(public_id)
   end
 end

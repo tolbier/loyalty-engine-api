@@ -736,6 +736,15 @@ reveal how many resources exist. A UUID primary key was the alternative.
   the public facade, for example to check that a wallet exists.
 - A transaction across contexts is still not needed. If one appears, it needs
   its own decision.
+- Since step 5.6, the API does not assume one wallet per member (D17). Allowing
+  several would change only the domain and the database: drop the unique index
+  on `wallets.member_id`, remove `{:error, :wallet_exists}` or give it a new
+  meaning, and decide how `register` chooses which wallets to open. Reading a
+  member's wallets is already a list.
+- `GET /api/members/:id/wallets` relies on every member having at least one
+  wallet: it answers `404` when the member's wallet total is `0`, without
+  asking `Accounts`. If a member could ever have no wallets, for example after
+  closing one, the endpoint must check that the member exists again.
 
 ## D17. Define the JSON:API documents, errors, and content negotiation
 
@@ -787,8 +796,7 @@ Step 5.4 implemented it and settled the details the decision left open:
 
 - The `wallet` relationship of a member has only a `related` link to
   `/api/members/:id/wallet`, without `data`, so listing members does not read
-  wallets from the `Loyalty` context. The wallet's `member` relationship has
-  `data`, because the member's public id is in the request path.
+  wallets from the `Loyalty` context. Step 5.6 replaced it, as described below.
 - A document whose `data.type` is not `members` gets `409 Conflict`, as the
   JSON:API specification requires.
 - `{:error, :wallet_exists}` cannot happen for a new member, so it is a `500`
@@ -797,6 +805,30 @@ Step 5.4 implemented it and settled the details the decision left open:
   or an unacceptable `Accept` header, take their code from the status, such as
   `not_found`, `bad_request`, or `not_acceptable`, and their title from its
   reason phrase.
+
+Step 5.6 made the wallet API independent of one wallet per member, so allowing
+several later changes only the domain and the database:
+
+- A wallet is its own resource at `GET /api/wallets/:id`, read through
+  `Loyalty.fetch_wallet/1` by its public id. The ledger of section 6 can address
+  movements under it.
+- `GET /api/members/:id/wallet` became the paginated collection
+  `GET /api/members/:id/wallets`, read only through `Loyalty.list_wallets/2`.
+  It answers `404` when the member's wallet total is `0`, which can only mean
+  that the member does not exist (D16). It replaces the single wallet endpoint
+  of the brief.
+- The member's relationship is `wallets`, with the identifiers of the member's
+  wallets in `data` and a `related` link to that collection. A to-many
+  `related` link is one URL for the whole collection, and resource identifiers
+  carry no links, so member documents include the wallet resources by default
+  in the top-level `included` array, where each has its `links.self`
+  `/api/wallets/:id`, as JSON:API allows. The members endpoints read the
+  wallets of a whole page with one `Loyalty.list_wallets_by_members/1` query,
+  so listing members costs one extra query, not one per member. An `include`
+  query parameter to turn this off was left for when a client needs it.
+- A `wallets` resource has a `member` relationship with only `data`, the
+  public id of its member, which `Loyalty` stores (D19). The API reads a wallet
+  from `Loyalty` directly, without resolving the member in `Accounts`.
 
 ## D18. Paginate collections and share the JSON:API code
 
@@ -865,10 +897,12 @@ context.
   `Repo`, the transaction is not a replaceable detail, and the port only spared
   one test a database connection. `Repo.transaction/1` was not used because it
   commits when the function returns an error.
-- `wallets.member_id` keeps its foreign key to the member's internal `id`. The
-  internal id therefore leaves the `Accounts` adapter: the domain type
-  `Accounts.Member` carries it, so `Accounts` can pass it to `Loyalty`. It is
-  never part of an API response, which uses `public_id` only.
+- `wallets.member_id` is a foreign key to the member's `public_id`, a UUID, not
+  to the internal `id`. A context refers to an entity of another context by its
+  public identity, so no internal id crosses the `Accounts` and `Loyalty`
+  contexts, and `Loyalty` can render a wallet's member without asking
+  `Accounts`. Step 5.2 first used the internal `id`, for compactness; step 5.6
+  changed it, rewriting the `wallets` migration before any production data.
 - `Boundary` enforces the direction: `Accounts` depends on `Loyalty` and
   `Infrastructure`, `Loyalty` depends only on `Infrastructure`, and
   `Infrastructure` exports `Repo` and `Config`. The `Loyalty` schema has no Ecto
@@ -881,9 +915,9 @@ context.
 **Reason.** The loyalty context will own the wallet and its ledger, which keeps
 the balance and its locks in one place. A transaction owned by the use case is
 the reference guide's pattern for operations across contexts, and it can be
-tested: a failing wallet store leaves no member. A foreign key to the internal
-id keeps the database compact, as the project owner chose; a reference by
-`public_id` was the alternative.
+tested: a failing wallet store leaves no member. A reference by `public_id`
+keeps each context the owner of its internal ids, at the cost of a 16-byte
+UUID key instead of an 8-byte integer, which is irrelevant at this scale.
 
 **Consequences.**
 
@@ -892,13 +926,17 @@ id keeps the database compact, as the project owner chose; a reference by
   they read and write tables only through their ports. Tests of a use case that
   opens one need the Ecto sandbox and are integration tests.
 - `Loyalty` must be able to run inside a transaction it does not own.
-- Reading a member's wallet goes through `Accounts` to get the member's internal
-  id and then through `Loyalty`. Step 5.3 implemented it as the
-  `Accounts.fetch_member_wallet/1` use case, which calls
-  `Loyalty.fetch_wallet/1`. Each read has its own port, `MemberLister`,
-  `MemberFetcher`, and `WalletFetcher`, implemented by the existing Ecto stores.
-- The internal member id is a domain value, so the HTTP adapter must never
-  render it.
+- Each facade answers for its own entities. Since step 5.6, `Loyalty` lists a
+  member's wallets with `Loyalty.list_wallets/2` and fetches a wallet with
+  `Loyalty.fetch_wallet/1`, by public ids, without asking `Accounts`. Step 5.3
+  had read the wallet through `Accounts.fetch_member_wallet/1`. Step 5.6 tried
+  an `Accounts.list_member_wallets/2` use case and then an
+  `Accounts.fetch_member/1` call before the listing, and removed both, because
+  they only checked that the member exists (D16). Each read has its own port,
+  `MemberLister`, `MemberFetcher`, `WalletLister`, and `WalletFetcher`,
+  implemented by the existing Ecto stores.
+- The internal member id never leaves `Accounts`, so neither `Loyalty` nor the
+  HTTP adapter can render it.
 
 ## D20. Use Ecto schemas as the context entities
 

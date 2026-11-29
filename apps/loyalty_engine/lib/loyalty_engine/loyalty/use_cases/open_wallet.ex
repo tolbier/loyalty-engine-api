@@ -1,6 +1,6 @@
 defmodule LoyaltyEngine.Loyalty.UseCases.OpenWallet do
   @moduledoc """
-  Use case that opens the wallet of a member, identified by their internal id.
+  Use case that opens the wallet of a member, identified by their public id.
   It joins the caller's transaction when there is one.
   """
 
