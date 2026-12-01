@@ -125,6 +125,15 @@ the `mad` region.
 
 5. Set a spending alert in the Fly dashboard, under the organization's billing.
 
+## Requests against the demo
+
+The requests files of D14 run against the demo by choosing their `prod`
+environment, which sets `baseUrl` to `https://loyalty-engine-api.fly.dev`: in
+VS Code, with `Rest Client: Switch Environment`, and in JetBrains, with the
+environment selector of each file. The first request after an idle period waits
+for the machine to start, and the successful `POST` requests create members in
+the demo database, so use fictitious data.
+
 ## Automatic deployments
 
 The `deploy` job of `.github/workflows/quality.yml` runs `flyctl deploy` on
