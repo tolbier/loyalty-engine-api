@@ -1,0 +1,7 @@
+{
+  "rest-client.environmentVariables": {
+    "$shared": {},
+    "local": { "baseUrl": "http://localhost:4000" },
+    "prod": { "baseUrl": "https://loyalty-engine-api.fly.dev" }
+  }
+}

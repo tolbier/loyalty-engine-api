@@ -1,10 +1,10 @@
 # Requests for the wallet endpoints (D17, D18).
-# Run them with the VS Code REST Client or the JetBrains HTTP client while the
-# server runs: docker compose up -d --wait && mix phx.server
+# Run them with the VS Code REST Client or the JetBrains HTTP client, choosing
+# the environment that sets {{baseUrl}}: local, while the server runs with
+# docker compose up -d --wait && mix phx.server, or prod, the Fly.io demo.
 # Create a member with members.http first, then replace @memberId with its id
 # and @walletId with the id of its wallet.
 
-@baseUrl = http://localhost:4000
 @memberId = 9001db15-7ceb-4a18-8722-7d5bf06bed46
 @walletId = 376d9259-6247-4131-8b30-ef4a4ec5cca9
 

@@ -53,7 +53,10 @@ own, its tests that use `ConnCase` require that database to exist.
 
 To try the endpoints by hand, open the `.http` files in
 `apps/loyalty_engine_api/requests/` with the VS Code REST Client or the
-JetBrains HTTP client while the server runs. There is one file per controller.
+JetBrains HTTP client. There is one file per controller. Choose the `local`
+environment while the server runs, or `prod` for the Fly.io demo, whose
+successful `POST` requests write to the demo database. The environments are in
+`.vscode/settings.json` and `requests/http-client.env.json`.
 
 Every test file declares its type with `@moduletag`: `:unit`, `:integration`,
 or `:http`. To run one type:

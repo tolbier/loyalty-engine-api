@@ -638,7 +638,10 @@ the endpoints against a running server.
   failures, with the expected result in a comment. A case that needs a special
   setup, such as a stopped database, explains how to prepare it.
 - The files use the format shared by the VS Code REST Client and the JetBrains
-  HTTP client, with a `@baseUrl` variable. A line that starts with `###`
+  HTTP client, with a `{{baseUrl}}` variable. Since the Fly.io deployment (D22),
+  the environment of the client sets it, `local` or `prod`, instead of each
+  file: `.vscode/settings.json` for VS Code and `http-client.env.json` next to
+  the files for JetBrains. A line that starts with `###`
   separates requests, so only the title of each request uses it.
 - Every task that adds or changes an endpoint adds or updates its requests in
   the same change. The conventions test of the HTTP application fails when a
