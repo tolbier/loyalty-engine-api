@@ -1,0 +1,16 @@
+# Only the sources the release needs reach the Docker build.
+.git
+.github
+.agents
+.aws
+.codex
+.elixir_ls
+.envrc
+.env*
+_build
+deps
+cover
+priv/plts
+docs
+apps/*/test
+erl_crash.dump

@@ -1,0 +1,148 @@
+# Deployment
+
+This document records the demo deployment of the API on Fly.io, tracked outside
+the roadmap in issue #46. Since 2026-12-01 the API answers at
+<https://loyalty-engine-api.fly.dev>, with fictitious data only.
+
+## Plan
+
+- The API runs on Fly.io and its PostgreSQL database on Neon, chosen over the
+  Fly Managed Postgres Developer plan so the free allowance covers the API.
+- The React client lives in its own repository and on a static host, such as
+  Cloudflare Pages or Netlify, and reaches the API through CORS (D9).
+- Fly's Free plan gives a personal organization `$5` of usage a month once a
+  card is added. Usage above it bills the whole month, so machines stop when
+  idle and a spending alert is set. Check the
+  [Fly.io pricing](https://docs.fly.io/about/pricing) before creating
+  resources, because it changes.
+
+[D22](DECISIONS.md#d22-deploy-the-demo-api-to-flyio-with-its-database-on-neon)
+records the decision, and [the architecture](ARCHITECTURE.md#deployment) the
+release, `fly.toml`, and the deploy job.
+
+## Local tooling
+
+These steps are done once per developer machine.
+
+1. Install `flyctl` on Linux. It installs to `~/.fly/bin`:
+
+   ```bash
+   curl -L https://fly.io/install.sh | sh
+   ```
+
+2. Add it to the `PATH`, for example in `~/.bashrc`, and check it:
+
+   ```bash
+   export FLYCTL_INSTALL="$HOME/.fly"
+   export PATH="$FLYCTL_INSTALL/bin:$PATH"
+   fly version
+   ```
+
+3. Sign in. The command opens the browser:
+
+   ```bash
+   fly auth login
+   ```
+
+4. Optionally, register the Fly.io MCP server, which `flyctl` includes, so
+   Claude Code can manage apps, machines, secrets, and logs. Restart the session
+   afterwards:
+
+   ```bash
+   claude mcp add fly -- fly mcp server
+   claude mcp list
+   ```
+
+   `fly mcp server` waits for a client on standard input, so it does not return
+   when run by hand. The MCP server has no tools to create Managed Postgres
+   clusters or to deploy; use `fly mpg` and `fly deploy` for those.
+
+## Database on Neon
+
+The demo database is a Neon project, chosen instead of Fly Managed Postgres so
+the Fly allowance covers only the API. On 2026-12-01 the project
+`late-waterfall-99410869` was created with a `production` branch, in the
+organization `org-little-mud-37186186`.
+
+Neon's onboarding proposes a setup for JavaScript applications: install the
+`neon` CLI with npm, run `neon init` and `neon deploy` to generate `neon.ts` and
+pull the connection variables into `.env.local`, and test with `npm run build`.
+It does not fit this Elixir API and is not used:
+
+- The API reads the database from `DATABASE_URL` in production (D9). There is no
+  npm build, and no database driver to choose: Ecto with Postgrex connects.
+- Pulling the credentials into a local env file would keep production secrets in
+  the working tree.
+
+Instead, copy the direct connection string of the `production` branch from the
+Neon console, not the pooled one, and set it as the `DATABASE_URL` secret of the
+Fly app from the Fly dashboard or with `fly secrets set` in a local terminal.
+Never commit it or paste it into a shared conversation. The connection to Neon
+crosses the internet, so Ecto connects with TLS in production.
+
+## First deployment
+
+Run these steps once, from the repository root, with `flyctl` signed in. The
+app is created without deploying, because it needs its secrets first. Fly
+launches no machine, not even the one of the release command, until the
+organization has billing information, and it no longer provisions resources in
+the `mad` region.
+
+1. Create the app. Its region, `cdg`, comes from `fly.toml`:
+
+   ```bash
+   fly apps create loyalty-engine-api --org personal
+   ```
+
+2. Set the secrets. Paste the Neon connection string only in your own terminal
+   or in the Fly dashboard:
+
+   ```bash
+   fly secrets set --stage DATABASE_URL='postgresql://...'
+   fly secrets set --stage SECRET_KEY_BASE="$(mix phx.gen.secret)"
+   fly secrets set --stage CORS_ALLOWED_ORIGINS='https://<client host>'
+   ```
+
+   `--stage` stores them without starting a deployment. Leave
+   `CORS_ALLOWED_ORIGINS` unset until the client has a host.
+
+3. Deploy. Fly builds the `Dockerfile` remotely, runs the migrations as the
+   release command, and replaces the machine only when the health check passes:
+
+   ```bash
+   fly deploy --remote-only
+   ```
+
+4. Check the API:
+
+   ```bash
+   curl -i https://loyalty-engine-api.fly.dev/api/health
+   curl -i https://loyalty-engine-api.fly.dev/api/members
+   ```
+
+   The health check returns `200` when the database answers. Logs are shown by
+   `fly logs`.
+
+5. Set a spending alert in the Fly dashboard, under the organization's billing.
+
+## Automatic deployments
+
+The `deploy` job of `.github/workflows/quality.yml` runs `flyctl deploy` on
+each push to `main` after the `quality` job passes, one deployment at a time.
+It needs a deploy token scoped to the app, stored as the repository secret
+`FLY_API_TOKEN`:
+
+```bash
+fly tokens create deploy --app loyalty-engine-api --expiry 8760h
+```
+
+Copy the token into GitHub, under the repository's Settings, Secrets and
+variables, Actions, without pasting it anywhere else. Until the secret exists,
+the `deploy` job fails while the `quality` check still passes.
+
+## Account state
+
+- On 2026-12-01 the account had only the personal organization and one
+  suspended app from 2023, `vroom-livebook`, unrelated to this project. Deleting
+  it, with `fly apps destroy vroom-livebook` or from the app settings in the
+  dashboard, also deletes its volumes; check them first.

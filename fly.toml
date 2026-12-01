@@ -1,0 +1,36 @@
+# Fly.io configuration of the demo API (docs/DEPLOYMENT.md). Secrets, such as
+# DATABASE_URL and SECRET_KEY_BASE, are set with `fly secrets`, never here.
+app = "loyalty-engine-api"
+primary_region = "cdg"
+
+[build]
+
+[deploy]
+  # Runs the pending migrations before the new version starts.
+  release_command = '/app/bin/loyalty_engine_api eval "LoyaltyEngine.Release.migrate()"'
+
+[env]
+  PHX_HOST = "loyalty-engine-api.fly.dev"
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The demo machine stops when idle and starts on the next request.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+    # The endpoint redirects plain HTTP to HTTPS; the proxy normally sets this.
+    [http_service.checks.headers]
+      X-Forwarded-Proto = "https"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

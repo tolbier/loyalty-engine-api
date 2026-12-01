@@ -8,8 +8,9 @@ See [the project brief](docs/CHALLENGE.md) for requirements, constraints, and
 the working agreement, [the implementation roadmap](docs/REQUIREMENTS.md) for
 the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, [the data model](docs/DATA_MODEL.md) for the planned
-tables and invariants, and [the design decisions](docs/DECISIONS.md) for their
-reasons. The behavior below describes the intended result. Today the API
+tables and invariants, [the design decisions](docs/DECISIONS.md) for their
+reasons, and [the deployment](docs/DEPLOYMENT.md) for the planned demo on
+Fly.io. The behavior below describes the intended result. Today the API
 exposes the readiness health endpoint and the member and wallet endpoints:
 create a member with their wallet, list and fetch members, list a member's
 wallets, and fetch a wallet. Points movements are planned.
@@ -116,7 +117,10 @@ is set:
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
-`DATABASE_URL` and `SECRET_KEY_BASE`, and reads `POOL_SIZE` (`10` when unset).
+`DATABASE_URL` and `SECRET_KEY_BASE`, connects to the database with TLS, and
+reads `POOL_SIZE` (`10` when unset) and `PHX_HOST`, the public host of
+generated URLs. [The deployment](docs/DEPLOYMENT.md) describes the Fly.io
+demo.
 An invalid port, pool size, health check time limit, page size, or CORS origin
 stops startup. Tests ignore `HEALTH_CHECK_TIMEOUT_MS`, `PAGE_DEFAULT_SIZE`,
 `PAGE_MAX_SIZE`, and `CORS_ALLOWED_ORIGINS` and use fixed values, so your

@@ -1,4 +1,5 @@
-# Runs the single quality command of D6 on every push to main and pull request.
+# Runs the single quality command of D6 on every push to main and pull request,
+# and deploys main to Fly.io once it passes (docs/DEPLOYMENT.md).
 name: Quality
 
 on:
@@ -58,3 +59,23 @@ jobs:
       - run: mix deps.get
 
       - run: mix quality
+
+  deploy:
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # One deployment at a time; a newer push waits instead of cancelling one
+    # that is running its migrations.
+    concurrency:
+      group: deploy-fly
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+
+      # Builds the image on Fly's remote builder and runs the release command.
+      - run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
