@@ -29,7 +29,8 @@ the API application has no direct Ecto dependency or configuration.
 
 The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
 a folder: `accounts`, `loyalty`, and `health`. It also holds `application.ex`,
-the OTP entry point. Shared
+the OTP entry point, and `release.ex`, whose `LoyaltyEngine.Release.migrate/0`
+runs the migrations from a release, where Mix is not available. Shared
 modules that are not a capability live under `infrastructure/`: the Ecto
 repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
 `LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
@@ -387,6 +388,7 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 ```mermaid
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
+  Fly[Fly.io env and secrets] -. production .-> Env
   Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
@@ -400,7 +402,10 @@ flowchart LR
 - Development and test read `PGHOST`, `PGPORT`, `PGUSER`, and `PGPASSWORD`.
   Defaults apply only when a variable is unset.
 - Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
-  `POOL_SIZE`, `10` when unset.
+  `POOL_SIZE`, `10` when unset, and `PHX_HOST`, the public host of generated
+  URLs behind the platform's HTTPS proxy. It connects to the database with TLS
+  and drops the query parameters of `DATABASE_URL`, such as `sslmode`, which
+  Postgrex does not accept. A release starts the HTTP server itself.
 - Development and production read `HEALTH_CHECK_TIMEOUT_MS`, `2000` when
   unset, and `CORS_ALLOWED_ORIGINS`, with no origin when unset. The test
   environment ignores both and uses `2000` and `https://client.test`, so a
@@ -413,6 +418,32 @@ flowchart LR
   with an error that names the variable and contains no values.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
+
+### Deployment
+
+The demo runs on Fly.io with its database on Neon (D22). [The deployment
+guide](DEPLOYMENT.md) has the setup and the commands.
+
+```mermaid
+flowchart LR
+  Main[push to main] --> Quality[quality job]
+  Quality -->|passes| Deploy[deploy job: flyctl deploy]
+  Deploy --> Builder[Fly remote builder: Dockerfile]
+  Builder --> Release[release loyalty_engine_api]
+  Release -->|release_command| Migrate[LoyaltyEngine.Release.migrate]
+  Migrate --> Neon[(Neon PostgreSQL, TLS)]
+  Release --> Machine[Fly machine in cdg, stops when idle]
+  Proxy[Fly HTTPS proxy] -->|/api/health check| Machine
+  Machine --> Neon
+```
+
+- One release holds both applications. The `Dockerfile` builds it with the
+  versions of `.tool-versions` and runs it on Debian slim as `nobody`.
+- `fly.toml` sets the app, the region, `PHX_HOST`, the internal port `8080`, the
+  release command, and the readiness health check, which sends
+  `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
+- Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, and `CORS_ALLOWED_ORIGINS`, are set
+  with `fly secrets`, never in the repository.
 
 ### Hexagonal structure
 

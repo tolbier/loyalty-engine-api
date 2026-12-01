@@ -1027,3 +1027,44 @@ read.
 - D20 still holds with the first persisted contexts.
 - The member emails are public until authentication exists; step 5.9 records
   that decision for the authentication step.
+
+## D22. Deploy the demo API to Fly.io with its database on Neon
+
+**Context.** The challenge needs a public demo of the backend, with fictitious
+data, before the points ledger exists. The React client will live in its own
+repository. Fly.io's Free plan gives a personal organization `$5` of usage a
+month, and usage above it bills the whole month. Fly's smallest Managed Postgres
+plan costs `$4` a month.
+
+**Decision.**
+
+- The API runs on Fly.io as the app `loyalty-engine-api` in the `cdg` region,
+  Paris, because Fly no longer provisions resources in `mad`, Madrid,
+  on one `shared-cpu-1x` machine with 512 MB that stops when idle.
+- The database is a Neon project, not Fly Managed Postgres, so the Fly allowance
+  covers only the API. Production connects with TLS through the direct
+  connection string, set as the `DATABASE_URL` secret.
+- One release, `loyalty_engine_api`, holds both applications and is built by a
+  `Dockerfile`. `LoyaltyEngine.Release.migrate/0` runs as Fly's release command
+  before each new version starts.
+- `PHX_HOST` sets the public host of generated URLs. The platform health check
+  calls the readiness endpoint of D8.
+- After the first manual deployment, the `quality` workflow deploys `main` once
+  its checks pass (D15), with a Fly deploy token stored as a repository secret.
+- The React client is served from a static host, not from Phoenix or Fly, and
+  reaches the API through CORS (D9).
+
+**Reason.** Fly.io runs Phoenix releases with release commands and health
+checks, and Neon's free plan keeps the demo within Fly's allowance. Serving the
+client elsewhere keeps the endpoint free of static files (D10) and the client
+independent of the API's cold starts.
+
+**Consequences.**
+
+- The first request after an idle period waits for the machine to start.
+- Queries cross from Fly's Paris region to Neon's region, so their latency
+  grows.
+- Demo protections, such as rate limiting the member creation and warning that
+  data is fictitious, are not part of this deployment yet.
+- `LoyaltyEngine.Release` is verified by the deployment, not by the test suite,
+  because the test database runs in the manual sandbox.

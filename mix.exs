@@ -14,7 +14,17 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
         plt_core_path: "priv/plts"
       ],
       aliases: aliases(),
-      listeners: [Phoenix.CodeReloader]
+      listeners: [Phoenix.CodeReloader],
+      releases: releases()
+    ]
+  end
+
+  # One release with both applications, deployed to Fly.io (docs/DEPLOYMENT.md).
+  defp releases do
+    [
+      loyalty_engine_api: [
+        applications: [loyalty_engine: :permanent, loyalty_engine_api: :permanent]
+      ]
     ]
   end
 

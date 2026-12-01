@@ -108,8 +108,12 @@ if config_env() == :prod do
 
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
+  # Production connects with TLS, verifying the server certificate and host.
+  # Query parameters of the URL, such as Neon's sslmode, are dropped because
+  # Ecto would pass them to Postgrex as options it does not accept.
   config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
-    url: database_url,
+    url: database_url |> URI.parse() |> Map.put(:query, nil) |> URI.to_string(),
+    ssl: true,
     pool_size: read_integer.("POOL_SIZE", "10", &(&1 > 0), "a positive integer"),
     socket_options: maybe_ipv6
 
@@ -120,8 +124,13 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
+  # The public host behind the platform's HTTPS proxy, used in generated URLs.
+  host = System.get_env("PHX_HOST", "example.com")
+
   config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
-    # Binds every IPv4 and IPv6 interface.
+    url: [host: host, port: 443, scheme: "https"],
+    # Binds every IPv4 and IPv6 interface. A release starts the server itself.
     http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}],
+    server: true,
     secret_key_base: secret_key_base
 end
