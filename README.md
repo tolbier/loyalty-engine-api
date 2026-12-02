@@ -8,7 +8,8 @@ See [the project brief](docs/CHALLENGE.md) for requirements, constraints, and
 the working agreement, [the implementation roadmap](docs/REQUIREMENTS.md) for
 the planned steps, [the architecture](docs/ARCHITECTURE.md) for the current and
 planned structure, [the data model](docs/DATA_MODEL.md) for the planned
-tables and invariants, [the design decisions](docs/DECISIONS.md) for their
+tables and invariants, [the use cases](docs/USE_CASES.md) for the domain
+operations and their order, [the design decisions](docs/DECISIONS.md) for their
 reasons, and [the deployment](docs/DEPLOYMENT.md) for the planned demo on
 Fly.io. The behavior below describes the intended result. Today the API
 exposes the readiness health endpoint and the member and wallet endpoints:

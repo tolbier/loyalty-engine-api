@@ -567,7 +567,7 @@ in the current state above.
 
 - The ledger of section 6 joins the `Loyalty` context, so a wallet, its
   movements, and their locks stay in one context (D19). Its balance strategy,
-  concurrency, and idempotency are not decided yet; steps 6.1 to 6.3 decide
+  concurrency, and idempotency are not decided yet; steps 6.2 to 6.4 decide
   them.
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
