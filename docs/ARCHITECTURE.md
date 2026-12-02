@@ -439,11 +439,12 @@ flowchart LR
 
 - One release holds both applications. The `Dockerfile` builds it with the
   versions of `.tool-versions` and runs it on Debian slim as `nobody`.
-- `fly.toml` sets the app, the region, `PHX_HOST`, the internal port `8080`, the
-  release command, and the readiness health check, which sends
+- `fly.toml` sets the app, the region, `PHX_HOST`, the internal port `8080`,
+  `CORS_ALLOWED_ORIGINS` with the deployed web client's origin, the release
+  command, and the readiness health check, which sends
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
-- Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, and `CORS_ALLOWED_ORIGINS`, are set
-  with `fly secrets`, never in the repository.
+- Secrets, `DATABASE_URL` and `SECRET_KEY_BASE`, are set with `fly secrets`,
+  never in the repository.
 
 ### Hexagonal structure
 

@@ -8,8 +8,9 @@ the roadmap in issue #46. Since 2026-12-01 the API answers at
 
 - The API runs on Fly.io and its PostgreSQL database on Neon, chosen over the
   Fly Managed Postgres Developer plan so the free allowance covers the API.
-- The React client lives in its own repository and on a static host, such as
-  Cloudflare Pages or Netlify, and reaches the API through CORS (D9).
+- The React client lives in its own repository, is served as an assets-only
+  Cloudflare Worker at `https://loyalty-engine-web.ltoyos.workers.dev`, and
+  reaches the API through CORS (D9). That origin is the only one allowed.
 - Fly's Free plan gives a personal organization `$5` of usage a month once a
   card is added. Usage above it bills the whole month, so machines stop when
   idle and a spending alert is set. Check the
@@ -100,11 +101,15 @@ the `mad` region.
    ```bash
    fly secrets set --stage DATABASE_URL='postgresql://...'
    fly secrets set --stage SECRET_KEY_BASE="$(mix phx.gen.secret)"
-   fly secrets set --stage CORS_ALLOWED_ORIGINS='https://<client host>'
    ```
 
-   `--stage` stores them without starting a deployment. Leave
-   `CORS_ALLOWED_ORIGINS` unset until the client has a host.
+   `--stage` stores them without starting a deployment.
+   `CORS_ALLOWED_ORIGINS` is not a secret, since browsers see it in
+   `access-control-allow-origin`: it is set in the `[env]` section of
+   `fly.toml`, as exact origins with scheme and without a path, separated by
+   commas. Do not also set it with `fly secrets`, because a secret would take
+   precedence over `[env]`. Local and preview origins of the client are not
+   allowed; develop the client against the local API instead.
 
 3. Deploy. Fly builds the `Dockerfile` remotely, runs the migrations as the
    release command, and replaces the machine only when the health check passes:
