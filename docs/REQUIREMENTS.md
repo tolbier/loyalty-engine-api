@@ -152,7 +152,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.2** Decide the double-entry model: member and system accounts per
   program, transactions with entries that sum to zero per currency, and the
   balance strategy, derived from the entries or a transactional projection.
-- [ ] **6.3** Rename the `Accounts` context to `Members`, before step 6.6
+- [x] **6.3** Rename the `Accounts` context to `Members`, before step 6.6
   adds the ledger's `accounts` table (D24), so `account` keeps only its
   double-entry meaning: modules, folders, configuration keys, Mox doubles,
   boundaries, tests, and documentation.

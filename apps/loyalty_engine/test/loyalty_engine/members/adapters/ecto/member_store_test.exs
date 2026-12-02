@@ -1,13 +1,13 @@
-defmodule LoyaltyEngine.Accounts.Adapters.Ecto.MemberStoreTest do
+defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   use LoyaltyEngine.DataCase, async: true
 
   @moduletag :integration
 
   import LoyaltyEngine.SqlConstraints
 
-  alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.Member
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.Member
 
   @registration %{name: "Ada Lovelace", email: "ada@example.com"}
   @insert_member "INSERT INTO members (public_id, name, email, inserted_at, updated_at) " <>

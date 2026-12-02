@@ -4,7 +4,7 @@ defmodule LoyaltyEngine.Loyalty.Wallet do
 
   `balance` is virtual: it is `0` until the ledger of section 6 records
   movements. `member_id` is the public id of the member, owned by the
-  `Accounts` context, without an Ecto association to its schema.
+  `Members` context, without an Ecto association to its schema.
   """
 
   use Ecto.Schema

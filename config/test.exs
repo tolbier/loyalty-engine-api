@@ -19,8 +19,7 @@ config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
 config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
-config :loyalty_engine, LoyaltyEngine.Accounts,
-  member_store: LoyaltyEngine.Accounts.MemberStoreMock
+config :loyalty_engine, LoyaltyEngine.Members, member_store: LoyaltyEngine.Members.MemberStoreMock
 
 config :loyalty_engine, LoyaltyEngine.Loyalty, wallet_store: LoyaltyEngine.Loyalty.WalletStoreMock
 

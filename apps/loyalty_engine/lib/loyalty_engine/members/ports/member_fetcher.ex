@@ -1,7 +1,7 @@
-defmodule LoyaltyEngine.Accounts.Ports.MemberFetcher do
+defmodule LoyaltyEngine.Members.Ports.MemberFetcher do
   @moduledoc "Outbound port that fetches a member by public id."
 
-  alias LoyaltyEngine.Accounts.Member
+  alias LoyaltyEngine.Members.Member
 
   @typedoc "A module that implements this port."
   @type t :: module()

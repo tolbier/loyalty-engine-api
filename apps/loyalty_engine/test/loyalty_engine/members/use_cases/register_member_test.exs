@@ -1,16 +1,16 @@
-defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
+defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
   use LoyaltyEngine.DataCase, async: true
 
   @moduletag :integration
 
   import Mox
 
-  alias LoyaltyEngine.Accounts
-  alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Members
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.MemberStoreMock
 
   setup :verify_on_exit!
 
@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
     stub_with(WalletStoreMock, WalletStore)
 
     assert {:ok, %{member: member, wallet: wallet}} =
-             Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"})
+             Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})
 
     assert member.name == "Ada Lovelace"
     assert wallet.balance == 0
@@ -34,7 +34,7 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
   test "[RM_5_8] leaves no member when the wallet cannot be opened" do
     expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
-    assert Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"}) ==
+    assert Members.register(%{name: "Ada Lovelace", email: "ada@example.com"}) ==
              {:error, :wallet_exists}
 
     assert count("members") == 0
@@ -45,10 +45,10 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMemberTest do
     stub_with(WalletStoreMock, WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
-      Accounts.register(%{name: "Ada Lovelace", email: "ada@example.com"})
+      Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})
 
-    assert Accounts.fetch_member(member.public_id) == {:ok, member}
-    assert {:ok, %{entries: [^member], total: 1}} = Accounts.list_members(%{})
+    assert Members.fetch_member(member.public_id) == {:ok, member}
+    assert {:ok, %{entries: [^member], total: 1}} = Members.list_members(%{})
     assert {:ok, %{entries: [^wallet], total: 1}} = Loyalty.list_wallets(member.public_id, %{})
     assert Loyalty.fetch_wallet(wallet.public_id) == {:ok, wallet}
   end

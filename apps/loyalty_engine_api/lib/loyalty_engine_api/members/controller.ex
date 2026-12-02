@@ -1,7 +1,7 @@
 defmodule LoyaltyEngineApi.Members.Controller do
   @moduledoc """
   Members endpoints. They parse the request with `Members.Params`, call the
-  `LoyaltyEngine.Accounts` facade, and render the result as a JSON:API document
+  `LoyaltyEngine.Members` facade, and render the result as a JSON:API document
   or error (D17, D18). The documents include the members' wallets, which come
   from `LoyaltyEngine.Loyalty.list_wallets_by_members/1` with one lookup per
   request.
@@ -9,8 +9,8 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   use LoyaltyEngineApi, :controller
 
-  alias LoyaltyEngine.Accounts
   alias LoyaltyEngine.Loyalty
+  alias LoyaltyEngine.Members
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
@@ -21,7 +21,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.creation(params),
-         {:ok, %{member: member, wallet: wallet}} <- Accounts.register(attrs) do
+         {:ok, %{member: member, wallet: wallet}} <- Members.register(attrs) do
       conn
       |> put_resp_header("location", JSON.path(member.public_id))
       |> Response.send_document(201, JSON.show(member, [wallet]))
@@ -33,7 +33,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
     with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, listing} <- Accounts.list_members(page) do
+         {:ok, listing} <- Members.list_members(page) do
       wallets = listing.entries |> Enum.map(& &1.public_id) |> Loyalty.list_wallets_by_members()
       Response.send_document(conn, 200, JSON.index(listing, wallets))
     else
@@ -44,7 +44,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, member} <- Accounts.fetch_member(id) do
+         {:ok, member} <- Members.fetch_member(id) do
       wallets = Loyalty.list_wallets_by_members([member.public_id])[member.public_id]
       Response.send_document(conn, 200, JSON.show(member, wallets))
     else

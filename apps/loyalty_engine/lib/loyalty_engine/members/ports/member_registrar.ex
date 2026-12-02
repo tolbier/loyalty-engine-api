@@ -1,7 +1,7 @@
-defmodule LoyaltyEngine.Accounts.Ports.MemberRegistrar do
+defmodule LoyaltyEngine.Members.Ports.MemberRegistrar do
   @moduledoc "Outbound port that registers new members."
 
-  alias LoyaltyEngine.Accounts.Member
+  alias LoyaltyEngine.Members.Member
 
   @typedoc "A module that implements this port."
   @type t :: module()

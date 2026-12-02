@@ -1184,3 +1184,26 @@ instead of hiding several balances in one wallet attribute.
 - `account` takes its double-entry meaning, which clashes with the `Accounts`
   context of members (D19). Step 6.3 renames that context to `Members` before
   step 6.6 creates the `accounts` table.
+
+## D25. Rename the Accounts context to Members
+
+**Context.** D19 named the context that owns members `Accounts`, in the sense
+of user accounts. D24 gives `account` its double-entry meaning: a balance in
+one program's currency, in the `accounts` table of the `Loyalty` context. One
+word would name two concepts.
+
+**Decision.** Step 6.3 renames `LoyaltyEngine.Accounts` to
+`LoyaltyEngine.Members`, with its folders, ports, use cases, adapter, Mox
+double, configuration key, boundary, tests, and documentation. Behavior and the
+API do not change. Earlier decisions keep the name they used at the time.
+
+**Reason.** A context named after what it holds reads clearly next to
+`Loyalty`, and `account` keeps the meaning the ledger needs.
+
+**Consequences.**
+
+- `account` and `accounts` refer only to ledger accounts from now on.
+- The domain's entity is `LoyaltyEngine.Members.Member`, and the API keeps its
+  own `LoyaltyEngineApi.Members` modules.
+- Tests that only follow the rename keep their roadmap prefix: the prefix
+  changes when a test's behavior or title changes, not for a mechanical rename.

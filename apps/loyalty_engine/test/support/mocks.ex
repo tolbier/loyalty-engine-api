@@ -5,11 +5,11 @@ Mox.defmock(LoyaltyEngine.Health.DatabaseCheckerMock,
   for: LoyaltyEngine.Health.Ports.DatabaseChecker
 )
 
-Mox.defmock(LoyaltyEngine.Accounts.MemberStoreMock,
+Mox.defmock(LoyaltyEngine.Members.MemberStoreMock,
   for: [
-    LoyaltyEngine.Accounts.Ports.MemberRegistrar,
-    LoyaltyEngine.Accounts.Ports.MemberLister,
-    LoyaltyEngine.Accounts.Ports.MemberFetcher
+    LoyaltyEngine.Members.Ports.MemberRegistrar,
+    LoyaltyEngine.Members.Ports.MemberLister,
+    LoyaltyEngine.Members.Ports.MemberFetcher
   ]
 )
 

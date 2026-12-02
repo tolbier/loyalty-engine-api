@@ -1,16 +1,16 @@
-defmodule LoyaltyEngine.Accounts do
+defmodule LoyaltyEngine.Members do
   @moduledoc """
-  Public facade of the accounts context, which owns the members. Registering a
+  Public facade of the members context, which owns the members. Registering a
   member also opens their wallet in the `Loyalty` context.
   """
 
-  # Accounts opens wallets through the Loyalty facade; Loyalty never calls back.
+  # Members opens wallets through the Loyalty facade; Loyalty never calls back.
   use Boundary, deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Loyalty], exports: [Member]
 
-  alias LoyaltyEngine.Accounts.Member
-  alias LoyaltyEngine.Accounts.UseCases.FetchMember
-  alias LoyaltyEngine.Accounts.UseCases.ListMembers
-  alias LoyaltyEngine.Accounts.UseCases.RegisterMember
+  alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.UseCases.FetchMember
+  alias LoyaltyEngine.Members.UseCases.ListMembers
+  alias LoyaltyEngine.Members.UseCases.RegisterMember
 
   @doc """
   Registers a member with their wallet.

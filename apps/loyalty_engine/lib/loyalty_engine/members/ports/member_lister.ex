@@ -1,8 +1,8 @@
-defmodule LoyaltyEngine.Accounts.Ports.MemberLister do
+defmodule LoyaltyEngine.Members.Ports.MemberLister do
   @moduledoc "Outbound port that lists members, one page at a time."
 
-  alias LoyaltyEngine.Accounts.Member
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.Members.Member
 
   @typedoc "A module that implements this port."
   @type t :: module()
