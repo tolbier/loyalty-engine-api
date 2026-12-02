@@ -1,9 +1,9 @@
-defmodule LoyaltyEngine.Accounts.MemberTest do
+defmodule LoyaltyEngine.Members.MemberTest do
   use ExUnit.Case, async: true
 
   @moduletag :unit
 
-  alias LoyaltyEngine.Accounts.Member
+  alias LoyaltyEngine.Members.Member
 
   test "[RM_5_2] accepts a valid registration and trims spaces" do
     assert validate(%{name: "  Ada Lovelace ", email: " ada@example.com "}) ==

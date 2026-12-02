@@ -1,9 +1,9 @@
-defmodule LoyaltyEngine.Accounts.Member do
+defmodule LoyaltyEngine.Members.Member do
   @moduledoc """
   A person who participates in the loyalty programme. It is the context's
   entity and its Ecto schema.
 
-  `public_id` is the member's identity outside the `Accounts` context: other
+  `public_id` is the member's identity outside the `Members` context: other
   contexts, such as `Loyalty`, and the API refer to the member by it. `id` is
   the internal database id, which never leaves this context.
 

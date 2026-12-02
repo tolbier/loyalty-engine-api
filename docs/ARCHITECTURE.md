@@ -9,7 +9,7 @@ backend. It separates what exists today from what is planned. See
 The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
-The domain has the `Accounts` context, which owns members, the `Loyalty`
+The domain has the `Members` context, which owns members, the `Loyalty`
 context, which owns wallets, and the operational `Health` capability. The API
 exposes the readiness health endpoint and, since step 5.4, the member and
 wallet endpoints.
@@ -18,7 +18,7 @@ wallet endpoints.
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Accounts` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
 | `loyalty_engine_api` | Endpoint, `/api` router scope, the health, members, and wallets controllers, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -72,9 +72,9 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Accounts`, and `Loyalty` facades, so the API may use them, but not internal
-modules such as `Repo`, ports, or adapters. Inside the domain, `Accounts`,
-`Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Accounts`
+`Members`, and `Loyalty` facades, so the API may use them, but not internal
+modules such as `Repo`, ports, or adapters. Inside the domain, `Members`,
+`Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Members`
 depends on `Loyalty` and `Infrastructure`, `Loyalty` and `Health` only on
 `Infrastructure`, and
 `Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
@@ -112,11 +112,11 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
   cors.ex                                  CORS policy of the endpoint
   health/controller.ex                     one folder per capability
   members/
-    controller.ex                          calls Accounts, chooses the status
+    controller.ex                          calls Members, chooses the status
     params.ex                              parses the creation document
     json.ex                                builds the members documents
   wallets/
-    controller.ex                          calls Loyalty and Accounts
+    controller.ex                          calls Loyalty and Members
     json.ex                                builds the wallets documents
   json_api/                                shared JSON:API code (D18)
     response.ex                            media type, documents, and errors
@@ -191,7 +191,7 @@ flowchart LR
   Router --> Members[Members.Controller]
   Router --> Wallets[Wallets.Controller]
   Members --> Params[Members.Params]
-  Members -->|register, list_members, fetch_member| Accounts[LoyaltyEngine.Accounts]
+  Members -->|register, list_members, fetch_member| MembersContext[LoyaltyEngine.Members]
   Members -->|list_wallets_by_members| Loyalty
   Wallets -->|fetch_wallet, list_wallets| Loyalty[LoyaltyEngine.Loyalty]
   Members --> Shared[JsonApi: Query, Response, Error, Pagination]
@@ -200,9 +200,9 @@ flowchart LR
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/members` | `Accounts.register/1` | `201`, `Location`, and the member |
-| `GET /api/members` | `Accounts.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
-| `GET /api/members/:id` | `Accounts.fetch_member/1` | `200` and the member |
+| `POST /api/members` | `Members.register/1` | `201`, `Location`, and the member |
+| `GET /api/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
+| `GET /api/members/:id` | `Members.fetch_member/1` | `200` and the member |
 | `GET /api/members/:id/wallets` | `Loyalty.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
 | `GET /api/wallets/:id` | `Loyalty.fetch_wallet/1` | `200` and the wallet |
 
@@ -233,9 +233,9 @@ flowchart LR
 - Every response uses `Content-Type: application/vnd.api+json` without
   parameters, through `JsonApi.Response`, as the health endpoint does.
 
-### Accounts and Loyalty
+### Members and Loyalty contexts
 
-`LoyaltyEngine.Accounts` owns members and `LoyaltyEngine.Loyalty` owns wallets,
+`LoyaltyEngine.Members` owns members and `LoyaltyEngine.Loyalty` owns wallets,
 following
 [D19](DECISIONS.md#d19-split-members-and-wallets-into-the-accounts-and-loyalty-contexts).
 The tables and invariants are in [the data model](DATA_MODEL.md).
@@ -275,9 +275,9 @@ apps/loyalty_engine/lib/loyalty_engine/
 
 ```mermaid
 flowchart LR
-  Caller[Caller] --> Accounts[LoyaltyEngine.Accounts]
-  Accounts --> UseCase[RegisterMember]
-  UseCase -->|registration_changeset| Member[Accounts.Member]
+  Caller[Caller] --> Members[LoyaltyEngine.Members]
+  Members --> UseCase[RegisterMember]
+  UseCase -->|registration_changeset| Member[Members.Member]
   UseCase -->|transact| Repo
   UseCase -->|register| MemberRegistrar[Ports.MemberRegistrar]
   UseCase -->|open_wallet member.public_id| Loyalty[LoyaltyEngine.Loyalty]
@@ -287,7 +287,7 @@ flowchart LR
   WalletOpener -.->|Ecto WalletStore| Repo
 ```
 
-| `Accounts.register/1` result | Meaning |
+| `Members.register/1` result | Meaning |
 | --- | --- |
 | `{:ok, %{member: member, wallet: wallet}}` | Both were created in one transaction; the wallet balance is `0` |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; no transaction starts |
@@ -295,16 +295,16 @@ flowchart LR
 | `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
 
 Reading goes through the same facades, and each answers for its own entities:
-`Accounts` for members and `Loyalty` for wallets. Because a wallet stores the
+`Members` for members and `Loyalty` for wallets. Because a wallet stores the
 public id of its member, `Loyalty` lists a member's wallets and fetches a
-wallet without asking `Accounts`. Registering a member always opens a wallet,
+wallet without asking `Members`. Registering a member always opens a wallet,
 so the API answers `404` for a member whose wallet total is `0`.
 
 ```mermaid
 flowchart LR
-  Caller[Caller] --> Accounts[LoyaltyEngine.Accounts]
-  Accounts --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
-  Accounts --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
+  Caller[Caller] --> Members[LoyaltyEngine.Members]
+  Members --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
+  Members --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
   Caller --> Loyalty[LoyaltyEngine.Loyalty]
   Loyalty --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
   Loyalty --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
@@ -313,8 +313,8 @@ flowchart LR
 
 | Operation | Result |
 | --- | --- |
-| `Accounts.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
-| `Accounts.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
+| `Members.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
+| `Members.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
 | `Loyalty.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
 | `Loyalty.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
 | `Loyalty.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
@@ -329,7 +329,7 @@ flowchart LR
 - `Loyalty.Wallet.member_id()` is the type of the public id of the member who
   owns a wallet, shared by every `Loyalty` port.
 
-- The `LoyaltyEngine.Accounts` configuration selects one `member_store`, and
+- The `LoyaltyEngine.Members` configuration selects one `member_store`, and
   the `LoyaltyEngine.Loyalty` configuration one `wallet_store`, which implement
   every port of their context. In tests they are the Mox doubles
   `MemberStoreMock` and `WalletStoreMock`.
@@ -347,13 +347,13 @@ flowchart LR
   cases in `use_cases/`, its ports in `ports/`, and its adapters in
   `adapters/`. Every operation of a context is a use case, and the facade
   delegates to it with `defdelegate`.
-- `Accounts.Member` and `Loyalty.Wallet` are the entities and their Ecto
+- `Members.Member` and `Loyalty.Wallet` are the entities and their Ecto
   schemas (D20). Use cases may open a transaction with
   `Infrastructure.Repo.transact/1`, but they read and write tables only through
   their ports.
 - Contexts refer to each other's entities by public id: a wallet stores the
   public id of its member, and the internal `id` of a member never leaves
-  `Accounts` (D19).
+  `Members` (D19).
 
 ### CORS
 
@@ -541,7 +541,7 @@ conventions test also checks that every controller has a requests file (D14).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | Health and Loyalty facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Accounts facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
 | `:http` | Health, members, and wallets controllers, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of

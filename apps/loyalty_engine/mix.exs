@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.MixProject do
           LoyaltyEngine.SqlConstraints,
           LoyaltyEngine.TestTypes,
           LoyaltyEngine.Health.DatabaseCheckerMock,
-          LoyaltyEngine.Accounts.MemberStoreMock,
+          LoyaltyEngine.Members.MemberStoreMock,
           LoyaltyEngine.Loyalty.WalletStoreMock
         ]
       ]

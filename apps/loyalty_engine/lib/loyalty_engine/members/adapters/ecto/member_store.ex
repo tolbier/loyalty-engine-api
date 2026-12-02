@@ -1,19 +1,19 @@
-defmodule LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore do
+defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   @moduledoc """
   Ecto store of members, which implements the `MemberRegistrar`,
   `MemberLister`, and `MemberFetcher` ports. It translates the unique email
   index into `{:error, :email_taken}` and lists members by internal id.
   """
 
-  @behaviour LoyaltyEngine.Accounts.Ports.MemberRegistrar
-  @behaviour LoyaltyEngine.Accounts.Ports.MemberLister
-  @behaviour LoyaltyEngine.Accounts.Ports.MemberFetcher
+  @behaviour LoyaltyEngine.Members.Ports.MemberRegistrar
+  @behaviour LoyaltyEngine.Members.Ports.MemberLister
+  @behaviour LoyaltyEngine.Members.Ports.MemberFetcher
 
   import Ecto.Query, only: [from: 2]
 
-  alias LoyaltyEngine.Accounts.Member
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Members.Member
 
   @impl true
   @spec register(Ecto.Changeset.t()) :: {:ok, Member.t()} | {:error, :email_taken}

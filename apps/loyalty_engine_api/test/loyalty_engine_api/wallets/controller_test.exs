@@ -5,10 +5,10 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   import Mox
 
-  alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.MemberStoreMock
 
   @media_type "application/vnd.api+json"
 
@@ -19,7 +19,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     stub_with(WalletStoreMock, WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
-      LoyaltyEngine.Accounts.register(%{name: "Ada", email: "ada@example.com"})
+      LoyaltyEngine.Members.register(%{name: "Ada", email: "ada@example.com"})
 
     %{member_id: member.public_id, wallet_id: wallet.public_id}
   end

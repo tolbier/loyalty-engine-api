@@ -1,16 +1,16 @@
-defmodule LoyaltyEngine.AccountsTest do
+defmodule LoyaltyEngine.MembersTest do
   use LoyaltyEngine.DataCase, async: true
 
   @moduletag :integration
 
   import Mox
 
-  alias LoyaltyEngine.Accounts
-  alias LoyaltyEngine.Accounts.Member
-  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Loyalty.Wallet
   alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Members
+  alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.MemberStoreMock
 
   setup :verify_on_exit!
 
@@ -23,22 +23,22 @@ defmodule LoyaltyEngine.AccountsTest do
   @wallet %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
 
   test "[RM_5_2] returns validation errors without starting a transaction" do
-    assert Accounts.register(%{name: "", email: "ada"}) ==
+    assert Members.register(%{name: "", email: "ada"}) ==
              {:error, {:invalid, %{name: :required, email: :invalid_format}}}
   end
 
   test "[RM_5_3] rejects an invalid page without reading members" do
-    assert Accounts.list_members(%{size: 101}) == {:error, :invalid_page}
+    assert Members.list_members(%{size: 101}) == {:error, :invalid_page}
   end
 
   test "[RM_5_3] returns not found for an id that is not a UUID, without reading members" do
-    assert Accounts.fetch_member("42") == {:error, :not_found}
+    assert Members.fetch_member("42") == {:error, :not_found}
   end
 
   test "[RM_5_8] returns the store error for an email already taken, without opening a wallet" do
     expect(MemberStoreMock, :register, fn _registration -> {:error, :email_taken} end)
 
-    assert Accounts.register(%{name: "Ada", email: "ada@example.com"}) == {:error, :email_taken}
+    assert Members.register(%{name: "Ada", email: "ada@example.com"}) == {:error, :email_taken}
   end
 
   test "[RM_5_8] lists members of the requested page" do
@@ -46,7 +46,7 @@ defmodule LoyaltyEngine.AccountsTest do
       %{entries: [@member], total: 6}
     end)
 
-    assert Accounts.list_members(%{number: 2, size: 5}) ==
+    assert Members.list_members(%{number: 2, size: 5}) ==
              {:ok, %{entries: [@member], total: 6, page: %Page{number: 2, size: 5}}}
   end
 
@@ -55,13 +55,13 @@ defmodule LoyaltyEngine.AccountsTest do
       {:ok, @member}
     end)
 
-    assert Accounts.fetch_member(@member.public_id) == {:ok, @member}
+    assert Members.fetch_member(@member.public_id) == {:ok, @member}
   end
 
   test "[RM_5_8] returns not found for an unknown member" do
     expect(MemberStoreMock, :fetch, fn _public_id -> {:error, :not_found} end)
 
-    assert Accounts.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
+    assert Members.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
   end
 
   test "[RM_5_8] registers a valid member and opens their wallet by public id in one transaction" do
@@ -78,7 +78,7 @@ defmodule LoyaltyEngine.AccountsTest do
       {:ok, @wallet}
     end)
 
-    assert Accounts.register(%{name: " Ada Lovelace ", email: "ada@example.com"}) ==
+    assert Members.register(%{name: " Ada Lovelace ", email: "ada@example.com"}) ==
              {:ok, %{member: @member, wallet: @wallet}}
   end
 end

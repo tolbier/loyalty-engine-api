@@ -5,10 +5,10 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
   import Mox
 
-  alias LoyaltyEngine.Accounts.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Accounts.MemberStoreMock
   alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.MemberStoreMock
 
   @media_type "application/vnd.api+json"
 
@@ -242,7 +242,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   test "[RM_5_6] responses never contain the internal member id", %{conn: conn} do
     created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
     id = json_response(created, 201, @media_type)["data"]["id"]
-    {:ok, member} = LoyaltyEngine.Accounts.fetch_member(id)
+    {:ok, member} = LoyaltyEngine.Members.fetch_member(id)
     wallets = json_response(get(build_conn(), ~p"/api/members/#{id}/wallets"), 200, @media_type)
     [%{"id" => wallet_id}] = wallets["data"]
 
@@ -319,7 +319,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     conn = post_member(conn, %{"name" => name, "email" => "ada@example.com"})
 
     assert %{"errors" => [%{"code" => "too_long"}]} = json_response(conn, 422, @media_type)
-    assert LoyaltyEngine.Accounts.list_members(%{}) |> elem(1) |> Map.get(:total) == 0
+    assert LoyaltyEngine.Members.list_members(%{}) |> elem(1) |> Map.get(:total) == 0
   end
 
   test "[RM_5_7] GET /api/members returns 400 for a page whose offset does not fit in a bigint",

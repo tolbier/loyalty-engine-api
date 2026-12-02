@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
+defmodule LoyaltyEngine.Members.UseCases.RegisterMember do
   @moduledoc """
   Use case that registers a member with their wallet. It validates the data with
   `Member.registration_changeset/1` and,
@@ -6,12 +6,12 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
   `Loyalty` facade, so either both exist afterwards or neither does.
   """
 
-  alias LoyaltyEngine.Accounts.Member
-  alias LoyaltyEngine.Accounts.Ports.MemberRegistrar
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Loyalty
   alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.Ports.MemberRegistrar
 
   @typedoc "A registered member and their wallet."
   @type registered :: %{member: Member.t(), wallet: Wallet.t()}
@@ -21,7 +21,7 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
 
   @doc """
   Registers a member through the `member_store` configured for
-  `LoyaltyEngine.Accounts`. The use case opens the transaction with
+  `LoyaltyEngine.Members`. The use case opens the transaction with
   `Repo.transact/1`, which rolls back when either step returns an error.
   """
   @spec call(term()) :: {:ok, registered()} | {:error, error()}
@@ -43,5 +43,5 @@ defmodule LoyaltyEngine.Accounts.UseCases.RegisterMember do
   end
 
   @spec member_store() :: MemberRegistrar.t()
-  defp member_store, do: Config.fetch!(LoyaltyEngine.Accounts, :member_store)
+  defp member_store, do: Config.fetch!(LoyaltyEngine.Members, :member_store)
 end

@@ -1,6 +1,6 @@
 defmodule LoyaltyEngineApi.Members.Params do
   @moduledoc """
-  Parses a member creation document into the values the `Accounts` facade
+  Parses a member creation document into the values the `Members` facade
   expects. The domain validates the values themselves; query parameters are
   parsed by `LoyaltyEngineApi.JsonApi.Query`.
   """
