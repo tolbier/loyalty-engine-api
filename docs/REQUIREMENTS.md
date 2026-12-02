@@ -30,8 +30,9 @@ API clients
 
 ## Roadmap
 
-Sections 1 to 4 cover Sprint 1. Sections 5 to 8 cover Sprints 2 to 5 and are
-refined before they start.
+Sections 1 to 4 cover Sprint 1. Sections 5 to 8 cover Sprints 2 to 5, and
+sections 9 to 11 the product expansion of Sprint 6. Each section is refined
+before it starts, following the use cases and their order decided in step 6.1.
 
 ### 1. Define the foundation contract
 
@@ -143,41 +144,87 @@ listed. Invalid input gets a predictable error.
 
 ### 6. Build the points ledger
 
-- [ ] **6.1** Decide the balance strategy: derived from the ledger or a
-  transactional projection.
-- [ ] **6.2** Decide the concurrency and locking strategy.
-- [ ] **6.3** Decide the idempotency-key scope, retention, and
+- [ ] **6.1** Define the actors and the use cases of the loyalty domain in
+  `docs/USE_CASES.md`: for each one, its actor, flow, business rules, errors,
+  and the ledger entries it produces. Order them by the domain knowledge each
+  adds, core first, and map each to the roadmap step that implements it.
+  Adjust the later steps if the order changes them.
+- [ ] **6.2** Decide the double-entry model: member and system accounts per
+  program, transactions with entries that sum to zero per currency, and the
+  balance strategy, derived from the entries or a transactional projection.
+- [ ] **6.3** Decide the concurrency and locking strategy.
+- [ ] **6.4** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
-- [ ] **6.4** Model immutable transactions and their database constraints.
-- [ ] **6.5** Implement atomic, idempotent earn operations.
-- [ ] **6.6** Implement atomic, idempotent redemptions that reject insufficient
+- [ ] **6.5** Model immutable transactions, entries, and accounts with their
+  database constraints.
+- [ ] **6.6** Implement atomic, idempotent earn operations.
+- [ ] **6.7** Implement atomic, idempotent redemptions that reject insufficient
   balance.
-- [ ] **6.7** Verify retries, partial failures, and concurrent redemptions
+- [ ] **6.8** Implement reversals as compensating transactions.
+- [ ] **6.9** Verify retries, partial failures, and concurrent redemptions
   against PostgreSQL.
-- [ ] **6.8** Expose earn, redeem, and transaction history endpoints with API
-  integration tests.
+- [ ] **6.10** Reconcile the ledger: check that the entries sum to zero and
+  that the balances match them.
+- [ ] **6.11** Expose earn, redeem, reversal, and transaction history
+  endpoints with API integration tests.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
-through the domain and the API.
+through the domain and the API, and the ledger reconciles.
 
-### 7. Introduce OTP for a concrete workflow
+### 7. Serve partners
 
-- [ ] **7.1** Choose an asynchronous workflow and decide its failure and retry
-  behavior, including whether durable jobs are warranted.
-- [ ] **7.2** Implement it under supervision, keeping durable state in
-  PostgreSQL.
-- [ ] **7.3** Verify process lifecycle and failure scenarios.
+- [ ] **7.1** Decide how partners and their programs own members and accounts,
+  how a partner authenticates with API keys, how the API is versioned, and the
+  visibility of member emails.
+- [ ] **7.2** Add partners and programs, scoping every query and operation to
+  the authenticated partner.
+- [ ] **7.3** Require an API key for every endpoint except the health check,
+  closing the public write access of the demo.
+- [ ] **7.4** Version the API under `/api/v1`, updating the requests files and
+  the clients.
 
-Acceptance: the chosen mechanism is justified by the workflow, and its failure
-behavior is tested and documented.
+Acceptance: a partner reaches only its own programs, members, and ledger, and
+an unauthenticated request is rejected.
 
-### 8. Add real-time updates
+### 8. Notify partners with webhooks
 
-- [ ] **8.1** Decide topics, event payloads, subscription access, and how a
+- [ ] **8.1** Decide the webhook events, payloads, signing, delivery
+  guarantees, and retry policy, and whether durable jobs such as Oban are
+  warranted.
+- [ ] **8.2** Enqueue the deliveries in the same database transaction as the
+  movement, and deliver them under supervision.
+- [ ] **8.3** Verify retries, failures, duplicates, and signature checks.
+
+Acceptance: a partner receives each confirmed movement at least once, with a
+verifiable signature, and a failed operation notifies nothing.
+
+### 9. Expire points
+
+- [ ] **9.1** Decide the expiration rule, per earned lot or global, and its
+  ledger entries.
+- [ ] **9.2** Expire the points with a scheduled job and verify it.
+
+Acceptance: expired points leave the balance through ledger entries, and the
+ledger reconciles.
+
+### 10. Exchange points between programs
+
+- [ ] **10.1** Decide exchange rates, their source, and the entries of an
+  exchange across two currencies.
+- [ ] **10.2** Implement atomic, idempotent exchanges and their endpoint.
+- [ ] **10.3** Record the settlement between programs and reconcile it,
+  without real payments.
+
+Acceptance: an exchange moves the points of both programs in one transaction,
+each currency sums to zero, and the settlement reconciles.
+
+### 11. Add real-time updates
+
+- [ ] **11.1** Decide topics, event payloads, subscription access, and how a
   client recovers state after reconnecting.
-- [ ] **8.2** Publish events only after successful database commits.
-- [ ] **8.3** Expose the events through Phoenix Channels, testing subscription,
+- [ ] **11.2** Publish events only after successful database commits.
+- [ ] **11.3** Expose the events through Phoenix Channels, testing subscription,
   payloads, and disconnect and reconnect behavior.
 
 Acceptance: a subscribed client receives a confirmed movement, and a failed
@@ -218,12 +265,12 @@ Prefix new test names and roadmap commit subjects with the corresponding
 
 ## Scope and limitations
 
-Product expansion (Sprint 6) and the deployment and portfolio milestone are
-outside this initial roadmap. Plan them once the core workflow is stable,
-checking current provider pricing and limits. Before public write access,
-address authentication, demo isolation, rate limiting, and abuse prevention.
-The authentication step also decides the visibility of member emails, which
-`GET /api/members` and `GET /api/members/:id` show to any client until then.
+The product expansion of sections 9 to 11 is refined once the ledger is
+stable, checking current provider pricing and limits. The demo API already
+accepts public writes: section 7 adds authentication, and rate limiting and
+abuse prevention remain to be planned. Section 7 also decides the visibility of
+member emails, which `GET /api/members` and `GET /api/members/:id` show to any
+client until then.
 
 Do not add Kubernetes, distributed clustering, an event-sourcing framework,
 GenServers for ordinary CRUD, real payments, or blockchain features.
