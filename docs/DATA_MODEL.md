@@ -91,8 +91,8 @@ section 5.
 
 Not implemented yet. Step 6.2 decided this model
 ([D24](DECISIONS.md#d24-keep-a-double-entry-ledger-with-a-balance-projected-on-each-account)),
-from [the use cases](USE_CASES.md). Step 6.5 creates the tables and their
-constraints, and steps 6.3 and 6.4 add the locking and the idempotency key.
+from [the use cases](USE_CASES.md). Step 6.6 creates the tables and their
+constraints, and steps 6.4 and 6.5 add the locking and the idempotency key.
 
 ```mermaid
 erDiagram
@@ -139,4 +139,4 @@ erDiagram
 
 An account's `balance` is a projection: the adapter that records entries
 updates it in the same database transaction, and the reconciliation of step
-6.10 checks that it equals the sum of the account's entries.
+6.11 checks that it equals the sum of the account's entries.

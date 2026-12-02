@@ -138,10 +138,6 @@ prerequisites, configuration, and startup.
 - [x] **5.10** Check the D13 test type tags by parsing each test file, so every
   test module needs its own `@moduletag` and text inside strings does not
   count.
-- [ ] **5.11** Rename the `Accounts` context to `Members`, before step 6.5
-  adds the ledger's `accounts` table (D24), so `account` keeps only its
-  double-entry meaning: modules, folders, configuration keys, Mox doubles,
-  boundaries, tests, and documentation.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.
@@ -156,21 +152,25 @@ listed. Invalid input gets a predictable error.
 - [x] **6.2** Decide the double-entry model: member and system accounts per
   program, transactions with entries that sum to zero per currency, and the
   balance strategy, derived from the entries or a transactional projection.
-- [ ] **6.3** Decide the concurrency and locking strategy.
-- [ ] **6.4** Decide the idempotency-key scope, retention, and
+- [ ] **6.3** Rename the `Accounts` context to `Members`, before step 6.6
+  adds the ledger's `accounts` table (D24), so `account` keeps only its
+  double-entry meaning: modules, folders, configuration keys, Mox doubles,
+  boundaries, tests, and documentation.
+- [ ] **6.4** Decide the concurrency and locking strategy.
+- [ ] **6.5** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
-- [ ] **6.5** Model immutable transactions, entries, and accounts with their
+- [ ] **6.6** Model immutable transactions, entries, and accounts with their
   database constraints.
-- [ ] **6.6** Implement atomic, idempotent earn operations.
-- [ ] **6.7** Implement atomic, idempotent redemptions that reject insufficient
+- [ ] **6.7** Implement atomic, idempotent earn operations.
+- [ ] **6.8** Implement atomic, idempotent redemptions that reject insufficient
   balance.
-- [ ] **6.8** Implement reversals as compensating transactions.
-- [ ] **6.9** Verify retries, partial failures, and concurrent redemptions
+- [ ] **6.9** Implement reversals as compensating transactions.
+- [ ] **6.10** Verify retries, partial failures, and concurrent redemptions
   against PostgreSQL.
-- [ ] **6.10** Reconcile the ledger: check that the entries sum to zero and
+- [ ] **6.11** Reconcile the ledger: check that the entries sum to zero and
   that the balances match them.
-- [ ] **6.11** Expose earn, redeem, reversal, and transaction history
+- [ ] **6.12** Expose earn, redeem, reversal, and transaction history
   endpoints with API integration tests.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
