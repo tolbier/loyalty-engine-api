@@ -128,7 +128,7 @@ some of its contracts do not, and several topics belong to later roadmap steps.
 | Topic | When it is decided |
 | --- | --- |
 | Identifiers, pagination, and error details | Step 5.1 |
-| Balance, locking, and idempotency | Steps 6.2 to 6.4 |
+| Balance, locking, and idempotency | Steps 6.2 to 6.5 |
 | Releases, backups, and recovery | Before deployment |
 
 The guide uses `/health` and `/ready`, while the brief requires
@@ -393,7 +393,7 @@ is no frontend client planned.
 - Allowed origins may use `GET` and `POST`, send the `Accept` and
   `Content-Type` headers, and make `OPTIONS` preflight requests.
 - Browser credentials, such as cookies, are not allowed.
-- Step 6.4 decides the idempotency key header, which must then be added to the
+- Step 6.5 decides the idempotency key header, which must then be added to the
   allowed headers.
 
 Step 3.2 implemented it as follows:
@@ -1142,29 +1142,29 @@ balances, so a balance must be cheap to read for a whole page.
   first movement in that program.
 - A transaction is one business operation: its type, `earn`, `redeem`, or
   `reversal`, its public id, the partner's optional external reference, the
-  idempotency key of step 6.4, and, for a reversal, the transaction it
+  idempotency key of step 6.5, and, for a reversal, the transaction it
   reverses. It has one or more entries.
 - An entry moves a non-zero signed amount, an integer, into or out of one
-  account. The entries of a transaction sum to zero per currency. Step 6.5
+  account. The entries of a transaction sum to zero per currency. Step 6.6
   decides how the database enforces it.
 - The balance is a projection: each account has a `balance` column that the
   adapter updates in the same database transaction as the entries it records.
   A check constraint keeps member balances at zero or above; system balances
   may be negative. Nothing else writes the column, and no endpoint edits a
   balance or an entry.
-- Step 6.10 reconciles the projection: every balance equals the sum of its
+- Step 6.11 reconciles the projection: every balance equals the sum of its
   account's entries.
 - The API replaces the wallet's `balance` attribute with an `accounts`
   relationship to a new JSON:API `accounts` resource, with its program,
   currency, and balance, which member and wallet documents can include. The
   accounts of a page of wallets are read with one query, as their wallets are
-  (step 5.6). Step 6.11 implements it.
+  (step 5.6). Step 6.12 implements it.
 - A member still lists their wallets as a collection (step 5.6), which holds
   their one wallet.
 
 **Reason.** A projection makes a balance one column read, also for a page of
 members, and gives the non-negative rule to a check constraint that cannot be
-bypassed. It also gives step 6.3 a row to lock. A derived balance would keep one
+bypassed. It also gives step 6.4 a row to lock. A derived balance would keep one
 source of truth, but every read and every redemption would add up the
 history. The reconciliation keeps the projection honest. Accounts per program
 keep currencies apart, and the `programs` table avoids a migration of currency
@@ -1173,14 +1173,14 @@ instead of hiding several balances in one wallet attribute.
 
 **Consequences.**
 
-- `Wallet.balance`, virtual since D20, is removed when step 6.11 exposes the
+- `Wallet.balance`, virtual since D20, is removed when step 6.12 exposes the
   accounts, and so is the wallet's `balance` attribute in the API. The web
   client must show the accounts instead, in its points-ledger section.
 - Every movement updates its accounts' balances, so concurrent movements on
-  one account contend for its row. Step 6.3 decides the locking.
+  one account contend for its row. Step 6.4 decides the locking.
 - Recording entries and updating balances is one adapter operation, so a use
   case cannot record one without the other.
 - An amount is a 64-bit integer.
 - `account` takes its double-entry meaning, which clashes with the `Accounts`
-  context of members (D19). Step 5.11 renames that context to `Members` before
-  step 6.5 creates the `accounts` table.
+  context of members (D19). Step 6.3 renames that context to `Members` before
+  step 6.6 creates the `accounts` table.

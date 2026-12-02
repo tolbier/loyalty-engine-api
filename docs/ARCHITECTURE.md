@@ -569,7 +569,7 @@ in the current state above.
   movements, and their locks stay in one context (D19). It is a double-entry
   ledger of programs, accounts, transactions, and entries, and each account
   keeps a balance projected in the same transaction as its entries (D24). Its
-  concurrency and idempotency are not decided yet; steps 6.3 and 6.4 decide
+  concurrency and idempotency are not decided yet; steps 6.4 and 6.5 decide
   them.
 
 ```mermaid
@@ -579,7 +579,7 @@ flowchart LR
   Tx --> Entries[insert entries that sum to zero]
   Entries --> Balances[update account balances]
   Balances -->|member balance below zero| Rollback[check fails, nothing is stored]
-  Reconcile[reconciliation, step 6.10] -.->|sum of entries equals balance| Balances
+  Reconcile[reconciliation, step 6.11] -.->|sum of entries equals balance| Balances
 ```
 
 - The API exposes each wallet's balances as JSON:API `accounts` resources, one
