@@ -565,20 +565,23 @@ flowchart LR
 This section describes only what is not built yet. Everything else is described
 in the current state above.
 
-- The ledger of section 6 joins the `Ledger` context, so a wallet, its
+- The ledger of section 6 is part of the `Ledger` context, so a wallet, its
   movements, and their locks stay in one context (D19). It is a double-entry
-  ledger of programs, accounts, transactions, and entries, and each account
-  keeps a balance projected in the same transaction as its entries (D24). Its
-  concurrency and idempotency are not decided yet; steps 6.5 and 6.6 decide
-  them.
+  ledger of programs, accounts, transactions, and entries (D24). Each member
+  account keeps a balance projected in the same transaction as its entries;
+  a system account's balance is the sum of its entries (D27).
+- A debit is one conditional update that locks only the member's account row,
+  under read committed, and an operation that touches several member accounts
+  updates them in ascending id (D27). Idempotency is not decided yet; step 6.6
+  decides it.
 
 ```mermaid
 flowchart LR
   UseCase[earn, redeem, or reversal use case] -->|one call| Store[ledger store adapter]
   Store -->|one database transaction| Tx[insert transaction]
   Tx --> Entries[insert entries that sum to zero]
-  Entries --> Balances[update account balances]
-  Balances -->|member balance below zero| Rollback[check fails, nothing is stored]
+  Entries --> Balances[update member balances, debits only where balance >= amount]
+  Balances -->|no row updated| Rollback[insufficient balance, nothing is stored]
   Reconcile[reconciliation, step 6.12] -.->|sum of entries equals balance| Balances
 ```
 

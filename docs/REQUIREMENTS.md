@@ -159,7 +159,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.4** Rename the `Loyalty` context to `Ledger`, before step 6.7 adds
   the ledger's tables (D24), so the context is named after what it holds:
   wallets, accounts, transactions, and entries.
-- [ ] **6.5** Decide the concurrency and locking strategy.
+- [x] **6.5** Decide the concurrency and locking strategy.
 - [ ] **6.6** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
