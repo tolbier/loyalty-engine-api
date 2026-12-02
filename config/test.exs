@@ -21,7 +21,7 @@ config :loyalty_engine, LoyaltyEngine.Health,
 
 config :loyalty_engine, LoyaltyEngine.Members, member_store: LoyaltyEngine.Members.MemberStoreMock
 
-config :loyalty_engine, LoyaltyEngine.Loyalty, wallet_store: LoyaltyEngine.Loyalty.WalletStoreMock
+config :loyalty_engine, LoyaltyEngine.Ledger, wallet_store: LoyaltyEngine.Ledger.WalletStoreMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

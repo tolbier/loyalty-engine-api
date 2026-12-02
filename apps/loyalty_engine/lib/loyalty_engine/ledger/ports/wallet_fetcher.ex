@@ -1,7 +1,7 @@
-defmodule LoyaltyEngine.Loyalty.Ports.WalletFetcher do
+defmodule LoyaltyEngine.Ledger.Ports.WalletFetcher do
   @moduledoc "Outbound port that fetches a wallet by public id."
 
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "A module that implements this port."
   @type t :: module()

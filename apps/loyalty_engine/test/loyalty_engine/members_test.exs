@@ -6,8 +6,8 @@ defmodule LoyaltyEngine.MembersTest do
   import Mox
 
   alias LoyaltyEngine.Infrastructure.Page
-  alias LoyaltyEngine.Loyalty.Wallet
-  alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Ledger.Wallet
+  alias LoyaltyEngine.Ledger.WalletStoreMock
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Member
   alias LoyaltyEngine.Members.MemberStoreMock

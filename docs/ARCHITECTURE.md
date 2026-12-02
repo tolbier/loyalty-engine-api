@@ -9,7 +9,7 @@ backend. It separates what exists today from what is planned. See
 The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
-The domain has the `Members` context, which owns members, the `Loyalty`
+The domain has the `Members` context, which owns members, the `Ledger`
 context, which owns wallets, and the operational `Health` capability. The API
 exposes the readiness health endpoint and, since step 5.4, the member and
 wallet endpoints.
@@ -18,7 +18,7 @@ wallet endpoints.
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members` and `Loyalty` contexts, and the `Health` capability, each with its ports and Ecto adapters |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members` and `Ledger` contexts, and the `Health` capability, each with its ports and Ecto adapters |
 | `loyalty_engine_api` | Endpoint, `/api` router scope, the health, members, and wallets controllers, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -72,10 +72,10 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, and `Loyalty` facades, so the API may use them, but not internal
+`Members`, and `Ledger` facades, so the API may use them, but not internal
 modules such as `Repo`, ports, or adapters. Inside the domain, `Members`,
-`Loyalty`, `Health`, and `Infrastructure` are boundaries too: `Members`
-depends on `Loyalty` and `Infrastructure`, `Loyalty` and `Health` only on
+`Ledger`, `Health`, and `Infrastructure` are boundaries too: `Members`
+depends on `Ledger` and `Infrastructure`, `Ledger` and `Health` only on
 `Infrastructure`, and
 `Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
 boundary checks the API application explicitly, so a domain reference to an API
@@ -116,7 +116,7 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     params.ex                              parses the creation document
     json.ex                                builds the members documents
   wallets/
-    controller.ex                          calls Loyalty and Members
+    controller.ex                          calls Ledger and Members
     json.ex                                builds the wallets documents
   json_api/                                shared JSON:API code (D18)
     response.ex                            media type, documents, and errors
@@ -192,8 +192,8 @@ flowchart LR
   Router --> Wallets[Wallets.Controller]
   Members --> Params[Members.Params]
   Members -->|register, list_members, fetch_member| MembersContext[LoyaltyEngine.Members]
-  Members -->|list_wallets_by_members| Loyalty
-  Wallets -->|fetch_wallet, list_wallets| Loyalty[LoyaltyEngine.Loyalty]
+  Members -->|list_wallets_by_members| Ledger
+  Wallets -->|fetch_wallet, list_wallets| Ledger[LoyaltyEngine.Ledger]
   Members --> Shared[JsonApi: Query, Response, Error, Pagination]
   Wallets --> Shared
 ```
@@ -203,8 +203,8 @@ flowchart LR
 | `POST /api/members` | `Members.register/1` | `201`, `Location`, and the member |
 | `GET /api/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
 | `GET /api/members/:id` | `Members.fetch_member/1` | `200` and the member |
-| `GET /api/members/:id/wallets` | `Loyalty.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
-| `GET /api/wallets/:id` | `Loyalty.fetch_wallet/1` | `200` and the wallet |
+| `GET /api/members/:id/wallets` | `Ledger.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
+| `GET /api/wallets/:id` | `Ledger.fetch_wallet/1` | `200` and the wallet |
 
 | Domain result or request problem | Status and `code` |
 | --- | --- |
@@ -222,7 +222,7 @@ flowchart LR
   `/api/members/:id/wallets`, and `links.self`. Member documents include those
   wallets in the top-level `included` array, each with its `links.self`
   `/api/wallets/:id`. The members controller reads the wallets of a whole page
-  with one `Loyalty.list_wallets_by_members/1` call. A
+  with one `Ledger.list_wallets_by_members/1` call. A
   `wallets` resource has `balance`, a `member` relationship with only `data`,
   the member's public id, and `links.self` `/api/wallets/:id`.
 - Every `id` is a public id; the internal member id never appears in a response.
@@ -233,9 +233,9 @@ flowchart LR
 - Every response uses `Content-Type: application/vnd.api+json` without
   parameters, through `JsonApi.Response`, as the health endpoint does.
 
-### Members and Loyalty contexts
+### Members and Ledger contexts
 
-`LoyaltyEngine.Members` owns members and `LoyaltyEngine.Loyalty` owns wallets,
+`LoyaltyEngine.Members` owns members and `LoyaltyEngine.Ledger` owns wallets,
 following
 [D19](DECISIONS.md#d19-split-members-and-wallets-into-the-accounts-and-loyalty-contexts).
 The tables and invariants are in [the data model](DATA_MODEL.md).
@@ -280,8 +280,8 @@ flowchart LR
   UseCase -->|registration_changeset| Member[Members.Member]
   UseCase -->|transact| Repo
   UseCase -->|register| MemberRegistrar[Ports.MemberRegistrar]
-  UseCase -->|open_wallet member.public_id| Loyalty[LoyaltyEngine.Loyalty]
-  Loyalty --> OpenWallet[OpenWallet]
+  UseCase -->|open_wallet member.public_id| Ledger[LoyaltyEngine.Ledger]
+  Ledger --> OpenWallet[OpenWallet]
   OpenWallet -->|open| WalletOpener[Ports.WalletOpener]
   MemberRegistrar -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
   WalletOpener -.->|Ecto WalletStore| Repo
@@ -295,8 +295,8 @@ flowchart LR
 | `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
 
 Reading goes through the same facades, and each answers for its own entities:
-`Members` for members and `Loyalty` for wallets. Because a wallet stores the
-public id of its member, `Loyalty` lists a member's wallets and fetches a
+`Members` for members and `Ledger` for wallets. Because a wallet stores the
+public id of its member, `Ledger` lists a member's wallets and fetches a
 wallet without asking `Members`. Registering a member always opens a wallet,
 so the API answers `404` for a member whose wallet total is `0`.
 
@@ -305,19 +305,19 @@ flowchart LR
   Caller[Caller] --> Members[LoyaltyEngine.Members]
   Members --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
   Members --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
-  Caller --> Loyalty[LoyaltyEngine.Loyalty]
-  Loyalty --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
-  Loyalty --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
-  Loyalty --> FW[FetchWallet] -->|fetch public_id| WFetcher[Ports.WalletFetcher]
+  Caller --> Ledger[LoyaltyEngine.Ledger]
+  Ledger --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
+  Ledger --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
+  Ledger --> FW[FetchWallet] -->|fetch public_id| WFetcher[Ports.WalletFetcher]
 ```
 
 | Operation | Result |
 | --- | --- |
 | `Members.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
 | `Members.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
-| `Loyalty.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
-| `Loyalty.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
-| `Loyalty.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
+| `Ledger.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
+| `Ledger.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
+| `Ledger.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
 
 - `Infrastructure.Page.new/1` validates the page: `number` from 1, `size` from
   1 to `PAGE_MAX_SIZE`, and the first page of `PAGE_DEFAULT_SIZE` members by
@@ -326,11 +326,11 @@ flowchart LR
 - An id that is not a UUID is not found without a database lookup:
   `Infrastructure.PublicId.cast/1` returns `{:error, :not_found}` for it, and
   the three use cases that take a public id use it.
-- `Loyalty.Wallet.member_id()` is the type of the public id of the member who
-  owns a wallet, shared by every `Loyalty` port.
+- `Ledger.Wallet.member_id()` is the type of the public id of the member who
+  owns a wallet, shared by every `Ledger` port.
 
 - The `LoyaltyEngine.Members` configuration selects one `member_store`, and
-  the `LoyaltyEngine.Loyalty` configuration one `wallet_store`, which implement
+  the `LoyaltyEngine.Ledger` configuration one `wallet_store`, which implement
   every port of their context. In tests they are the Mox doubles
   `MemberStoreMock` and `WalletStoreMock`.
 - A port is named after the operation it offers, such as `MemberRegistrar`,
@@ -347,7 +347,7 @@ flowchart LR
   cases in `use_cases/`, its ports in `ports/`, and its adapters in
   `adapters/`. Every operation of a context is a use case, and the facade
   delegates to it with `defdelegate`.
-- `Members.Member` and `Loyalty.Wallet` are the entities and their Ecto
+- `Members.Member` and `Ledger.Wallet` are the entities and their Ecto
   schemas (D20). Use cases may open a transaction with
   `Infrastructure.Repo.transact/1`, but they read and write tables only through
   their ports.
@@ -540,7 +540,7 @@ conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health and Loyalty facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:unit` | Health and Ledger facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
 | `:http` | Health, members, and wallets controllers, error rendering, CORS |
 
@@ -565,11 +565,11 @@ flowchart LR
 This section describes only what is not built yet. Everything else is described
 in the current state above.
 
-- The ledger of section 6 joins the `Loyalty` context, so a wallet, its
+- The ledger of section 6 joins the `Ledger` context, so a wallet, its
   movements, and their locks stay in one context (D19). It is a double-entry
   ledger of programs, accounts, transactions, and entries, and each account
   keeps a balance projected in the same transaction as its entries (D24). Its
-  concurrency and idempotency are not decided yet; steps 6.4 and 6.5 decide
+  concurrency and idempotency are not decided yet; steps 6.5 and 6.6 decide
   them.
 
 ```mermaid
@@ -579,7 +579,7 @@ flowchart LR
   Tx --> Entries[insert entries that sum to zero]
   Entries --> Balances[update account balances]
   Balances -->|member balance below zero| Rollback[check fails, nothing is stored]
-  Reconcile[reconciliation, step 6.11] -.->|sum of entries equals balance| Balances
+  Reconcile[reconciliation, step 6.12] -.->|sum of entries equals balance| Balances
 ```
 
 - The API exposes each wallet's balances as JSON:API `accounts` resources, one

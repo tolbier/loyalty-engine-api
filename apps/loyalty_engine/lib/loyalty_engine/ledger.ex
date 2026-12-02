@@ -1,17 +1,17 @@
-defmodule LoyaltyEngine.Loyalty do
+defmodule LoyaltyEngine.Ledger do
   @moduledoc """
-  Public facade of the loyalty context, which owns the members' wallets and,
+  Public facade of the ledger context, which owns the members' wallets and,
   from section 6, their points movements.
   """
 
-  # Loyalty depends on no other context.
+  # Ledger depends on no other context.
   use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Wallet]
 
-  alias LoyaltyEngine.Loyalty.UseCases.FetchWallet
-  alias LoyaltyEngine.Loyalty.UseCases.ListWallets
-  alias LoyaltyEngine.Loyalty.UseCases.ListWalletsByMembers
-  alias LoyaltyEngine.Loyalty.UseCases.OpenWallet
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.UseCases.FetchWallet
+  alias LoyaltyEngine.Ledger.UseCases.ListWallets
+  alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
+  alias LoyaltyEngine.Ledger.UseCases.OpenWallet
+  alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The wallets of a page, their total number, and the page."
   @type wallet_listing :: ListWallets.listing()

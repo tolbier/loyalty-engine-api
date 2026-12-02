@@ -25,7 +25,7 @@ defmodule LoyaltyEngine.MixProject do
           LoyaltyEngine.TestTypes,
           LoyaltyEngine.Health.DatabaseCheckerMock,
           LoyaltyEngine.Members.MemberStoreMock,
-          LoyaltyEngine.Loyalty.WalletStoreMock
+          LoyaltyEngine.Ledger.WalletStoreMock
         ]
       ]
     ]

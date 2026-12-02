@@ -1,19 +1,19 @@
-defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore do
+defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   @moduledoc """
   Ecto store of wallets, which implements the `WalletOpener`, `WalletFetcher`,
   and `WalletLister` ports. It translates the unique `member_id` index into
   `{:error, :wallet_exists}` and lists wallets in the order of insertion.
   """
 
-  @behaviour LoyaltyEngine.Loyalty.Ports.WalletOpener
-  @behaviour LoyaltyEngine.Loyalty.Ports.WalletFetcher
-  @behaviour LoyaltyEngine.Loyalty.Ports.WalletLister
+  @behaviour LoyaltyEngine.Ledger.Ports.WalletOpener
+  @behaviour LoyaltyEngine.Ledger.Ports.WalletFetcher
+  @behaviour LoyaltyEngine.Ledger.Ports.WalletLister
 
   import Ecto.Query, only: [from: 2]
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Wallet
 
   @impl true
   @spec open(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}

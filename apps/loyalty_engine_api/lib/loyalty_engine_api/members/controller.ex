@@ -3,13 +3,13 @@ defmodule LoyaltyEngineApi.Members.Controller do
   Members endpoints. They parse the request with `Members.Params`, call the
   `LoyaltyEngine.Members` facade, and render the result as a JSON:API document
   or error (D17, D18). The documents include the members' wallets, which come
-  from `LoyaltyEngine.Loyalty.list_wallets_by_members/1` with one lookup per
+  from `LoyaltyEngine.Ledger.list_wallets_by_members/1` with one lookup per
   request.
   """
 
   use LoyaltyEngineApi, :controller
 
-  alias LoyaltyEngine.Loyalty
+  alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.Query
@@ -34,7 +34,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
   def index(conn, _params) do
     with {:ok, page} <- Query.page(conn.query_params),
          {:ok, listing} <- Members.list_members(page) do
-      wallets = listing.entries |> Enum.map(& &1.public_id) |> Loyalty.list_wallets_by_members()
+      wallets = listing.entries |> Enum.map(& &1.public_id) |> Ledger.list_wallets_by_members()
       Response.send_document(conn, 200, JSON.index(listing, wallets))
     else
       error -> send_error(conn, error)
@@ -45,7 +45,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
   def show(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, member} <- Members.fetch_member(id) do
-      wallets = Loyalty.list_wallets_by_members([member.public_id])[member.public_id]
+      wallets = Ledger.list_wallets_by_members([member.public_id])[member.public_id]
       Response.send_document(conn, 200, JSON.show(member, wallets))
     else
       error -> send_error(conn, error)

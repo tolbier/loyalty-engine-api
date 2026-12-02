@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStoreTest do
+defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   use LoyaltyEngine.DataCase, async: true
 
   @moduletag :integration
@@ -6,8 +6,8 @@ defmodule LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStoreTest do
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Infrastructure.Page
-  alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.Wallet
 
   @insert_wallet "INSERT INTO wallets (public_id, member_id, inserted_at) " <>
                    "VALUES (gen_random_uuid(), $1, now())"

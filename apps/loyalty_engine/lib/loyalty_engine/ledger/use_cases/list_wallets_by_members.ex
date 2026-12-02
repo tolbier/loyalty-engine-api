@@ -1,19 +1,19 @@
-defmodule LoyaltyEngine.Loyalty.UseCases.ListWalletsByMembers do
+defmodule LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers do
   @moduledoc """
   Use case that returns the wallets of several members with one lookup, so a
   page of members can include their wallets without a query per member.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Loyalty.Ports.WalletLister
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Ports.WalletLister
+  alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The wallets of each member, by the member's public id."
   @type wallets_by_member :: %{Wallet.member_id() => [Wallet.t()]}
 
   @doc """
   Lists the wallets through the `wallet_store` configured for
-  `LoyaltyEngine.Loyalty`. Every given member has a key, with an empty list
+  `LoyaltyEngine.Ledger`. Every given member has a key, with an empty list
   when it has no wallets.
   """
   @spec call([Wallet.member_id()]) :: wallets_by_member()
@@ -23,5 +23,5 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWalletsByMembers do
   end
 
   @spec wallet_store() :: WalletLister.t()
-  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_store)
+  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_store)
 end
