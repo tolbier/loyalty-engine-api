@@ -5,8 +5,8 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
   import Mox
 
-  alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.WalletStoreMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.Members.MemberStoreMock
 

@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Loyalty.Wallet do
+defmodule LoyaltyEngine.Ledger.Wallet do
   @moduledoc """
   The points wallet of a member. It is the context's entity and its Ecto schema.
 

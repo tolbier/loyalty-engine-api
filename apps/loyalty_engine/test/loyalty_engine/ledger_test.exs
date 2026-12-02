@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.LoyaltyTest do
+defmodule LoyaltyEngine.LedgerTest do
   use ExUnit.Case, async: true
 
   @moduletag :unit
@@ -6,22 +6,22 @@ defmodule LoyaltyEngine.LoyaltyTest do
   import Mox
 
   alias LoyaltyEngine.Infrastructure.Page
-  alias LoyaltyEngine.Loyalty
-  alias LoyaltyEngine.Loyalty.Wallet
-  alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Wallet
+  alias LoyaltyEngine.Ledger.WalletStoreMock
 
   setup :verify_on_exit!
 
   test "[RM_5_6] returns not found for a wallet id that is not a UUID, without a lookup" do
-    assert Loyalty.fetch_wallet("42") == {:error, :not_found}
+    assert Ledger.fetch_wallet("42") == {:error, :not_found}
   end
 
   test "[RM_5_6] returns not found for a member id that is not a UUID, without a lookup" do
-    assert Loyalty.list_wallets("42", %{}) == {:error, :not_found}
+    assert Ledger.list_wallets("42", %{}) == {:error, :not_found}
   end
 
   test "[RM_5_6] rejects an invalid page without listing wallets" do
-    assert Loyalty.list_wallets("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f", %{number: 0}) ==
+    assert Ledger.list_wallets("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f", %{number: 0}) ==
              {:error, :invalid_page}
   end
 
@@ -32,7 +32,7 @@ defmodule LoyaltyEngine.LoyaltyTest do
       {:ok, wallet}
     end)
 
-    assert Loyalty.fetch_wallet(wallet.public_id) == {:ok, wallet}
+    assert Ledger.fetch_wallet(wallet.public_id) == {:ok, wallet}
   end
 
   test "[RM_5_8] lists the wallets of a member one page at a time" do
@@ -43,7 +43,7 @@ defmodule LoyaltyEngine.LoyaltyTest do
       %{entries: [wallet], total: 1}
     end)
 
-    assert Loyalty.list_wallets("6F1D5C7A-8F0C-4A7B-9D3E-0A1B2C3D4E5F", %{}) ==
+    assert Ledger.list_wallets("6F1D5C7A-8F0C-4A7B-9D3E-0A1B2C3D4E5F", %{}) ==
              {:ok,
               %{
                 entries: [wallet],
@@ -58,7 +58,7 @@ defmodule LoyaltyEngine.LoyaltyTest do
 
     expect(WalletStoreMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" -> {:ok, wallet} end)
 
-    assert Loyalty.open_wallet("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f") == {:ok, wallet}
+    assert Ledger.open_wallet("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f") == {:ok, wallet}
   end
 
   test "[RM_5_8] lists the wallets of several members, with an empty list for a member without one" do
@@ -70,7 +70,7 @@ defmodule LoyaltyEngine.LoyaltyTest do
       %{with_wallet => [wallet]}
     end)
 
-    assert Loyalty.list_wallets_by_members([with_wallet, without_wallet]) ==
+    assert Ledger.list_wallets_by_members([with_wallet, without_wallet]) ==
              %{with_wallet => [wallet], without_wallet => []}
   end
 end

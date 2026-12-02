@@ -152,25 +152,28 @@ listed. Invalid input gets a predictable error.
 - [x] **6.2** Decide the double-entry model: member and system accounts per
   program, transactions with entries that sum to zero per currency, and the
   balance strategy, derived from the entries or a transactional projection.
-- [x] **6.3** Rename the `Accounts` context to `Members`, before step 6.6
+- [x] **6.3** Rename the `Accounts` context to `Members`, before step 6.7
   adds the ledger's `accounts` table (D24), so `account` keeps only its
   double-entry meaning: modules, folders, configuration keys, Mox doubles,
   boundaries, tests, and documentation.
-- [ ] **6.4** Decide the concurrency and locking strategy.
-- [ ] **6.5** Decide the idempotency-key scope, retention, and
+- [x] **6.4** Rename the `Loyalty` context to `Ledger`, before step 6.7 adds
+  the ledger's tables (D24), so the context is named after what it holds:
+  wallets, accounts, transactions, and entries.
+- [ ] **6.5** Decide the concurrency and locking strategy.
+- [ ] **6.6** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
-- [ ] **6.6** Model immutable transactions, entries, and accounts with their
+- [ ] **6.7** Model immutable transactions, entries, and accounts with their
   database constraints.
-- [ ] **6.7** Implement atomic, idempotent earn operations.
-- [ ] **6.8** Implement atomic, idempotent redemptions that reject insufficient
+- [ ] **6.8** Implement atomic, idempotent earn operations.
+- [ ] **6.9** Implement atomic, idempotent redemptions that reject insufficient
   balance.
-- [ ] **6.9** Implement reversals as compensating transactions.
-- [ ] **6.10** Verify retries, partial failures, and concurrent redemptions
+- [ ] **6.10** Implement reversals as compensating transactions.
+- [ ] **6.11** Verify retries, partial failures, and concurrent redemptions
   against PostgreSQL.
-- [ ] **6.11** Reconcile the ledger: check that the entries sum to zero and
+- [ ] **6.12** Reconcile the ledger: check that the entries sum to zero and
   that the balances match them.
-- [ ] **6.12** Expose earn, redeem, reversal, and transaction history
+- [ ] **6.13** Expose earn, redeem, reversal, and transaction history
   endpoints with API integration tests.
 
 Acceptance: all initial business rules in section 4 of the brief are verified

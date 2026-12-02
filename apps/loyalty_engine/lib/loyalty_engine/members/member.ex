@@ -4,7 +4,7 @@ defmodule LoyaltyEngine.Members.Member do
   entity and its Ecto schema.
 
   `public_id` is the member's identity outside the `Members` context: other
-  contexts, such as `Loyalty`, and the API refer to the member by it. `id` is
+  contexts, such as `Ledger`, and the API refer to the member by it. `id` is
   the internal database id, which never leaves this context.
 
   The registration rules live in `registration_changeset/1`: values are

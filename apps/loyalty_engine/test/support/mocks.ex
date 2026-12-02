@@ -13,10 +13,10 @@ Mox.defmock(LoyaltyEngine.Members.MemberStoreMock,
   ]
 )
 
-Mox.defmock(LoyaltyEngine.Loyalty.WalletStoreMock,
+Mox.defmock(LoyaltyEngine.Ledger.WalletStoreMock,
   for: [
-    LoyaltyEngine.Loyalty.Ports.WalletOpener,
-    LoyaltyEngine.Loyalty.Ports.WalletFetcher,
-    LoyaltyEngine.Loyalty.Ports.WalletLister
+    LoyaltyEngine.Ledger.Ports.WalletOpener,
+    LoyaltyEngine.Ledger.Ports.WalletFetcher,
+    LoyaltyEngine.Ledger.Ports.WalletLister
   ]
 )

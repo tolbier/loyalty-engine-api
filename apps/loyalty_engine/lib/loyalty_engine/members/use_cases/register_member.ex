@@ -3,13 +3,13 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMember do
   Use case that registers a member with their wallet. It validates the data with
   `Member.registration_changeset/1` and,
   in one transaction, creates the member and opens their wallet through the
-  `Loyalty` facade, so either both exist afterwards or neither does.
+  `Ledger` facade, so either both exist afterwards or neither does.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Repo
-  alias LoyaltyEngine.Loyalty
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.Members.Member
   alias LoyaltyEngine.Members.Ports.MemberRegistrar
 
@@ -37,7 +37,7 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMember do
 
   defp create_member_with_wallet(changeset) do
     with {:ok, member} <- member_store().register(changeset),
-         {:ok, wallet} <- Loyalty.open_wallet(member.public_id) do
+         {:ok, wallet} <- Ledger.open_wallet(member.public_id) do
       {:ok, %{member: member, wallet: wallet}}
     end
   end

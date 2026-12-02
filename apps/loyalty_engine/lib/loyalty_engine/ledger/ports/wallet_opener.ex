@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Loyalty.Ports.WalletOpener do
+defmodule LoyaltyEngine.Ledger.Ports.WalletOpener do
   @moduledoc """
   Outbound port that opens wallets.
 
@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.Loyalty.Ports.WalletOpener do
   create a member and their wallet atomically.
   """
 
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "A module that implements this port."
   @type t :: module()

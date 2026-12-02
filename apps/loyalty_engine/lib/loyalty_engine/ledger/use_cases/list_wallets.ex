@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
+defmodule LoyaltyEngine.Ledger.UseCases.ListWallets do
   @moduledoc """
   Use case that lists the wallets of a member, identified by public id, one
   page at a time. An id that is not a UUID cannot belong to a member, so it is
@@ -8,8 +8,8 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Loyalty.Ports.WalletLister
-  alias LoyaltyEngine.Loyalty.Wallet
+  alias LoyaltyEngine.Ledger.Ports.WalletLister
+  alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc """
   The wallets of a page, their total number, the page, and the member's public
@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
 
   @doc """
   Validates the page with `Page.new/1` and lists it through the `wallet_store`
-  configured for `LoyaltyEngine.Loyalty`.
+  configured for `LoyaltyEngine.Ledger`.
   """
   @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page | :not_found}
   def call(member_id, page_attrs) do
@@ -36,5 +36,5 @@ defmodule LoyaltyEngine.Loyalty.UseCases.ListWallets do
   end
 
   @spec wallet_store() :: WalletLister.t()
-  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Loyalty, :wallet_store)
+  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_store)
 end

@@ -5,9 +5,9 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
 
   import Mox
 
-  alias LoyaltyEngine.Loyalty
-  alias LoyaltyEngine.Loyalty.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Loyalty.WalletStoreMock
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.WalletStoreMock
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.Members.MemberStoreMock
@@ -49,8 +49,8 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
 
     assert Members.fetch_member(member.public_id) == {:ok, member}
     assert {:ok, %{entries: [^member], total: 1}} = Members.list_members(%{})
-    assert {:ok, %{entries: [^wallet], total: 1}} = Loyalty.list_wallets(member.public_id, %{})
-    assert Loyalty.fetch_wallet(wallet.public_id) == {:ok, wallet}
+    assert {:ok, %{entries: [^wallet], total: 1}} = Ledger.list_wallets(member.public_id, %{})
+    assert Ledger.fetch_wallet(wallet.public_id) == {:ok, wallet}
   end
 
   defp count(table) do
