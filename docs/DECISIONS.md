@@ -1055,7 +1055,9 @@ plan costs `$4` a month.
 - After the first manual deployment, the `quality` workflow deploys `main` once
   its checks pass (D15), with a Fly deploy token stored as a repository secret.
 - The React client is served from a static host, not from Phoenix or Fly, and
-  reaches the API through CORS (D9).
+  reaches the API through CORS (D9). The host is an assets-only Cloudflare
+  Worker; its origin, public rather than secret, is the only one allowed and
+  is set in the `[env]` section of `fly.toml` (#48).
 
 **Reason.** Fly.io runs Phoenix releases with release commands and health
 checks, and Neon's free plan keeps the demo within Fly's allowance. Serving the
