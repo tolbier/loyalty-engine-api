@@ -566,9 +566,24 @@ This section describes only what is not built yet. Everything else is described
 in the current state above.
 
 - The ledger of section 6 joins the `Loyalty` context, so a wallet, its
-  movements, and their locks stay in one context (D19). Its balance strategy,
-  concurrency, and idempotency are not decided yet; steps 6.2 to 6.4 decide
+  movements, and their locks stay in one context (D19). It is a double-entry
+  ledger of programs, accounts, transactions, and entries, and each account
+  keeps a balance projected in the same transaction as its entries (D24). Its
+  concurrency and idempotency are not decided yet; steps 6.3 and 6.4 decide
   them.
+
+```mermaid
+flowchart LR
+  UseCase[earn, redeem, or reversal use case] -->|one call| Store[ledger store adapter]
+  Store -->|one database transaction| Tx[insert transaction]
+  Tx --> Entries[insert entries that sum to zero]
+  Entries --> Balances[update account balances]
+  Balances -->|member balance below zero| Rollback[check fails, nothing is stored]
+  Reconcile[reconciliation, step 6.10] -.->|sum of entries equals balance| Balances
+```
+
+- The API exposes each wallet's balances as JSON:API `accounts` resources, one
+  per program, instead of the wallet's `balance` attribute (D24).
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
   `RegisterMember`, opens it with `Repo.transact/1`.

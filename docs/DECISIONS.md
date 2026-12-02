@@ -1116,3 +1116,71 @@ program-scoped accounts avoid a migration when section 7 adds partners.
   which member data each partner sees.
 - Global members make the email visible across partners unless section 7
   restricts it.
+
+## D24. Keep a double-entry ledger with a balance projected on each account
+
+**Context.** Step 6.2 decides the ledger model from
+[the use cases](USE_CASES.md) and D23: several programs, each with its own
+currency, global members with one wallet and one account per program, and
+system accounts that represent the outside of the ledger. The brief allows a
+balance derived from the history or a projection kept consistent in the same
+transaction (section 4). The API lists members with their wallets and
+balances, so a balance must be cheap to read for a whole page.
+
+**Decision.**
+
+- The `Loyalty` context owns four new tables: `programs`, `accounts`,
+  `transactions`, and `entries`. They hold internal ids, which stay inside the
+  context, and public ids for the API, as members and wallets do (D16, D19).
+- A `programs` row has a name and a unique currency code. Section 6 runs with
+  one demo program, created by a migration. Section 7 adds its partner.
+- An account belongs to one program, and its currency is the program's. Its
+  kind is `member`, for the account of a wallet in a program, or a system kind:
+  `issuance`, `redemption`, and later `expiration`. A member account has a
+  wallet; a system account has none, and a program has at most one of each
+  system kind. A wallet has at most one account per program, opened on its
+  first movement in that program.
+- A transaction is one business operation: its type, `earn`, `redeem`, or
+  `reversal`, its public id, the partner's optional external reference, the
+  idempotency key of step 6.4, and, for a reversal, the transaction it
+  reverses. It has one or more entries.
+- An entry moves a non-zero signed amount, an integer, into or out of one
+  account. The entries of a transaction sum to zero per currency. Step 6.5
+  decides how the database enforces it.
+- The balance is a projection: each account has a `balance` column that the
+  adapter updates in the same database transaction as the entries it records.
+  A check constraint keeps member balances at zero or above; system balances
+  may be negative. Nothing else writes the column, and no endpoint edits a
+  balance or an entry.
+- Step 6.10 reconciles the projection: every balance equals the sum of its
+  account's entries.
+- The API replaces the wallet's `balance` attribute with an `accounts`
+  relationship to a new JSON:API `accounts` resource, with its program,
+  currency, and balance, which member and wallet documents can include. The
+  accounts of a page of wallets are read with one query, as their wallets are
+  (step 5.6). Step 6.11 implements it.
+- A member still lists their wallets as a collection (step 5.6), which holds
+  their one wallet.
+
+**Reason.** A projection makes a balance one column read, also for a page of
+members, and gives the non-negative rule to a check constraint that cannot be
+bypassed. It also gives step 6.3 a row to lock. A derived balance would keep one
+source of truth, but every read and every redemption would add up the
+history. The reconciliation keeps the projection honest. Accounts per program
+keep currencies apart, and the `programs` table avoids a migration of currency
+codes when section 7 adds partners. An `accounts` resource follows the model,
+instead of hiding several balances in one wallet attribute.
+
+**Consequences.**
+
+- `Wallet.balance`, virtual since D20, is removed when step 6.11 exposes the
+  accounts, and so is the wallet's `balance` attribute in the API. The web
+  client must show the accounts instead, in its points-ledger section.
+- Every movement updates its accounts' balances, so concurrent movements on
+  one account contend for its row. Step 6.3 decides the locking.
+- Recording entries and updating balances is one adapter operation, so a use
+  case cannot record one without the other.
+- An amount is a 64-bit integer.
+- `account` takes its double-entry meaning, which clashes with the `Accounts`
+  context of members (D19). Step 5.11 renames that context to `Members` before
+  step 6.5 creates the `accounts` table.
