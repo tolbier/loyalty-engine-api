@@ -67,9 +67,9 @@ model.
 | `member_id` | UUID | Required, unique, foreign key to the member's `public_id`, which cannot be deleted while the wallet exists; a context refers to another context's entity by its public id (D19) |
 | `inserted_at` | UTC timestamp | Set on creation |
 
-The wallet stores no balance. Its balance is derived or projected from the
-ledger of section 6, decided in step 6.2. Until then, a wallet has no movements
-and its balance is `0`.
+The wallet stores no balance. Until the ledger of section 6 records movements,
+a wallet has no movements and its balance is `0`. The planned ledger below
+keeps one balance per program in the wallet's accounts.
 
 ### Invariants
 
@@ -86,3 +86,57 @@ and its balance is `0`.
 Names and emails are trimmed before they are stored, and the email keeps the
 case in which it was entered. Members and wallets cannot be edited or deleted in
 section 5.
+
+## Planned ledger
+
+Not implemented yet. Step 6.2 decided this model
+([D24](DECISIONS.md#d24-keep-a-double-entry-ledger-with-a-balance-projected-on-each-account)),
+from [the use cases](USE_CASES.md). Step 6.5 creates the tables and their
+constraints, and steps 6.3 and 6.4 add the locking and the idempotency key.
+
+```mermaid
+erDiagram
+  PROGRAMS ||--o{ ACCOUNTS : has
+  WALLETS ||--o{ ACCOUNTS : holds
+  ACCOUNTS ||--o{ ENTRIES : receives
+  TRANSACTIONS ||--|{ ENTRIES : has
+  TRANSACTIONS |o--o| TRANSACTIONS : reverses
+  PROGRAMS {
+    bigint id PK
+    uuid public_id UK
+    text name
+    text currency UK
+  }
+  ACCOUNTS {
+    bigint id PK
+    uuid public_id UK
+    bigint program_id FK
+    text kind
+    bigint wallet_id FK
+    bigint balance
+  }
+  TRANSACTIONS {
+    bigint id PK
+    uuid public_id UK
+    text type
+    text external_reference
+    bigint reverses_id FK
+  }
+  ENTRIES {
+    bigint id PK
+    bigint transaction_id FK
+    bigint account_id FK
+    bigint amount
+  }
+```
+
+| Table | Holds | Main rules |
+| --- | --- | --- |
+| `programs` | A loyalty program and its currency | Unique currency code; one demo program in section 6 |
+| `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; member balance at zero or above |
+| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once |
+| `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
+
+An account's `balance` is a projection: the adapter that records entries
+updates it in the same database transaction, and the reconciliation of step
+6.10 checks that it equals the sum of the account's entries.

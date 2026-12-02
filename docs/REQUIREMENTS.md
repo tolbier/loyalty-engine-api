@@ -138,6 +138,10 @@ prerequisites, configuration, and startup.
 - [x] **5.10** Check the D13 test type tags by parsing each test file, so every
   test module needs its own `@moduletag` and text inside strings does not
   count.
+- [ ] **5.11** Rename the `Accounts` context to `Members`, before step 6.5
+  adds the ledger's `accounts` table (D24), so `account` keeps only its
+  double-entry meaning: modules, folders, configuration keys, Mox doubles,
+  boundaries, tests, and documentation.
 
 Acceptance: a member created through the API is persisted with a wallet and
 listed. Invalid input gets a predictable error.
@@ -149,7 +153,7 @@ listed. Invalid input gets a predictable error.
   and the ledger entries it produces. Order them by the domain knowledge each
   adds, core first, and map each to the roadmap step that implements it.
   Adjust the later steps if the order changes them.
-- [ ] **6.2** Decide the double-entry model: member and system accounts per
+- [x] **6.2** Decide the double-entry model: member and system accounts per
   program, transactions with entries that sum to zero per currency, and the
   balance strategy, derived from the entries or a transactional projection.
 - [ ] **6.3** Decide the concurrency and locking strategy.
