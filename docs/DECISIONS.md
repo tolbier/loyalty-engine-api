@@ -1180,6 +1180,7 @@ instead of hiding several balances in one wallet attribute.
   one account contend for its row. Step 6.5 decides the locking.
 - Recording entries and updating balances is one adapter operation, so a use
   case cannot record one without the other.
+- D27 revises this decision: only member accounts project their balance.
 - An amount is a 64-bit integer.
 - `account` takes its double-entry meaning, which clashes with the `Accounts`
   context of members (D19). Step 6.3 renames that context to `Members` before
@@ -1231,3 +1232,60 @@ and says what the context holds, next to `Members`.
 - The planned `programs` table starts in `Ledger` with the demo program, and
   moves to the partners context when section 7 creates it.
 - Tests that only follow the rename keep their roadmap prefix (D25).
+
+## D27. Serialize debits with a conditional update and leave system balances unprojected
+
+**Context.** Step 6.5 decides how concurrent movements keep balances
+non-negative and the ledger consistent (rule 8), with the projected balances of
+D24. Under D24, every earn of a program would also update its issuance
+account, one row shared by all the program's members, and every redemption its
+redemption account. Those movements would queue on one row per program, and
+locking a member account and a system account in different orders could
+deadlock. No business rule reads a system balance while operating: it may be
+negative, and only reports and the reconciliation use it.
+
+**Decision.**
+
+- Only member accounts keep a projected `balance` column. The balance of a
+  system account is the sum of its entries, computed when it is asked for,
+  with an index on the entries' account. This revises D24.
+- A debit of a member account is one conditional update:
+  `balance = balance - amount` only where `balance >= amount`. When no row is
+  updated, the operation returns `{:error, :insufficient_balance}` and the
+  transaction rolls back. A credit updates the balance without a condition.
+  The check constraint of D24 stays as a safety net.
+- PostgreSQL's default isolation, read committed, is enough: the update locks
+  the member account's row until the commit, and a concurrent update of the
+  same row waits and then evaluates its condition on the committed balance. No
+  `SELECT ... FOR UPDATE` and no serializable transactions are used.
+- One operation of the ledger store adapter owns the database transaction and
+  its locks: it inserts the transaction and its entries and updates the member
+  balances. It is the only writer of the balances (D7, D19), and its port
+  contract states this behavior.
+- An operation that updates several member accounts, such as an exchange,
+  updates them in ascending account id, so two operations never wait for each
+  other in a cycle.
+- A deadlock, a lock timeout, or any other unexpected database failure raises,
+  as the other adapters do (D19), and the API answers `500`. The application
+  does not retry: the client retries with its idempotency key (step 6.6).
+
+**Reason.** A conditional update checks and applies the debit in one statement,
+so no read-then-write race exists, and it locks only the member's own row:
+concurrent operations wait only for operations on the same account, which is
+the case that must be serialized. Leaving system balances unprojected removes
+the shared rows of each program, and with them the queue and the lock-order
+risk, at the cost of a sum when a report or the reconciliation asks for one,
+which needs exact sums anyway.
+
+**Consequences.**
+
+- Earns of different members of one program run in parallel.
+- Step 6.7 creates the `balance` column only for member accounts, with the
+  check constraint, and the index on the entries' account.
+- If a report needs system balances faster than a sum, a job can materialize
+  them asynchronously, accepting a delay, in section 8 with durable jobs. It
+  must not skip entries whose transactions commit out of id order, for example
+  by processing only entries older than a margin or by marking processed
+  entries.
+- Step 6.11 verifies concurrent redemptions, and step 6.12 reconciles member
+  balances with their entries.

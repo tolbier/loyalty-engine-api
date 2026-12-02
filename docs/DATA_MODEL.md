@@ -133,10 +133,12 @@ erDiagram
 | Table | Holds | Main rules |
 | --- | --- | --- |
 | `programs` | A loyalty program and its currency | Unique currency code; one demo program in section 6 |
-| `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; member balance at zero or above |
+| `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
 | `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
 
-An account's `balance` is a projection: the adapter that records entries
-updates it in the same database transaction, and the reconciliation of step
-6.12 checks that it equals the sum of the account's entries.
+A member account's `balance` is a projection: the adapter that records entries
+updates it in the same database transaction, a debit applies only where the
+balance covers it, and the reconciliation of step 6.12 checks that it equals
+the sum of the account's entries. A system account has no `balance` column; its
+balance is the sum of its entries (D27).
