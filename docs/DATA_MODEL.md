@@ -68,7 +68,7 @@ model.
 | `inserted_at` | UTC timestamp | Set on creation |
 
 The wallet stores no balance. Its balance is derived or projected from the
-ledger of section 6, decided in step 6.1. Until then, a wallet has no movements
+ledger of section 6, decided in step 6.2. Until then, a wallet has no movements
 and its balance is `0`.
 
 ### Invariants

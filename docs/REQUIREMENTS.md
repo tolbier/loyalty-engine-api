@@ -144,7 +144,7 @@ listed. Invalid input gets a predictable error.
 
 ### 6. Build the points ledger
 
-- [ ] **6.1** Define the actors and the use cases of the loyalty domain in
+- [x] **6.1** Define the actors and the use cases of the loyalty domain in
   `docs/USE_CASES.md`: for each one, its actor, flow, business rules, errors,
   and the ledger entries it produces. Order them by the domain knowledge each
   adds, core first, and map each to the roadmap step that implements it.
@@ -174,8 +174,9 @@ through the domain and the API, and the ledger reconciles.
 
 ### 7. Serve partners
 
-- [ ] **7.1** Decide how partners and their programs own members and accounts,
-  how a partner authenticates with API keys, how the API is versioned, and the
+- [ ] **7.1** Decide how partners and their programs own their accounts and
+  refer to global members by customer reference, how a partner authenticates
+  with API keys, how the API is versioned, and the
   visibility of member emails.
 - [ ] **7.2** Add partners and programs, scoping every query and operation to
   the authenticated partner.

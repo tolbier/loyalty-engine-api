@@ -128,7 +128,7 @@ some of its contracts do not, and several topics belong to later roadmap steps.
 | Topic | When it is decided |
 | --- | --- |
 | Identifiers, pagination, and error details | Step 5.1 |
-| Balance, locking, and idempotency | Steps 6.1 to 6.3 |
+| Balance, locking, and idempotency | Steps 6.2 to 6.4 |
 | Releases, backups, and recovery | Before deployment |
 
 The guide uses `/health` and `/ready`, while the brief requires
@@ -393,7 +393,7 @@ is no frontend client planned.
 - Allowed origins may use `GET` and `POST`, send the `Accept` and
   `Content-Type` headers, and make `OPTIONS` preflight requests.
 - Browser credentials, such as cookies, are not allowed.
-- Step 6.3 decides the idempotency key header, which must then be added to the
+- Step 6.4 decides the idempotency key header, which must then be added to the
   allowed headers.
 
 Step 3.2 implemented it as follows:
@@ -719,7 +719,7 @@ context limits and who owns a transaction across contexts.
   - `list(page)`, `fetch(public_id)`, and `fetch_wallet(member_public_id)`.
 - Pure rules validate the name and email and return domain errors per field;
   the database also enforces uniqueness, presence, and length.
-- The wallet stores no balance. Until step 6.1 decides the balance strategy, a
+- The wallet stores no balance. Until step 6.2 decides the balance strategy, a
   wallet has no movements and its balance is `0`.
 - The ledger of section 6 is a separate context with its own tables, which
   refers to wallets by id. If it needs locks, it locks its own rows.
@@ -1073,3 +1073,46 @@ independent of the API's cold starts.
   data is fictitious, are not part of this deployment yet.
 - `LoyaltyEngine.Release` is verified by the deployment, not by the test suite,
   because the test database runs in the manual sandbox.
+
+## D23. Define the use cases before the ledger model
+
+**Context.** Section 6 builds the points ledger. The project aims at
+multi-partner loyalty platforms, where partners run programs with their own
+currencies and members collect points of several programs. The model of
+accounts and entries depends on the operations it must support and on who
+performs them, so step 6.1 defines them first in
+[the use cases](USE_CASES.md).
+
+**Decision.**
+
+- The use cases are ordered by the domain knowledge each adds, core first:
+  earn, balances and history, redeem, reversal, and reconciliation in section
+  6, then partners, webhooks, expiration, exchange, settlement, and real-time
+  updates.
+- The model supports several partners and programs from the start, each
+  program with its own currency. Section 6 runs with one demo program.
+- A member is global to the platform and has one wallet, with one account per
+  program. Partners refer to members by their own customer references.
+- A reversal is a compensating transaction, and reversing an earn whose points
+  were already spent is rejected, so a member account never becomes negative.
+- An earn or a redemption can carry an optional external reference of the
+  partner, separate from the idempotency key.
+- The expiration rule, per earned lot or global, is left to step 9.1, and the
+  model of section 6 must not prevent expiration per lot.
+
+**Reason.** Deciding the operations first keeps the model driven by the domain
+instead of by its tables. One wallet with an account per program keeps the
+current member and wallet model, makes an exchange a movement inside one
+wallet, and matches platforms where a person holds several loyalty currencies.
+Running section 6 with one demo program delivers the core ledger sooner, while
+program-scoped accounts avoid a migration when section 7 adds partners.
+
+**Consequences.**
+
+- Step 6.2 decides the double-entry model and the balance strategy from these
+  use cases, and whether the wallet API of step 5.6 keeps listing several
+  wallets per member.
+- Section 7 must link partner customer references to global members, and decide
+  which member data each partner sees.
+- Global members make the email visible across partners unless section 7
+  restricts it.
