@@ -10,8 +10,11 @@ The `members` and `wallets` tables exist since step 5.2. The `Members` context
 owns members, the `Ledger` context owns wallets, and registering a member opens
 their wallet in the same transaction (D19). Since step 5.3, the domain lists
 members by page and fetches a member by public id. Since step 5.6, it lists a
-member's wallets and fetches a wallet by its own public id. The
-`Health` capability does not persist data.
+member's wallets and fetches a wallet by its own public id. Since step 6.7,
+the `programs`, `accounts`, `transactions`, and `entries` tables of the ledger
+exist with their constraints, and the demo program with its system accounts;
+no operation records movements yet. The `Health` capability does not persist
+data.
 
 ## Members and wallets
 
@@ -87,12 +90,15 @@ Names and emails are trimmed before they are stored, and the email keeps the
 case in which it was entered. Members and wallets cannot be edited or deleted in
 section 5.
 
-## Planned ledger
+## Ledger
 
-Not implemented yet. Step 6.2 decided this model
+Step 6.2 decided this model
 ([D24](DECISIONS.md#d24-keep-a-double-entry-ledger-with-a-balance-projected-on-each-account)),
-from [the use cases](USE_CASES.md). Step 6.7 creates the tables and their
-constraints, and steps 6.5 and 6.6 add the locking and the idempotency key.
+from [the use cases](USE_CASES.md), and steps 6.5 and 6.6 the locking and the
+idempotency key (D27, D28). Since step 6.7 the tables, their constraints, and
+the demo program exist, with the `Ledger.Program`, `Ledger.Account`,
+`Ledger.Transaction`, and `Ledger.Entry` schemas. The operations that record
+movements are planned from step 6.8.
 
 ```mermaid
 erDiagram
@@ -138,6 +144,26 @@ erDiagram
 | `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
 | `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a unique idempotency key with the request's fingerprint, kept forever (D28) |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
+
+An entry's currency is its account's program currency; entries store no
+currency of their own. The demo program, `DEMO`, and its `issuance` and
+`redemption` accounts are created by a migration.
+
+### Ledger invariants
+
+| Rule | Application | Database |
+| --- | --- | --- |
+| A currency code is 2 to 10 capital letters or digits, unique | — | Check `programs_currency_format`, unique index |
+| A member account has a wallet and a balance; a system account has neither | — | Checks `accounts_member_wallet` and `accounts_member_balance` |
+| A member balance is never negative | Planned: the conditional debit of D27 | Check `accounts_balance_not_negative` |
+| One member account per wallet and program; one system account per program and kind | — | Partial unique indexes `accounts_member_program_index` and `accounts_system_kind_index` |
+| A transaction's type is `earn`, `redeem`, or `reversal`; only a reversal refers to a reversed transaction | `Transaction.record_changeset/1` | Checks `transactions_type` and `transactions_reversal` |
+| A transaction is reversed at most once | `unique_constraint(:reverses_id)` | Unique index on `reverses_id` |
+| An idempotency key is 1 to 255 printable ASCII characters and is used once | `Transaction.record_changeset/1` | Check `transactions_idempotency_key_format`, unique index |
+| A request fingerprint is a SHA-256 hash | `Transaction.record_changeset/1` | Check `transactions_request_fingerprint_length` |
+| An entry's amount is a non-zero integer | `Entry.record_changeset/2` | Check `entries_amount_not_zero` |
+| A transaction has entries, and they sum to zero per currency | `Transaction.record_changeset/1`, with each entry's currency | Deferred constraint triggers `transactions_balanced` and `entries_balanced`, checked at commit |
+| Transactions and entries are never updated, deleted, or truncated | — | Triggers `transactions_immutable`, `entries_immutable`, and their `_not_truncated` triggers |
 
 A member account's `balance` is a projection: the adapter that records entries
 updates it in the same database transaction, a debit applies only where the

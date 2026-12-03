@@ -19,6 +19,27 @@ defmodule LoyaltyEngine.SqlConstraints do
     code
   end
 
+  @doc """
+  Runs `fun` in a savepoint, then checks the deferred constraints at once, as a
+  commit would, and returns the PostgreSQL error code, or `:accepted`.
+  """
+  def error_code_at_commit(fun) do
+    result =
+      Repo.transaction(fn ->
+        fun.()
+
+        case Repo.query("SET CONSTRAINTS ALL IMMEDIATE") do
+          {:ok, _result} -> :accepted
+          {:error, error} -> Repo.rollback(error)
+        end
+      end)
+
+    case result do
+      {:ok, :accepted} -> :accepted
+      {:error, %Postgrex.Error{postgres: %{code: code}}} -> code
+    end
+  end
+
   def count(table) do
     %{rows: [[count]]} = Repo.query!("SELECT count(*) FROM #{table}")
     count
@@ -34,5 +55,61 @@ defmodule LoyaltyEngine.SqlConstraints do
       )
 
     Ecto.UUID.load!(public_id)
+  end
+
+  def insert_wallet!(member_id) do
+    one!(
+      "INSERT INTO wallets (public_id, member_id, inserted_at) " <>
+        "VALUES (gen_random_uuid(), $1, now()) RETURNING id",
+      [Ecto.UUID.dump!(member_id)]
+    )
+  end
+
+  def insert_program!(currency) do
+    one!(
+      "INSERT INTO programs (public_id, name, currency, inserted_at) " <>
+        "VALUES (gen_random_uuid(), 'Program', $1, now()) RETURNING id",
+      [currency]
+    )
+  end
+
+  def insert_member_account!(program_id, wallet_id, balance \\ 0) do
+    one!(
+      "INSERT INTO accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
+        "VALUES (gen_random_uuid(), $1, 'member', $2, $3, now(), now()) RETURNING id",
+      [program_id, wallet_id, balance]
+    )
+  end
+
+  def insert_system_account!(program_id, kind) do
+    one!(
+      "INSERT INTO accounts (public_id, program_id, kind, inserted_at, updated_at) " <>
+        "VALUES (gen_random_uuid(), $1, $2, now(), now()) RETURNING id",
+      [program_id, kind]
+    )
+  end
+
+  @insert_transaction "INSERT INTO transactions " <>
+                        "(public_id, type, idempotency_key, request_fingerprint, reverses_id, inserted_at) " <>
+                        "VALUES (gen_random_uuid(), $1, $2, $3, $4, now()) RETURNING id"
+
+  def insert_transaction_sql, do: @insert_transaction
+
+  def insert_transaction!(key, type \\ "earn", reverses_id \\ nil) do
+    one!(@insert_transaction, [type, key, :crypto.hash(:sha256, key), reverses_id])
+  end
+
+  @insert_entry "INSERT INTO entries (transaction_id, account_id, amount, inserted_at) " <>
+                  "VALUES ($1, $2, $3, now()) RETURNING id"
+
+  def insert_entry_sql, do: @insert_entry
+
+  def insert_entry!(transaction_id, account_id, amount) do
+    one!(@insert_entry, [transaction_id, account_id, amount])
+  end
+
+  defp one!(sql, params) do
+    %{rows: [[value]]} = Repo.query!(sql, params)
+    value
   end
 end
