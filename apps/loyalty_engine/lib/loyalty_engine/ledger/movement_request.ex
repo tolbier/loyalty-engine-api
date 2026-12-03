@@ -1,11 +1,12 @@
-defmodule LoyaltyEngine.Ledger.EarnRequest do
+defmodule LoyaltyEngine.Ledger.MovementRequest do
   @moduledoc """
-  A validated request to earn points: the wallet, the program's currency, a
-  positive integer amount, an optional external reference, and the client's
-  idempotency key (D28).
+  A validated request to move points between a member's account and a system
+  account of a program: an `:earn` or a `:redeem`. It has the wallet, the
+  program's currency, a positive integer amount, an optional external
+  reference, and the client's idempotency key (D28).
 
-  Validation adds the request's fingerprint, a SHA-256 hash of every parameter
-  except the key, so a retry with the same key can be told apart from the same
+  Validation adds the request's fingerprint, a SHA-256 hash of the type and
+  every parameter except the key, so a retry with the same key can be told apart from the same
   key reused for another request. The fingerprint is stored forever, so it
   hashes an explicit encoding of the parameters, independent of the runtime.
   """
@@ -16,7 +17,11 @@ defmodule LoyaltyEngine.Ledger.EarnRequest do
 
   alias LoyaltyEngine.Ledger.Transaction
 
+  @typedoc "The kind of movement."
+  @type type :: :earn | :redeem
+
   @type t :: %__MODULE__{
+          type: type(),
           wallet_id: String.t(),
           currency: String.t(),
           amount: pos_integer(),
@@ -38,6 +43,7 @@ defmodule LoyaltyEngine.Ledger.EarnRequest do
 
   @primary_key false
   embedded_schema do
+    field :type, Ecto.Enum, values: [:earn, :redeem]
     field :wallet_id, :string
     field :currency, :string
     field :amount, :integer
@@ -47,14 +53,14 @@ defmodule LoyaltyEngine.Ledger.EarnRequest do
   end
 
   @doc """
-  Validates the attributes of an earn and returns the request with its
-  fingerprint. Input that is not a map is treated as empty.
+  Validates the attributes of a movement of the given type and returns the
+  request with its fingerprint. Input that is not a map is treated as empty.
   """
-  @spec validate(term()) :: {:ok, t()} | {:error, errors()}
-  def validate(attrs) do
+  @spec validate(type(), term()) :: {:ok, t()} | {:error, errors()}
+  def validate(type, attrs) when type in [:earn, :redeem] do
     attrs = if is_map(attrs), do: attrs, else: %{}
 
-    %__MODULE__{}
+    %__MODULE__{type: type}
     |> cast(attrs, @required ++ [:external_reference])
     |> update_change(:wallet_id, &normalize_uuid/1)
     |> validate_required(@required)
@@ -67,6 +73,25 @@ defmodule LoyaltyEngine.Ledger.EarnRequest do
       {:error, changeset} -> {:error, error_codes(changeset)}
     end
   end
+
+  @doc """
+  Validates a movement for a use case. A wallet id that is not a UUID cannot
+  belong to a wallet, so it is reported as not found without a lookup.
+  """
+  @spec parse(type(), term()) ::
+          {:ok, t()} | {:error, {:invalid, errors()} | :wallet_not_found}
+  def parse(type, attrs) do
+    with {:ok, request} <- validate(type, attrs) |> invalid_on_error(),
+         {:ok, _uuid} <- Ecto.UUID.cast(request.wallet_id) |> not_found_on_error() do
+      {:ok, request}
+    end
+  end
+
+  defp invalid_on_error({:error, errors}), do: {:error, {:invalid, errors}}
+  defp invalid_on_error(ok), do: ok
+
+  defp not_found_on_error(:error), do: {:error, :wallet_not_found}
+  defp not_found_on_error(ok), do: ok
 
   # A UUID is compared in lowercase, so it fingerprints alike in any case. Any
   # other id is kept, and its wallet is not found.
@@ -81,7 +106,7 @@ defmodule LoyaltyEngine.Ledger.EarnRequest do
   # alike, and a missing external reference differs from any value.
   defp fingerprint(request) do
     [
-      "earn",
+      Atom.to_string(request.type),
       request.wallet_id,
       request.currency,
       Integer.to_string(request.amount),

@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.OpenWallet
+  alias LoyaltyEngine.Ledger.UseCases.RedeemPoints
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The wallets of a page, their total number, and the page."
@@ -34,6 +35,17 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec earn_points(term()) :: {:ok, Transaction.t()} | {:error, EarnPoints.error()}
   defdelegate earn_points(attrs), to: EarnPoints, as: :call
+
+  @doc """
+  Redeems points of a wallet in the program of the given currency, with the
+  same attributes as `earn_points/1`. It records the transaction, its entries,
+  and the debit together, or nothing; it returns
+  `{:error, :insufficient_balance}` when the balance does not cover the amount,
+  and never makes it negative. A retry with the same key and request returns
+  the original transaction and redeems nothing (D28).
+  """
+  @spec redeem_points(term()) :: {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
+  defdelegate redeem_points(attrs), to: RedeemPoints, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}

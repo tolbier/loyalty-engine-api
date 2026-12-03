@@ -1,43 +1,59 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`
-  port. It is the only writer of member balances (D27).
+  and `PointsRedeemer` ports. It is the only writer of member balances (D27).
 
-  Each operation runs in one database transaction. It inserts the transaction
-  row first, with `ON CONFLICT DO NOTHING` on the idempotency key, so a
-  concurrent request with the same key waits for the first one and then finds
-  it (D28). The database checks at commit that the entries sum to zero.
+  Each operation runs in one database transaction. It opens the member's
+  account in the program when it does not exist, then inserts the transaction
+  row, with `ON CONFLICT DO NOTHING` on the idempotency key, so a concurrent
+  request with the same key waits for the first one and then finds it (D28).
+  Only a newly inserted transaction gets its entries and changes the member
+  balance: a credit for an earn, and for a redemption a conditional debit that
+  rolls everything back when the balance does not cover it (D27). The database
+  checks at commit that the entries sum to zero.
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.PointsEarner
+  @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
 
   import Ecto.Query, only: [from: 2]
 
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger.Account
-  alias LoyaltyEngine.Ledger.EarnRequest
+  alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.PointsEarner
+  alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.Wallet
 
   @impl true
-  @spec earn(EarnRequest.t()) :: {:ok, Transaction.t()} | {:error, PointsEarner.error()}
-  def earn(%EarnRequest{} = request) do
+  @spec earn(MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, PointsEarner.error()}
+  def earn(%MovementRequest{type: :earn} = request), do: move(request, :issuance)
+
+  @impl true
+  @spec redeem(MovementRequest.t()) ::
+          {:ok, Transaction.t()} | {:error, PointsRedeemer.error()}
+  def redeem(%MovementRequest{type: :redeem} = request), do: move(request, :redemption)
+
+  # An earn moves points from the system account into the member account; a
+  # redemption, from the member account into the system account.
+  defp move(request, system_kind) do
     Repo.transact(fn ->
       with {:ok, wallet_id} <- wallet_id(request.wallet_id),
-           {:ok, program_id, issuance_id} <- program_with_issuance(request.currency) do
-        record_earn(request, wallet_id, program_id, issuance_id)
+           {:ok, program_id, system_account_id} <-
+             program_with_account(request.currency, system_kind) do
+        record_movement(request, wallet_id, program_id, system_account_id)
       end
     end)
   end
 
-  defp record_earn(request, wallet_id, program_id, issuance_id) do
+  defp record_movement(request, wallet_id, program_id, system_account_id) do
     member_account_id = open_member_account(wallet_id, program_id)
 
     request
-    |> earn_changeset(issuance_id, member_account_id)
-    |> record(fn -> credit(member_account_id, request.amount) end)
+    |> movement_changeset(system_account_id, member_account_id)
+    |> record(fn -> change_balance(request, member_account_id) end)
   end
 
   defp wallet_id(public_id) do
@@ -47,24 +63,25 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     end
   end
 
-  # A program has an issuance account from its creation; one without it is a
-  # broken setup, so it raises.
-  defp program_with_issuance(currency) do
+  # A program has its system accounts from its creation; one without the
+  # account an operation needs is a broken setup, so it raises.
+  defp program_with_account(currency, kind) do
     query =
       from p in Program,
         where: p.currency == ^currency,
         left_join: a in Account,
-        on: a.program_id == p.id and a.kind == :issuance,
+        on: a.program_id == p.id and a.kind == ^kind,
         select: {p.id, a.id}
 
     case Repo.one(query) do
       nil -> {:error, :program_not_found}
-      {program_id, issuance_id} when is_integer(issuance_id) -> {:ok, program_id, issuance_id}
+      {program_id, account_id} when is_integer(account_id) -> {:ok, program_id, account_id}
     end
   end
 
-  # Opens the account on the member's first movement in the program. A
-  # concurrent opening waits on the unique index and then reuses the row.
+  # Opens the account on the member's first movement in the program; a failed
+  # movement rolls the opening back. A concurrent opening waits on the unique
+  # index and then reuses the row.
   defp open_member_account(wallet_id, program_id) do
     Repo.insert!(
       %Account{kind: :member, wallet_id: wallet_id, program_id: program_id, balance: 0},
@@ -79,23 +96,28 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     )
   end
 
-  defp earn_changeset(request, issuance_id, member_account_id) do
+  defp movement_changeset(request, system_account_id, member_account_id) do
+    member_amount = member_amount(request)
+
     Transaction.record_changeset(%{
-      type: :earn,
+      type: request.type,
       external_reference: request.external_reference,
       idempotency_key: request.idempotency_key,
       request_fingerprint: request.request_fingerprint,
       entries: [
-        %{account_id: issuance_id, currency: request.currency, amount: -request.amount},
-        %{account_id: member_account_id, currency: request.currency, amount: request.amount}
+        %{account_id: system_account_id, currency: request.currency, amount: -member_amount},
+        %{account_id: member_account_id, currency: request.currency, amount: member_amount}
       ]
     })
   end
 
-  # Inserts the transaction, its entries, and the balance updates, or returns
+  defp member_amount(%MovementRequest{type: :earn, amount: amount}), do: amount
+  defp member_amount(%MovementRequest{type: :redeem, amount: amount}), do: -amount
+
+  # Inserts the transaction, its entries, and the balance change, or returns
   # the transaction already recorded under the key. The domain validated the
   # request, so an invalid changeset is a bug and raises.
-  defp record(changeset, update_balances) do
+  defp record(changeset, change_balance) do
     entries = Ecto.Changeset.get_assoc(changeset, :entries)
 
     inserted =
@@ -104,16 +126,19 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       |> Repo.insert!(on_conflict: :nothing, conflict_target: :idempotency_key)
 
     case inserted do
-      %Transaction{id: nil} ->
-        recorded(changeset)
-
-      %Transaction{id: id} = transaction ->
-        entries =
-          Enum.map(entries, &Repo.insert!(Ecto.Changeset.put_change(&1, :transaction_id, id)))
-
-        update_balances.()
-        {:ok, %{transaction | entries: entries}}
+      %Transaction{id: nil} -> recorded(changeset)
+      %Transaction{} = transaction -> record_entries(transaction, entries, change_balance)
     end
+  end
+
+  defp record_entries(transaction, entries, change_balance) do
+    entries =
+      Enum.map(
+        entries,
+        &Repo.insert!(Ecto.Changeset.put_change(&1, :transaction_id, transaction.id))
+      )
+
+    with :ok <- change_balance.(), do: {:ok, %{transaction | entries: entries}}
   end
 
   defp recorded(changeset) do
@@ -128,13 +153,23 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     end
   end
 
-  defp credit(account_id, amount) do
-    {1, _} =
-      Repo.update_all(from(a in Account, where: a.id == ^account_id),
-        inc: [balance: amount],
-        set: [updated_at: DateTime.utc_now()]
-      )
-
+  defp change_balance(%MovementRequest{type: :earn, amount: amount}, account_id) do
+    {1, _} = update_balance(from(a in Account, where: a.id == ^account_id), amount)
     :ok
+  end
+
+  # One conditional update checks and applies the debit, and locks the row
+  # until the commit, so concurrent debits never overdraw it (D27).
+  defp change_balance(%MovementRequest{type: :redeem, amount: amount}, account_id) do
+    query = from a in Account, where: a.id == ^account_id and a.balance >= ^amount
+
+    case update_balance(query, -amount) do
+      {1, _} -> :ok
+      {0, _} -> {:error, :insufficient_balance}
+    end
+  end
+
+  defp update_balance(query, amount) do
+    Repo.update_all(query, inc: [balance: amount], set: [updated_at: DateTime.utc_now()])
   end
 end

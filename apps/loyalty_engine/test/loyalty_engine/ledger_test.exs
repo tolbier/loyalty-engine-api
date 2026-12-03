@@ -7,8 +7,8 @@ defmodule LoyaltyEngine.LedgerTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
-  alias LoyaltyEngine.Ledger.EarnRequest
   alias LoyaltyEngine.Ledger.LedgerStoreMock
+  alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.Ledger.WalletStoreMock
@@ -92,7 +92,7 @@ defmodule LoyaltyEngine.LedgerTest do
     test "[RM_6_8] earns through the configured store with the validated request", %{attrs: attrs} do
       transaction = %Transaction{type: :earn}
 
-      expect(LedgerStoreMock, :earn, fn %EarnRequest{} = request ->
+      expect(LedgerStoreMock, :earn, fn %MovementRequest{} = request ->
         assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
         assert request.amount == 100
         assert byte_size(request.request_fingerprint) == 32
@@ -116,6 +116,44 @@ defmodule LoyaltyEngine.LedgerTest do
       expect(LedgerStoreMock, :earn, fn _request -> {:error, :idempotency_key_reused} end)
 
       assert Ledger.earn_points(attrs) == {:error, :idempotency_key_reused}
+    end
+  end
+
+  describe "redeem_points/1" do
+    setup do
+      %{
+        attrs: %{
+          wallet_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
+          currency: "DEMO",
+          amount: 30,
+          idempotency_key: "discount-7"
+        }
+      }
+    end
+
+    test "[RM_6_9] redeems through the configured store with the validated request",
+         %{attrs: attrs} do
+      transaction = %Transaction{type: :redeem}
+
+      expect(LedgerStoreMock, :redeem, fn %MovementRequest{type: :redeem, amount: 30} ->
+        {:ok, transaction}
+      end)
+
+      assert Ledger.redeem_points(attrs) == {:ok, transaction}
+    end
+
+    test "[RM_6_9] rejects an invalid request or a wallet id that is not a UUID, without the store",
+         %{attrs: attrs} do
+      assert Ledger.redeem_points(%{attrs | amount: -1}) ==
+               {:error, {:invalid, %{amount: :not_positive}}}
+
+      assert Ledger.redeem_points(%{attrs | wallet_id: "42"}) == {:error, :wallet_not_found}
+    end
+
+    test "[RM_6_9] passes on an insufficient balance", %{attrs: attrs} do
+      expect(LedgerStoreMock, :redeem, fn _request -> {:error, :insufficient_balance} end)
+
+      assert Ledger.redeem_points(attrs) == {:error, :insufficient_balance}
     end
   end
 end

@@ -15,8 +15,9 @@ The domain has two contexts, and each owns its tables:
 
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
-with its system accounts. Since step 6.8 the domain earns points; redemptions
-and reversals are planned. The `Health` capability does not persist data.
+with its system accounts. Since steps 6.8 and 6.9 the domain earns and
+redeems points; reversals are planned. The `Health` capability does not
+persist data.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
@@ -143,7 +144,7 @@ currency of their own. The demo program, `DEMO`, and its `issuance` and
 | A public id identifies one wallet, program, account, or transaction | The application or the database generates a UUID | Unique index on `public_id` |
 | A currency code is 2 to 10 capital letters or digits, unique | — | Check `programs_currency_format`, unique index |
 | A member account has a wallet and a balance; a system account has neither | — | Checks `accounts_member_wallet` and `accounts_member_balance` |
-| A member balance is never negative | Planned: the conditional debit of D27 | Check `accounts_balance_not_negative` |
+| A member balance is never negative | The conditional debit of D27, since step 6.9 | Check `accounts_balance_not_negative` |
 | One member account per wallet and program; one system account per program and kind | — | Partial unique indexes `accounts_member_program_index` and `accounts_system_kind_index` |
 | A transaction's type is `earn`, `redeem`, or `reversal`; only a reversal refers to a reversed transaction | `Transaction.record_changeset/1` | Checks `transactions_type` and `transactions_reversal` |
 | A transaction is reversed at most once | `unique_constraint(:reverses_id)` | Unique index on `reverses_id` |
@@ -160,6 +161,27 @@ the sum of the account's entries. A system account has no `balance` column; its
 balance is the sum of its entries (D27).
 
 Wallets cannot be edited or deleted yet.
+
+### Movement request
+
+`Ledger.MovementRequest` is not a table: it is the validated request of an
+earn or a redemption, built in memory before the store records it (D30, D31).
+Its key and fingerprint are stored in the transaction.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `type` | `:earn` or `:redeem` | Set by the use case |
+| `wallet_id` | UUID | Required; the wallet's public id, compared in lowercase; an id that is not a UUID is reported as `wallet_not_found` |
+| `currency` | text | Required; the program's currency code |
+| `amount` | integer | Required, greater than zero |
+| `external_reference` | text | Optional, at most 255 characters; stored in the transaction |
+| `idempotency_key` | text | Required, 1 to 255 printable ASCII characters; stored in the transaction |
+| `request_fingerprint` | 32 bytes | Computed: SHA-256 of the type, the wallet, the currency, the amount, and the external reference, each prefixed by its byte size; stored in the transaction |
+
+The fingerprint leaves the key out, so a retry with the same request matches,
+and it includes the type, so an earn and a redemption with the same
+parameters never do. Its encoding must not change: stored fingerprints are
+compared with new ones forever.
 
 ## Across contexts
 

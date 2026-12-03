@@ -1,0 +1,26 @@
+defmodule LoyaltyEngine.Ledger.UseCases.RedeemPoints do
+  @moduledoc """
+  Use case that redeems points of a member's wallet in a program. It validates
+  the request and leaves the atomic, idempotent debit to the store, which
+  rejects it when the balance does not cover it (D27, D28, D31).
+  """
+
+  alias LoyaltyEngine.Infrastructure.Config
+  alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
+  alias LoyaltyEngine.Ledger.Transaction
+
+  @typedoc "Why a redemption fails."
+  @type error :: {:invalid, MovementRequest.errors()} | PointsRedeemer.error()
+
+  @doc "Redeems through the `ledger_store` configured for `LoyaltyEngine.Ledger`."
+  @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
+  def call(attrs) do
+    with {:ok, request} <- MovementRequest.parse(:redeem, attrs) do
+      ledger_store().redeem(request)
+    end
+  end
+
+  @spec ledger_store() :: PointsRedeemer.t()
+  defp ledger_store, do: Config.fetch!(LoyaltyEngine.Ledger, :ledger_store)
+end

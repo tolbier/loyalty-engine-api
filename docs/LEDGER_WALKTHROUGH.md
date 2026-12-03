@@ -5,9 +5,9 @@ step, and shows which rows of [the data model](DATA_MODEL.md) each step reads,
 inserts, or updates. [The use cases](USE_CASES.md) define what each operation
 does and why; this document shows how the tables change.
 
-Registration and the earn exist today in the domain, with retries of the
-same earn. The other operations are planned for steps 6.9 to 6.13, so their
-rows show the intended result, and the API endpoints come in step 6.13.
+Registration, the earn, and the redemption exist today in the domain, with
+their retries. The other operations are planned for steps 6.10 to 6.13, so
+their rows show the intended result, and the API endpoints come in step 6.13.
 
 ## The pieces
 
@@ -164,7 +164,8 @@ answer would be `422 idempotency_key_reused`.
 
 ## Step 4. Redeem 30 points
 
-Planned for step 6.9. Ada spends 30 DEMO on a discount.
+Implemented in the domain since step 6.9, as `Ledger.redeem_points/1`. Ada
+spends 30 DEMO on a discount.
 
 1. Insert the transaction and two entries: −30 from Ada's account, +30 into
    `redemption`.

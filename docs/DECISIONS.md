@@ -1432,3 +1432,46 @@ key, as D28 requires.
 - Redemptions and reversals of steps 6.9 and 6.10 add their own operations to
   the same adapter and reuse its recording of transactions.
 - Step 6.11 verifies concurrent retries with the same key against PostgreSQL.
+
+## D31. Redeem through the same store operation as the earn
+
+**Context.** Step 6.9 implements the redemption of use case 3, with the
+conditional debit of D27 and the idempotency of D28. It takes the same
+parameters as the earn of D30 and records the same shape of transaction, in
+the opposite direction.
+
+**Decision.**
+
+- `Ledger.redeem_points/1` takes the same attributes as `earn_points/1`, and
+  returns, besides the earn's errors, `{:error, :insufficient_balance}`.
+- `EarnRequest` becomes `MovementRequest`, with a `type` of `:earn` or
+  `:redeem`. The type is part of the fingerprint, so an earn and a redemption
+  with the same parameters never match. `MovementRequest.parse/2` validates a
+  request for both use cases, including the wallet id that is not a UUID.
+- A new `PointsRedeemer` port, also implemented by `LedgerStore`, offers
+  `redeem/1`. The adapter records both movements with one function: it differs
+  only in the system account, `issuance` or `redemption`, the sign of the
+  entries, and the balance change.
+- A redemption debits with
+  `UPDATE accounts SET balance = balance - amount WHERE id = ? AND balance >= amount`.
+  When no row is updated, the operation returns
+  `{:error, :insufficient_balance}` and `Repo.transact/1` rolls back the
+  transaction, its entries, and any account it opened.
+- A redemption opens the member account when it is missing, as the earn does,
+  so the idempotency key is checked before the balance: a reused key is
+  reported as reused even in a program where the member has no points. The
+  account then has a zero balance, the debit fails, and the rollback removes
+  it.
+
+**Reason.** One recording path for both movements keeps the atomicity and the
+idempotency in one place, which the reversals of step 6.10 can reuse. Checking
+the key before the balance keeps the answer to a retry independent of the
+balance at the time of the retry.
+
+**Consequences.**
+
+- A retry of a redemption whose balance has since been spent still returns the
+  original transaction, because the key is found before the debit.
+- Step 6.11 verifies concurrent redemptions of the same account against
+  PostgreSQL.
+- Step 6.13 maps `insufficient_balance` to an API error.
