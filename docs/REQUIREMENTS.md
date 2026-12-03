@@ -195,6 +195,8 @@ listed. Invalid input gets a predictable error.
   member registration never fails on insert.
 - [x] **6.23** Configure one adapter key and one Mox double per port in
   Ledger and Members, so each use case depends only on its port (D38).
+- [ ] **6.24** Organize the HTTP request files by use case: one folder per
+  context and capability and one file per use case with all its scenarios.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
