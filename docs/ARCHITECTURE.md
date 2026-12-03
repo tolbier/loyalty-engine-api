@@ -311,7 +311,7 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # fingerprint (D30, D31)
     reversal_request.ex       # validated reversal and its fingerprint (D32)
     discrepancy.ex            # what the reconciliation reports (D34)
-    request_fields.ex         # error codes and fingerprint encoding
+    request_fields.ex         # parse rule, error codes, and fingerprint
     use_cases/
       earn_points.ex
       redeem_points.ex

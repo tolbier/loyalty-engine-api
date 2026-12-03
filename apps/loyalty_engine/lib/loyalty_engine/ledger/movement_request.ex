@@ -92,18 +92,8 @@ defmodule LoyaltyEngine.Ledger.MovementRequest do
   """
   @spec parse(type(), term()) ::
           {:ok, t()} | {:error, {:invalid, errors()} | :wallet_not_found}
-  def parse(type, attrs) do
-    with {:ok, request} <- validate(type, attrs) |> invalid_on_error(),
-         {:ok, _uuid} <- Ecto.UUID.cast(request.wallet_id) |> not_found_on_error() do
-      {:ok, request}
-    end
-  end
-
-  defp invalid_on_error({:error, errors}), do: {:error, {:invalid, errors}}
-  defp invalid_on_error(ok), do: ok
-
-  defp not_found_on_error(:error), do: {:error, :wallet_not_found}
-  defp not_found_on_error(ok), do: ok
+  def parse(type, attrs),
+    do: type |> validate(attrs) |> RequestFields.parse(:wallet_id, :wallet_not_found)
 
   defp fingerprint(request) do
     RequestFields.fingerprint([
