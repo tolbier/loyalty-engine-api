@@ -204,6 +204,32 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
     end
   end
 
+  describe "reversal reasons" do
+    test "[RM_6_10] the migrations create the catalog of reversal reasons" do
+      %{rows: rows} = Repo.query!("SELECT code FROM reversal_reasons ORDER BY code")
+
+      assert List.flatten(rows) ==
+               ["correction", "fraud", "other", "refund", "reward_not_delivered"]
+    end
+
+    test "[RM_6_10] require a reason on a reversal, and only on a reversal" do
+      original = insert_transaction!("key-1")
+
+      sql =
+        "INSERT INTO transactions " <>
+          "(public_id, type, idempotency_key, request_fingerprint, reverses_id, reason, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now())"
+
+      assert error_code(sql, ["reversal", "key-2", fingerprint(), original, nil]) ==
+               :check_violation
+
+      assert error_code(sql, ["earn", "key-2", fingerprint(), nil, "refund"]) == :check_violation
+
+      assert error_code(sql, ["reversal", "key-2", fingerprint(), original, "whim"]) ==
+               :foreign_key_violation
+    end
+  end
+
   describe "Transaction.record_changeset/1" do
     test "[RM_6_7] inserts a transaction with its entries", ctx do
       assert {:ok, %Transaction{entries: [_issuance, _member]}} =

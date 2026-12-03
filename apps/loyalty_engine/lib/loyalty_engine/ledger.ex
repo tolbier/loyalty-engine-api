@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.OpenWallet
   alias LoyaltyEngine.Ledger.UseCases.RedeemPoints
+  alias LoyaltyEngine.Ledger.UseCases.ReverseTransaction
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The wallets of a page, their total number, and the page."
@@ -46,6 +47,18 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec redeem_points(term()) :: {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
   defdelegate redeem_points(attrs), to: RedeemPoints, as: :call
+
+  @doc """
+  Reverses an earn or a redemption with a compensating transaction, with the
+  attributes `:transaction_id`, the public id of the original, `:reason`, the
+  code of a reversal reason, `:idempotency_key`, and an optional
+  `:external_reference`. The original is never changed, and a transaction is
+  reversed at most once. Reversing an earn whose points were already spent
+  returns `{:error, :insufficient_balance}`.
+  """
+  @spec reverse_transaction(term()) ::
+          {:ok, Transaction.t()} | {:error, ReverseTransaction.error()}
+  defdelegate reverse_transaction(attrs), to: ReverseTransaction, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
