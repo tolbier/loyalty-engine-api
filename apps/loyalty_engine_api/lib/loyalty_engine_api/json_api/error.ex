@@ -38,6 +38,20 @@ defmodule LoyaltyEngineApi.JsonApi.Error do
     |> put_header(opts[:header])
   end
 
+  @doc """
+  Builds the `422` error of an invalid attribute of the request document, with
+  its stable code and a pointer to `/data/attributes/<attribute>`.
+  """
+  @spec invalid_attribute(String.t(), atom() | String.t(), String.t()) :: t()
+  def invalid_attribute(attribute, code, detail) do
+    new(422,
+      code: to_string(code),
+      title: "Invalid attribute",
+      detail: detail,
+      pointer: "/data/attributes/#{attribute}"
+    )
+  end
+
   defp put_detail(error, nil), do: error
   defp put_detail(error, detail), do: Map.put(error, :detail, detail)
 
