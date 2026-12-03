@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.TransactionReverser do
+defmodule LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser do
   @moduledoc """
   Outbound port that reverses a transaction with a compensating one (D32).
 

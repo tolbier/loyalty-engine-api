@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.FetchWallet do
+defmodule LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet do
   @moduledoc """
   Use case that fetches a wallet by public id. An id that is not a UUID cannot
   belong to a wallet, so it is not found without a lookup.
@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.FetchWallet do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.WalletFetcher
+  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher
   alias LoyaltyEngine.Ledger.Wallet
 
   @doc "Fetches the wallet through the `wallet_store` configured for `LoyaltyEngine.Ledger`."

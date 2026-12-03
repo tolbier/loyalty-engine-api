@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.PointsRedeemer do
+defmodule LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer do
   @moduledoc """
   Outbound port that redeems points (D27, D28).
 

@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.ListTransactions do
+defmodule LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions do
   @moduledoc """
   Use case that lists the transaction history of a wallet, identified by
   public id, newest first and one page at a time. An id that is not a UUID
@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.ListTransactions do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.TransactionLister
+  alias LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc """

@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.EarnPoints do
+defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
   @moduledoc """
   Use case that earns points for a member's wallet in a program. It validates
   the request and leaves the atomic, idempotent movement to the store (D27,
@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.EarnPoints do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.Ports.PointsEarner
+  alias LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc "Why an earn fails."

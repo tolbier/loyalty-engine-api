@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.LedgerReconciler do
+defmodule LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler do
   @moduledoc """
   Outbound port that reconciles the whole ledger (D34): it checks that the
   entries of every transaction sum to zero per currency, and that every member

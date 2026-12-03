@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.TransactionLister do
+defmodule LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister do
   @moduledoc """
   Outbound port that lists the transactions of a wallet, one page at a time:
   those with an entry in one of the wallet's member accounts, newest first,

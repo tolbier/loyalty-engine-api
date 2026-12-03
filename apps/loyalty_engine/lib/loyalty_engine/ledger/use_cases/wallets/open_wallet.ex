@@ -1,11 +1,11 @@
-defmodule LoyaltyEngine.Ledger.UseCases.OpenWallet do
+defmodule LoyaltyEngine.Ledger.UseCases.Wallets.OpenWallet do
   @moduledoc """
   Use case that opens the wallet of a member, identified by their public id.
   It joins the caller's transaction when there is one.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.WalletOpener
+  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener
   alias LoyaltyEngine.Ledger.Wallet
 
   @doc """

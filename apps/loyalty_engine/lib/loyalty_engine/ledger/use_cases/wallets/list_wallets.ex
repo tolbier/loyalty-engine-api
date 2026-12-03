@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.ListWallets do
+defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
   @moduledoc """
   Use case that lists the wallets of a member, identified by public id, one
   page at a time. An id that is not a UUID cannot belong to a member, so it is
@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.ListWallets do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.WalletLister
+  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc """

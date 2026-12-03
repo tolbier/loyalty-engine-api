@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.TransactionFetcher do
+defmodule LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher do
   @moduledoc """
   Outbound port that fetches a transaction by its public id, with the
   transaction it reverses and its entries, each with its account, its program,

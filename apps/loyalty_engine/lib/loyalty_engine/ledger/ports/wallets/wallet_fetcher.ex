@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.WalletFetcher do
+defmodule LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher do
   @moduledoc "Outbound port that fetches a wallet by public id."
 
   alias LoyaltyEngine.Ledger.Wallet

@@ -312,27 +312,27 @@ apps/loyalty_engine/lib/loyalty_engine/
     reversal_request.ex       # validated reversal and its fingerprint (D32)
     discrepancy.ex            # what the reconciliation reports (D34)
     request_fields.ex         # parse rule, error codes, and fingerprint
-    use_cases/
-      earn_points.ex
-      redeem_points.ex
-      reverse_transaction.ex
-      reconcile_ledger.ex
-      fetch_transaction.ex
-      list_transactions.ex    # history of a wallet, newest first
-      open_wallet.ex
-      fetch_wallet.ex         # by the wallet's public id
-      list_wallets.ex         # by the member's public id
-      list_wallets_by_members.ex  # of several members, with one query
-    ports/
-      wallet_opener.ex
-      wallet_fetcher.ex
-      wallet_lister.ex
-      points_earner.ex
-      points_redeemer.ex
-      transaction_reverser.ex
-      ledger_reconciler.ex
-      transaction_fetcher.ex
-      transaction_lister.ex
+    use_cases/                # grouped by capability (D37)
+      wallets/
+        open_wallet.ex
+        fetch_wallet.ex       # by the wallet's public id
+        list_wallets.ex       # by the member's public id
+        list_wallets_by_members.ex  # of several members, with one query
+      movements/
+        earn_points.ex
+        redeem_points.ex
+        reverse_transaction.ex
+      transactions/
+        fetch_transaction.ex
+        list_transactions.ex  # history of a wallet, newest first
+      reconciliation/
+        reconcile_ledger.ex
+    ports/                    # the same capability folders
+      wallets/                # wallet_opener, wallet_fetcher, wallet_lister
+      movements/              # points_earner, points_redeemer,
+                              # transaction_reverser
+      transactions/           # transaction_fetcher, transaction_lister
+      reconciliation/         # ledger_reconciler
     adapters/ecto/            # WalletStore, implements the three wallet ports;
                               # LedgerStore, the six ledger ports
   infrastructure/page.ex      # validated page of a collection (D18)
@@ -481,7 +481,10 @@ flowchart LR
   implement several ports of its context.
 - Each context keeps its entities, with their changesets, at its root, its use
   cases in `use_cases/`, its ports in `ports/`, and its adapters in
-  `adapters/`. Every operation of a context is a use case, and the facade
+  `adapters/`. A context with several capabilities groups its use cases and
+  ports in one subfolder per capability, with the same name in both layers and
+  in the module names, as `Ledger.UseCases.Movements.EarnPoints` (D37). Every
+  operation of a context is a use case, and the facade
   delegates to it with `defdelegate`.
 - `Members.Member` and `Ledger.Wallet` are the entities and their Ecto
   schemas (D20). Since step 6.7, `Ledger` also has the `Program`, `Account`,

@@ -1731,3 +1731,37 @@ cannot happen in practice.
   store and which would fingerprint like a missing reference. Both are field
   errors, `too_long` and `invalid_format`. The fingerprint encoding of D30 is
   unchanged, so stored fingerprints still replay.
+
+## D37. Group the Ledger use cases and ports by capability
+
+**Context.** By step 6.14 the Ledger had ten use cases and nine ports in two
+flat folders, mixing wallet management, points movements, transaction queries,
+and the reconciliation. The RM6 review proposed grouping them so that the
+folders show what the context does.
+
+**Decision.**
+
+- The Ledger keeps the layer folders of every context, `use_cases/` and
+  `ports/`, and groups each of them in the same capability subfolders:
+  `wallets/`, `movements/`, `transactions/`, and `reconciliation/`.
+- The module names follow the folders, as
+  `Ledger.UseCases.Movements.EarnPoints` and
+  `Ledger.Ports.Movements.PointsEarner`.
+- `movements/` holds the operations that change balances: earn, redeem, and
+  reverse. `transactions/` holds the reads of the history, and
+  `reconciliation/` the audit of balances against entries, which reads both
+  wallets and transactions.
+
+**Reason.** The same folder names in both layers keep a use case and its port
+side by side in the tree, and the layer folders keep the layout of D7 that
+the other contexts share. A folder per capability with both layers inside was
+considered, but it would split the layers that every context shows at its
+root.
+
+**Consequences.**
+
+- The facade, the adapters, and the Mox doubles only change aliases; the
+  public API of `Ledger` is unchanged.
+- The move is mechanical, so the tests keep their prefixes (D25).
+- Members and Health stay flat: a context groups by capability once it has
+  several.

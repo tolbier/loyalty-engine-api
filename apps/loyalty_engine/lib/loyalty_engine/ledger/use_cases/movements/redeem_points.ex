@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.RedeemPoints do
+defmodule LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints do
   @moduledoc """
   Use case that redeems points of a member's wallet in a program. It validates
   the request and leaves the atomic, idempotent debit to the store, which
@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.RedeemPoints do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
+  alias LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc "Why a redemption fails."

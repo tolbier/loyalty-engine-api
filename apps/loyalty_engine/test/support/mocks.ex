@@ -15,19 +15,19 @@ Mox.defmock(LoyaltyEngine.Members.MemberStoreMock,
 
 Mox.defmock(LoyaltyEngine.Ledger.WalletStoreMock,
   for: [
-    LoyaltyEngine.Ledger.Ports.WalletOpener,
-    LoyaltyEngine.Ledger.Ports.WalletFetcher,
-    LoyaltyEngine.Ledger.Ports.WalletLister
+    LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener,
+    LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher,
+    LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
   ]
 )
 
 Mox.defmock(LoyaltyEngine.Ledger.LedgerStoreMock,
   for: [
-    LoyaltyEngine.Ledger.Ports.PointsEarner,
-    LoyaltyEngine.Ledger.Ports.PointsRedeemer,
-    LoyaltyEngine.Ledger.Ports.TransactionReverser,
-    LoyaltyEngine.Ledger.Ports.TransactionFetcher,
-    LoyaltyEngine.Ledger.Ports.TransactionLister,
-    LoyaltyEngine.Ledger.Ports.LedgerReconciler
+    LoyaltyEngine.Ledger.Ports.Movements.PointsEarner,
+    LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer,
+    LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser,
+    LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher,
+    LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
+    LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
   ]
 )

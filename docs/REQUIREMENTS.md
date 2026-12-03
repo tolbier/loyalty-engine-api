@@ -189,8 +189,8 @@ listed. Invalid input gets a predictable error.
   requests.
 - [x] **6.20** Share the construction of invalid attribute errors between the
   API controllers.
-- [ ] **6.21** Group the Ledger use cases and ports in folders by capability:
-  wallets, movements, and queries.
+- [x] **6.21** Group the Ledger use cases and ports in folders by capability:
+  wallets, movements, transactions, and reconciliation (D37).
 - [ ] **6.22** Reject NUL characters in the member's name and email, so a
   member registration never fails on insert.
 
