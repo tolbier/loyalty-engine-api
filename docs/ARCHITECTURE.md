@@ -348,9 +348,13 @@ flowchart LR
   `adapters/`. Every operation of a context is a use case, and the facade
   delegates to it with `defdelegate`.
 - `Members.Member` and `Ledger.Wallet` are the entities and their Ecto
-  schemas (D20). Use cases may open a transaction with
-  `Infrastructure.Repo.transact/1`, but they read and write tables only through
-  their ports.
+  schemas (D20). Since step 6.7, `Ledger` also has the `Program`, `Account`,
+  `Transaction`, and `Entry` schemas of its double-entry ledger (D24), not yet
+  used by any operation. `Transaction.record_changeset/1` checks a transaction
+  with its entries, including that they sum to zero per currency, and the
+  database enforces the same invariants with constraints and triggers. Use
+  cases may open a transaction with `Infrastructure.Repo.transact/1`, but they
+  read and write tables only through their ports.
 - Contexts refer to each other's entities by public id: a wallet stores the
   public id of its member, and the internal `id` of a member never leaves
   `Members` (D19).
@@ -540,8 +544,8 @@ conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health and Ledger facades with Mox, the member registration changeset, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints |
+| `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, and wallets controllers, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of
@@ -566,8 +570,8 @@ This section describes only what is not built yet. Everything else is described
 in the current state above.
 
 - The ledger of section 6 is part of the `Ledger` context, so a wallet, its
-  movements, and their locks stay in one context (D19). It is a double-entry
-  ledger of programs, accounts, transactions, and entries (D24). Each member
+  movements, and their locks stay in one context (D19). Its tables exist since
+  step 6.7; its operations are planned from step 6.8. Each member
   account keeps a balance projected in the same transaction as its entries;
   a system account's balance is the sum of its entries (D27).
 - A debit is one conditional update that locks only the member's account row,

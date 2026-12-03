@@ -163,7 +163,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.6** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
-- [ ] **6.7** Model immutable transactions, entries, and accounts with their
+- [x] **6.7** Model immutable transactions, entries, and accounts with their
   database constraints.
 - [ ] **6.8** Implement atomic, idempotent earn operations.
 - [ ] **6.9** Implement atomic, idempotent redemptions that reject insufficient

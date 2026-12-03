@@ -1344,3 +1344,45 @@ another operation.
 - A replayed response renders the original transaction; the balances it shows,
   if any, are the current ones. Step 6.13 defines the documents.
 - Member creation is not covered: a repeated email is already rejected.
+
+## D29. Enforce the ledger's invariants in both the changesets and the database
+
+**Context.** Step 6.7 creates the ledger's tables. Some invariants span rows,
+such as entries that sum to zero per currency, or forbid changes, such as the
+immutability of transactions and entries. A changeset only sees what the
+domain writes through it, and a check constraint only sees one row.
+
+**Decision.**
+
+- Every invariant is enforced by the database. Single-row rules are check
+  constraints, foreign keys, and unique indexes, including partial indexes for
+  one member account per wallet and program and one system account per program
+  and kind.
+- Rules across rows or against changes are PL/pgSQL triggers. Deferred
+  constraint triggers on `transactions` and `entries` check at commit that a
+  transaction has entries and that they sum to zero per currency.
+  `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers reject any change to
+  transactions and entries, with the error code `restrict_violation`.
+- `Ledger.Transaction.record_changeset/1` and `Ledger.Entry.record_changeset/2`
+  check the same rules first, with errors per field, and turn unique and
+  foreign key violations into changeset errors.
+- An entry stores no currency: its currency is its account's program
+  currency. The changeset receives it as a virtual field, so it can check the
+  balance per currency before writing.
+- A migration creates the demo program, `DEMO`, with its `issuance` and
+  `redemption` accounts, so every environment has it.
+
+**Reason.** A ledger must stay balanced and immutable whoever writes to it:
+a data migration, a script, or a future code path that skips the changesets.
+The database is the source of truth (rule 9 of the brief), and the changesets
+give clear errors in the normal path. Deriving the currency avoids a copy that
+could disagree with its account.
+
+**Consequences.**
+
+- The triggers are SQL inside the migrations, outside Elixir; the integration
+  tests in `Ledger.TablesTest` document and verify them.
+- Tests check deferred triggers with `SET CONSTRAINTS ALL IMMEDIATE`, because
+  the sandbox never commits.
+- Settlement accounts in a currency of no points program, in section 10, may
+  need the currency on the account instead of its program.
