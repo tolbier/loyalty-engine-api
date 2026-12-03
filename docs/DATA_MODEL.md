@@ -16,8 +16,9 @@ The domain has two contexts, and each owns its tables:
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
 with its system accounts. Since steps 6.8 to 6.10 the domain earns and
-redeems points and reverses those movements. The `Health` capability does not
-persist data.
+redeems points and reverses those movements, since step 6.12 it reconciles the
+ledger, and since step 6.13 it fetches a transaction and loads each wallet's
+accounts. The `Health` capability does not persist data.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
@@ -128,6 +129,13 @@ A member has exactly one wallet.
 The wallet stores no balance: each of its accounts has its own. A wallet has no
 accounts until the member's first earn in a program, which opens its account
 in the same database transaction.
+
+The `Ledger.Wallet` entity has an `accounts` association to its member
+accounts, in the order of their id. The wallet store loads them with their
+program in every wallet it returns, so a client sees one balance per currency;
+a new wallet has `[]`. Since step 6.13 the entity has no `balance` field,
+which was a virtual `0` until then, and the API renders the accounts as
+`accounts` resources (D35).
 
 ### Ledger tables
 

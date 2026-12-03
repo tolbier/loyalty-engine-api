@@ -5,24 +5,16 @@ defmodule LoyaltyEngineApi.Members.Params do
   parsed by `LoyaltyEngineApi.JsonApi.Query`.
   """
 
-  @typedoc "Why a request cannot reach the domain."
-  @type error :: :bad_request | :conflict | :client_generated_id
+  alias LoyaltyEngineApi.JsonApi.Document
 
   @doc """
   Parses a member creation document into its `name` and `email` attributes.
   A missing attribute is `nil`, so the domain reports it as required.
   """
-  @spec creation(map()) :: {:ok, %{name: term(), email: term()}} | {:error, error()}
-  def creation(%{"data" => %{"type" => "members", "id" => _id}}),
-    do: {:error, :client_generated_id}
-
-  def creation(%{"data" => %{"type" => "members"} = data}) do
-    case Map.get(data, "attributes", %{}) do
-      %{} = attributes -> {:ok, %{name: attributes["name"], email: attributes["email"]}}
-      _other -> {:error, :bad_request}
+  @spec creation(map()) :: {:ok, %{name: term(), email: term()}} | {:error, Document.error()}
+  def creation(params) do
+    with {:ok, attributes} <- Document.attributes(params, "members") do
+      {:ok, %{name: attributes["name"], email: attributes["email"]}}
     end
   end
-
-  def creation(%{"data" => %{"type" => type}}) when is_binary(type), do: {:error, :conflict}
-  def creation(_params), do: {:error, :bad_request}
 end

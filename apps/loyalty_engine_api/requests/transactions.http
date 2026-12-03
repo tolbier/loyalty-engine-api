@@ -1,0 +1,90 @@
+# Requests for the ledger actions and transactions (D17, D28, D35).
+# Run them with the VS Code REST Client or the JetBrains HTTP client, choosing
+# the environment that sets {{baseUrl}}: local, while the server runs with
+# docker compose up -d --wait && mix phx.server, or prod, the Fly.io demo.
+# In prod, the successful POST requests move points in the demo database.
+# Create a member with members.http first, then replace @walletId with the id
+# of its wallet and @transactionId with the id returned by the earn.
+# Every action needs a new Idempotency-Key per intent; repeating a request
+# with the same key replays its first answer.
+
+@walletId = 376d9259-6247-4131-8b30-ef4a4ec5cca9
+@transactionId = 0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5
+
+### Earn points
+# Expected: 201 with the transaction, Location: /api/transactions/<id>, and the
+# member's account included with balance 100.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: order-42
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
+
+### Retry the earn with the same key
+# Expected: the same 201 and Location as the first attempt; nothing is earned.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: order-42
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
+
+### Reuse the key for another amount
+# Expected: 422 with code idempotency_key_reused.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: order-42
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 50}}}
+
+### Earn without an Idempotency-Key
+# Expected: 400 with code idempotency_key_missing and source.header.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+### Earn in an unknown currency
+# Expected: 422 with code unknown_currency on /data/attributes/currency.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: order-43
+
+{"data": {"type": "transactions", "attributes": {"currency": "NOPE", "amount": 100}}}
+
+### Redeem points
+# Expected: 201 with the redemption and the account's lower balance.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: discount-7
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
+
+### Redeem more than the balance
+# Expected: 422 with code insufficient_balance.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: discount-8
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 1000000}}}
+
+### Fetch a transaction
+# Expected: 200 with the transaction, its entries, and its member account.
+GET {{baseUrl}}/api/transactions/{{transactionId}}
+
+### Reverse a transaction
+# Expected: 201 with a reversal whose reverses relationship is the original;
+# a second reversal gets 422 already_reversed, and reversing an earn whose
+# points were spent gets 422 insufficient_balance.
+POST {{baseUrl}}/api/transactions/{{transactionId}}/reversal
+Content-Type: application/vnd.api+json
+Idempotency-Key: undo-order-42
+
+{"data": {"type": "transactions", "attributes": {"reason": "refund"}}}
+
+### Reverse with an unknown reason
+# Expected: 422 with code unknown_reason on /data/attributes/reason.
+POST {{baseUrl}}/api/transactions/{{transactionId}}/reversal
+Content-Type: application/vnd.api+json
+Idempotency-Key: undo-order-43
+
+{"data": {"type": "transactions", "attributes": {"reason": "whim"}}}

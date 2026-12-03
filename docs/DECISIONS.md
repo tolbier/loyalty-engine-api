@@ -1613,3 +1613,65 @@ Public ids let an operator find each discrepancy through the API.
   member balance from its entries, or recording a compensating transaction
   with the reason `correction` for an unbalanced one. It is not on the
   roadmap, and may never be built.
+
+## D35. Expose the ledger through action routes that create transactions
+
+**Context.** Step 6.13 exposes earn, redemption, and reversal through the API.
+Since D17 the API creates resources with `POST` on their collection, and a
+wallet still had a `balance` attribute that was always `0`, while D24 decided
+to expose the balances as `accounts` resources.
+
+**Decision.**
+
+- The three operations are action routes, which name the business operation:
+  `POST /api/wallets/:id/earn`, `POST /api/wallets/:id/redeem`, and
+  `POST /api/transactions/:id/reversal`. Reads stay resources:
+  `GET /api/transactions/:id` and `GET /api/wallets/:id`.
+- Every action takes a JSON:API document of type `transactions`, as
+  `POST /api/members` does: `currency`, `amount`, and `externalReference` for a
+  movement; `reason` and `externalReference` for a reversal. A document of
+  another type gets `409`, and a client-generated `id`, `403`.
+- Every action answers `201` with a `transactions` resource and
+  `Location: /api/transactions/:id`, also for a retry with the same key and
+  request (D28). The operation is the `kind` attribute, because JSON:API
+  reserves `type`. The entries are an attribute, each with its account's
+  public id, currency, and amount. The `accounts` relationship identifies the
+  member accounts touched, included with their current balance, and a reversal
+  has a `reverses` relationship.
+- Attribute names with several words are camelCase, as JSON:API recommends.
+- A wallet has an `accounts` relationship instead of `balance`: one `accounts`
+  resource per program, with `currency`, `balance`, and a `wallet`
+  relationship, included in wallet and member documents. Accounts have no
+  endpoint of their own.
+- The `Idempotency-Key` header is read by the controller. Without it, the
+  answer is `400` `idempotency_key_missing`; with an invalid value, `400`
+  `invalid_idempotency_key`; repeated, `400` `bad_request`. These errors point
+  to the header with `source.header`, as JSON:API 1.1 allows.
+
+| Domain result | Status and `code` |
+| --- | --- |
+| `{:error, {:invalid, errors}}` | `422`, one error per attribute with `source.pointer` |
+| `{:error, :program_not_found}` | `422` `unknown_currency` on `/data/attributes/currency` |
+| `{:error, :unknown_reason}` | `422` `unknown_reason` on `/data/attributes/reason` |
+| `{:error, :idempotency_key_reused}` | `422` `idempotency_key_reused` |
+| `{:error, :insufficient_balance}` | `422` `insufficient_balance` |
+| `{:error, :already_reversed}` | `422` `already_reversed` |
+| `{:error, :not_reversible}` | `422` `not_reversible` |
+| `{:error, :wallet_not_found}`, `{:error, :transaction_not_found}` | `404` `not_found` |
+
+**Reason.** An action route tells a partner what it does without reading the
+body, and each action has its own rules and errors. Returning one
+`transactions` resource from every action keeps a single document for the
+ledger, the `Location` that D28 replays, and one read endpoint. The accounts
+replace a balance that could only be one number, while a wallet holds one
+balance per program.
+
+**Consequences.**
+
+- `Ledger.fetch_transaction/1` and the `TransactionFetcher` port were added,
+  and the ledger store returns every transaction with its entries, their
+  accounts, programs, and wallets, and the reversed transaction loaded.
+- The wallet store loads every wallet's accounts with their program, so
+  listing members or wallets costs one more query per request.
+- The transaction history of a wallet moved to step 6.14.
+- Section 7 restricts the actions to the partner's own programs.

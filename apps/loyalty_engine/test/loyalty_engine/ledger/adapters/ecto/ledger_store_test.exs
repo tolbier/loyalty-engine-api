@@ -308,4 +308,33 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                 ]}
     end
   end
+
+  describe "fetch_transaction/1" do
+    test "[RM_6_13] fetches a transaction with its entries, accounts, programs, and wallets",
+         ctx do
+      {:ok, earn} = LedgerStore.earn(request(ctx))
+
+      assert {:ok, %Transaction{} = fetched} = LedgerStore.fetch_transaction(earn.public_id)
+      assert fetched.public_id == earn.public_id
+
+      assert [%Entry{amount: -100, account: issuance}, %Entry{amount: 100, account: member}] =
+               fetched.entries
+
+      assert {issuance.program.currency, issuance.wallet} == {"ACME", nil}
+      assert {member.balance, member.wallet.public_id} == {100, ctx.wallet}
+    end
+
+    test "[RM_6_13] returns the current balance when a retry answers with the transaction",
+         ctx do
+      {:ok, _earn} = LedgerStore.earn(request(ctx))
+      {:ok, _redeem} = LedgerStore.redeem(redeem_request(ctx, %{}))
+
+      assert {:ok, %Transaction{entries: [_issuance, %Entry{account: %{balance: 70}}]}} =
+               LedgerStore.earn(request(ctx))
+    end
+
+    test "[RM_6_13] returns not found for an unknown public id" do
+      assert LedgerStore.fetch_transaction(Ecto.UUID.generate()) == {:error, :not_found}
+    end
+  end
 end

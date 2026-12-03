@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.EarnPoints
+  alias LoyaltyEngine.Ledger.UseCases.FetchTransaction
   alias LoyaltyEngine.Ledger.UseCases.FetchWallet
   alias LoyaltyEngine.Ledger.UseCases.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
@@ -70,6 +71,14 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec reconcile() :: {:ok, [Discrepancy.t()]}
   defdelegate reconcile(), to: ReconcileLedger, as: :call
+
+  @doc """
+  Fetches a transaction by public id, with its entries and their accounts, or
+  returns `{:error, :not_found}`. The balances of the accounts are the current
+  ones.
+  """
+  @spec fetch_transaction(term()) :: {:ok, Transaction.t()} | {:error, :not_found}
+  defdelegate fetch_transaction(public_id), to: FetchTransaction, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}

@@ -203,42 +203,6 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert %{"errors" => [%{"status" => "406", "code" => "not_acceptable"}]} = Jason.decode!(body)
   end
 
-  test "[RM_5_6] POST /api/members creates a member with its wallet", %{conn: conn} do
-    conn = post_member(conn, %{"name" => "Ada Lovelace", "email" => "ada@example.com"})
-
-    assert %{"data" => data} = json_response(conn, 201, @media_type)
-    assert %{"type" => "members", "id" => id} = data
-    assert data["attributes"] == %{"name" => "Ada Lovelace", "email" => "ada@example.com"}
-    assert data["links"] == %{"self" => "/api/members/#{id}"}
-
-    assert get_resp_header(conn, "location") == ["/api/members/#{id}"]
-    assert {:ok, _uuid} = Ecto.UUID.cast(id)
-
-    wallets_conn = get(build_conn(), ~p"/api/members/#{id}/wallets")
-
-    assert %{"data" => [%{"type" => "wallets", "id" => wallet_id}], "meta" => %{"total" => 1}} =
-             json_response(wallets_conn, 200, @media_type)
-
-    assert data["relationships"] == %{
-             "wallets" => %{
-               "data" => [%{"type" => "wallets", "id" => wallet_id}],
-               "links" => %{"related" => "/api/members/#{id}/wallets"}
-             }
-           }
-
-    assert json_response(conn, 201, @media_type)["included"] == [
-             %{
-               "type" => "wallets",
-               "id" => wallet_id,
-               "attributes" => %{"balance" => 0},
-               "relationships" => %{
-                 "member" => %{"data" => %{"type" => "members", "id" => id}}
-               },
-               "links" => %{"self" => "/api/wallets/#{wallet_id}"}
-             }
-           ]
-  end
-
   test "[RM_5_6] responses never contain the internal member id", %{conn: conn} do
     created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
     id = json_response(created, 201, @media_type)["data"]["id"]
@@ -357,6 +321,44 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
     assert %{"errors" => [%{"status" => "500", "code" => "internal_server_error"}]} =
              json_response(conn, 500, @media_type)
+  end
+
+  test "[RM_6_13] POST /api/members creates a member with its wallet, without accounts", %{
+    conn: conn
+  } do
+    conn = post_member(conn, %{"name" => "Ada Lovelace", "email" => "ada@example.com"})
+
+    assert %{"data" => data} = json_response(conn, 201, @media_type)
+    assert %{"type" => "members", "id" => id} = data
+    assert data["attributes"] == %{"name" => "Ada Lovelace", "email" => "ada@example.com"}
+    assert data["links"] == %{"self" => "/api/members/#{id}"}
+
+    assert get_resp_header(conn, "location") == ["/api/members/#{id}"]
+    assert {:ok, _uuid} = Ecto.UUID.cast(id)
+
+    wallets_conn = get(build_conn(), ~p"/api/members/#{id}/wallets")
+
+    assert %{"data" => [%{"type" => "wallets", "id" => wallet_id}], "meta" => %{"total" => 1}} =
+             json_response(wallets_conn, 200, @media_type)
+
+    assert data["relationships"] == %{
+             "wallets" => %{
+               "data" => [%{"type" => "wallets", "id" => wallet_id}],
+               "links" => %{"related" => "/api/members/#{id}/wallets"}
+             }
+           }
+
+    assert json_response(conn, 201, @media_type)["included"] == [
+             %{
+               "type" => "wallets",
+               "id" => wallet_id,
+               "relationships" => %{
+                 "member" => %{"data" => %{"type" => "members", "id" => id}},
+                 "accounts" => %{"data" => []}
+               },
+               "links" => %{"self" => "/api/wallets/#{wallet_id}"}
+             }
+           ]
   end
 
   defp post_member(conn, attributes), do: post_document(conn, member_document(attributes))

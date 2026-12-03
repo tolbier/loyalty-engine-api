@@ -13,5 +13,9 @@ defmodule LoyaltyEngineApi.Router do
     resources "/members", Members.Controller, only: [:index, :show, :create]
     get "/members/:member_id/wallets", Wallets.Controller, :index
     get "/wallets/:id", Wallets.Controller, :show
+    post "/wallets/:wallet_id/earn", Transactions.Controller, :earn
+    post "/wallets/:wallet_id/redeem", Transactions.Controller, :redeem
+    get "/transactions/:id", Transactions.Controller, :show
+    post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
   end
 end

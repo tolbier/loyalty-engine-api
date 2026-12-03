@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`,
-  `PointsRedeemer`, `TransactionReverser`, and `LedgerReconciler` ports. It is the only writer of
+  `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`, and
+  `LedgerReconciler` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -12,13 +13,17 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   balances, in ascending account id: a credit, or a conditional debit that
   rolls everything back when the balance does not cover it (D27). A reversal
   records the original's entries with opposite signs (D32). The database
-  checks at commit that the entries sum to zero. The reconciliation reads
+  checks at commit that the entries sum to zero. Every transaction it returns
+  has the reversed transaction and its entries loaded, each entry with its
+  account, and each account with its program and wallet, so its balance is the
+  current one. The reconciliation reads
   the whole ledger and changes nothing (D34).
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.PointsEarner
   @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
   @behaviour LoyaltyEngine.Ledger.Ports.LedgerReconciler
+  @behaviour LoyaltyEngine.Ledger.Ports.TransactionFetcher
   @behaviour LoyaltyEngine.Ledger.Ports.TransactionReverser
 
   import Ecto.Query, only: [from: 2]
@@ -58,6 +63,17 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         |> record(&balance_changes/1, :reversal)
       end
     end)
+  end
+
+  @loaded [:reverses, entries: [account: [:program, :wallet]]]
+
+  @impl true
+  @spec fetch_transaction(Ecto.UUID.t()) :: {:ok, Transaction.t()} | {:error, :not_found}
+  def fetch_transaction(public_id) do
+    case Repo.get_by(Transaction, public_id: public_id) do
+      nil -> {:error, :not_found}
+      transaction -> {:ok, Repo.preload(transaction, @loaded)}
+    end
   end
 
   @impl true
@@ -273,13 +289,13 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       )
 
     with :ok <- change_balances(balance_changes.(entries)),
-         do: {:ok, %{transaction | entries: entries}}
+         do: {:ok, Repo.preload(%{transaction | entries: entries}, @loaded)}
   end
 
   defp recorded(changeset) do
     key = Ecto.Changeset.get_field(changeset, :idempotency_key)
 
-    case Transaction |> Repo.get_by(idempotency_key: key) |> Repo.preload(:entries) do
+    case Transaction |> Repo.get_by(idempotency_key: key) |> Repo.preload(@loaded) do
       nil ->
         {:error, :already_reversed}
 

@@ -31,7 +31,7 @@ defmodule LoyaltyEngine.LedgerTest do
   end
 
   test "[RM_5_8] fetches a wallet by public id through the configured store" do
-    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
+    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletStoreMock, :fetch, fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
       {:ok, wallet}
@@ -41,7 +41,7 @@ defmodule LoyaltyEngine.LedgerTest do
   end
 
   test "[RM_5_8] lists the wallets of a member one page at a time" do
-    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
+    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletStoreMock, :list_by_member, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
                                                 %Page{number: 1, size: 20} ->
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.LedgerTest do
   end
 
   test "[RM_5_8] opens a wallet for the public id of a member" do
-    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
+    wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletStoreMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" -> {:ok, wallet} end)
 
@@ -202,5 +202,19 @@ defmodule LoyaltyEngine.LedgerTest do
     expect(LedgerStoreMock, :reconcile, fn -> {:ok, [discrepancy]} end)
 
     assert Ledger.reconcile() == {:ok, [discrepancy]}
+  end
+
+  test "[RM_6_13] fetches a transaction through the configured store" do
+    transaction = %Transaction{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
+
+    expect(LedgerStoreMock, :fetch_transaction, fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
+      {:ok, transaction}
+    end)
+
+    assert Ledger.fetch_transaction(transaction.public_id) == {:ok, transaction}
+  end
+
+  test "[RM_6_13] returns not found for a transaction id that is not a UUID, without a lookup" do
+    assert Ledger.fetch_transaction("42") == {:error, :not_found}
   end
 end

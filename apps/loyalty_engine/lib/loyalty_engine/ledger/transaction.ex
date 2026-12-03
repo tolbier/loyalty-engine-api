@@ -42,7 +42,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     field :request_fingerprint, :binary
     belongs_to :reverses, __MODULE__
     field :reason, :string
-    has_many :entries, Entry
+    has_many :entries, Entry, preload_order: [asc: :id]
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

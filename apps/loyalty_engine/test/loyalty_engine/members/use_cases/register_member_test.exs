@@ -19,18 +19,6 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
     :ok
   end
 
-  test "[RM_5_8] creates a member with their wallet in both contexts" do
-    stub_with(WalletStoreMock, WalletStore)
-
-    assert {:ok, %{member: member, wallet: wallet}} =
-             Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})
-
-    assert member.name == "Ada Lovelace"
-    assert wallet.balance == 0
-    assert count("members") == 1
-    assert count("wallets") == 1
-  end
-
   test "[RM_5_8] leaves no member when the wallet cannot be opened" do
     expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
@@ -51,6 +39,18 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
     assert {:ok, %{entries: [^member], total: 1}} = Members.list_members(%{})
     assert {:ok, %{entries: [^wallet], total: 1}} = Ledger.list_wallets(member.public_id, %{})
     assert Ledger.fetch_wallet(wallet.public_id) == {:ok, wallet}
+  end
+
+  test "[RM_6_13] creates a member with their wallet, without accounts, in both contexts" do
+    stub_with(WalletStoreMock, WalletStore)
+
+    assert {:ok, %{member: member, wallet: wallet}} =
+             Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})
+
+    assert member.name == "Ada Lovelace"
+    assert wallet.accounts == []
+    assert count("members") == 1
+    assert count("wallets") == 1
   end
 
   defp count(table) do
