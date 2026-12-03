@@ -394,7 +394,7 @@ is no frontend client planned.
   `Content-Type` headers, and make `OPTIONS` preflight requests.
 - Browser credentials, such as cookies, are not allowed.
 - Step 6.6 decides the idempotency key header, which must then be added to the
-  allowed headers.
+  allowed headers. Step 6.6 added `Idempotency-Key` (D28).
 
 Step 3.2 implemented it as follows:
 
@@ -1289,3 +1289,58 @@ which needs exact sums anyway.
   entries.
 - Step 6.11 verifies concurrent redemptions, and step 6.12 reconciles member
   balances with their entries.
+
+## D28. Require an idempotency key on every points movement and keep it forever
+
+**Context.** Step 6.6 decides how a retry applies a movement at most once
+(rule 7). Partners call the API over unreliable networks and retry, and a
+duplicated earn or redemption moves points twice. D27 already relies on the
+client retrying with its key after an unexpected failure.
+
+**Decision.**
+
+- Every request that moves points, earn, redeem, and reversal, must send the
+  `Idempotency-Key` header, the name of the IETF draft. Without it, the API
+  answers `400` with the code `idempotency_key_missing`. Its value is 1 to 255
+  printable ASCII characters; otherwise the code is `invalid_idempotency_key`.
+  Clients should send a new UUID per intent and reuse it on its retries.
+- The key is stored in its transaction, with a fingerprint of the request: a
+  SHA-256 hash of the operation type and its parameters, such as the wallet,
+  the program, the amount, the external reference, or the reversed
+  transaction. A unique index on the key makes it usable once. Keys are kept
+  forever, as the immutable transactions are, so no table or job expires them.
+- In section 6, with one demo partner, keys are unique across the ledger.
+  Section 7 scopes them to the partner, with a unique index on the partner and
+  the key.
+- A repeated key with the same fingerprint returns the original transaction
+  with the same status, `201`, and the same `Location`, so a client cannot tell
+  a retry from the first attempt and applies nothing twice. A repeated key with
+  another fingerprint answers `422` with the code `idempotency_key_reused`.
+- The ledger store operation of D27 inserts the transaction first, with
+  `ON CONFLICT DO NOTHING` on the key. A concurrent request with the same key
+  waits for the first to commit or roll back; when no row is inserted, the
+  operation reads the stored transaction and compares fingerprints, and
+  touches no balance.
+- An operation that fails, such as a redemption with an insufficient balance,
+  records nothing, so a retry with its key runs it again against the current
+  balance.
+- `Idempotency-Key` joins the headers that allowed origins may send (D9).
+
+**Reason.** A required key makes every movement safe to retry, which a
+points API for partners needs, and it is the client's only recovery from the
+unexpected failures of D27. Keeping the key in its transaction reuses the
+ledger's immutability and unique index instead of a second store with
+expiry. Answering a retry exactly as the first attempt is what clients
+expect from an idempotent request, and the fingerprint catches a key reused for
+another operation.
+
+**Consequences.**
+
+- The API's `Idempotency-Key` header is allowed in CORS since step 6.6, with a
+  test.
+- Step 6.7 adds the `idempotency_key` and `request_fingerprint` columns and the
+  unique index, and steps 6.8 to 6.10 implement the semantics for earn,
+  redeem, and reversal. Step 6.11 verifies retries, including concurrent ones.
+- A replayed response renders the original transaction; the balances it shows,
+  if any, are the current ones. Step 6.13 defines the documents.
+- Member creation is not covered: a repeated email is already rejected.

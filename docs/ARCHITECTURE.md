@@ -372,8 +372,8 @@ flowchart LR
 
 - Origins come from `CORS_ALLOWED_ORIGINS` and are checked on each request. No
   origin is allowed unless it is configured.
-- Allowed origins may use `GET` and `POST`, send `Accept` and `Content-Type`,
-  and make preflight requests. Browser credentials are not allowed.
+- Allowed origins may use `GET` and `POST`, send `Accept`, `Content-Type`, and
+  `Idempotency-Key`, and make preflight requests. Browser credentials are not allowed.
 - An origin that is not allowed, or a preflight for another method or header,
   gets no CORS headers.
 - CORS belongs to the HTTP adapter and needs no domain port.
@@ -572,8 +572,11 @@ in the current state above.
   a system account's balance is the sum of its entries (D27).
 - A debit is one conditional update that locks only the member's account row,
   under read committed, and an operation that touches several member accounts
-  updates them in ascending id (D27). Idempotency is not decided yet; step 6.6
-  decides it.
+  updates them in ascending id (D27).
+- Every points movement requires an `Idempotency-Key` header. The key is stored
+  with a fingerprint of the request in its transaction, unique and forever. A
+  retry with the same request gets the original `201` response, and a reused
+  key for another request gets `422` (D28).
 
 ```mermaid
 flowchart LR

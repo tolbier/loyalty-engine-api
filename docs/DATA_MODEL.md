@@ -120,6 +120,8 @@ erDiagram
     uuid public_id UK
     text type
     text external_reference
+    text idempotency_key UK
+    bytea request_fingerprint
     bigint reverses_id FK
   }
   ENTRIES {
@@ -134,7 +136,7 @@ erDiagram
 | --- | --- | --- |
 | `programs` | A loyalty program and its currency | Unique currency code; one demo program in section 6 |
 | `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
-| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once |
+| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a unique idempotency key with the request's fingerprint, kept forever (D28) |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
 
 A member account's `balance` is a projection: the adapter that records entries
