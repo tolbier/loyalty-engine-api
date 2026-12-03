@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.WalletLister do
+defmodule LoyaltyEngine.Ledger.Ports.Wallets.WalletLister do
   @moduledoc """
   Outbound port that lists wallets by member: the wallets of one member, one
   page at a time, and the wallets of several members at once. A member has

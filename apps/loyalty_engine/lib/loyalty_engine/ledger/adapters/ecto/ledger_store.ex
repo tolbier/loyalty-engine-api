@@ -20,12 +20,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   the whole ledger and changes nothing (D34).
   """
 
-  @behaviour LoyaltyEngine.Ledger.Ports.PointsEarner
-  @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
-  @behaviour LoyaltyEngine.Ledger.Ports.LedgerReconciler
-  @behaviour LoyaltyEngine.Ledger.Ports.TransactionFetcher
-  @behaviour LoyaltyEngine.Ledger.Ports.TransactionLister
-  @behaviour LoyaltyEngine.Ledger.Ports.TransactionReverser
+  @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
+  @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
+  @behaviour LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
+  @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher
+  @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister
+  @behaviour LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
 
   import Ecto.Query, only: [from: 2]
 
@@ -35,9 +35,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.Ports.PointsEarner
-  alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
-  alias LoyaltyEngine.Ledger.Ports.TransactionReverser
+  alias LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
+  alias LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
+  alias LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ReversalReason
   alias LoyaltyEngine.Ledger.ReversalRequest

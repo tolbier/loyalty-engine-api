@@ -10,16 +10,16 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Transaction
-  alias LoyaltyEngine.Ledger.UseCases.EarnPoints
-  alias LoyaltyEngine.Ledger.UseCases.FetchTransaction
-  alias LoyaltyEngine.Ledger.UseCases.FetchWallet
-  alias LoyaltyEngine.Ledger.UseCases.ListTransactions
-  alias LoyaltyEngine.Ledger.UseCases.ListWallets
-  alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
-  alias LoyaltyEngine.Ledger.UseCases.OpenWallet
-  alias LoyaltyEngine.Ledger.UseCases.ReconcileLedger
-  alias LoyaltyEngine.Ledger.UseCases.RedeemPoints
-  alias LoyaltyEngine.Ledger.UseCases.ReverseTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints
+  alias LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints
+  alias LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger
+  alias LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions
+  alias LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet
+  alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets
+  alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWalletsByMembers
+  alias LoyaltyEngine.Ledger.UseCases.Wallets.OpenWallet
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The transactions of a page, their total number, the page, and the wallet."

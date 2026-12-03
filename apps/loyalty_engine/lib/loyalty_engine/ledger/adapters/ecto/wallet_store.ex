@@ -6,9 +6,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   wallet it returns has its accounts loaded, with their program.
   """
 
-  @behaviour LoyaltyEngine.Ledger.Ports.WalletOpener
-  @behaviour LoyaltyEngine.Ledger.Ports.WalletFetcher
-  @behaviour LoyaltyEngine.Ledger.Ports.WalletLister
+  @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener
+  @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher
+  @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
 
   import Ecto.Query, only: [from: 2]
 

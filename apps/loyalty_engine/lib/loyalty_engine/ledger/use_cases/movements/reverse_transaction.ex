@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.UseCases.ReverseTransaction do
+defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
   @moduledoc """
   Use case that reverses an earn or a redemption with a compensating
   transaction. It validates the request and leaves the atomic, idempotent
@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.ReverseTransaction do
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.TransactionReverser
+  alias LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
 

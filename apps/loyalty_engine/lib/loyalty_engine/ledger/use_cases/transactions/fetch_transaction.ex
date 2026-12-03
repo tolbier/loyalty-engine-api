@@ -1,11 +1,11 @@
-defmodule LoyaltyEngine.Ledger.UseCases.FetchTransaction do
+defmodule LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction do
   @moduledoc """
   Use case that fetches a transaction by its public id. An id that is not a
   UUID cannot name a transaction, so it is not found without a lookup.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.TransactionFetcher
+  alias LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher
   alias LoyaltyEngine.Ledger.Transaction
 
   @doc "Fetches through the `ledger_store` configured for `LoyaltyEngine.Ledger`."

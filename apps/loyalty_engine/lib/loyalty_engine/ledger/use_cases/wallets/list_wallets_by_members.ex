@@ -1,11 +1,11 @@
-defmodule LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers do
+defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWalletsByMembers do
   @moduledoc """
   Use case that returns the wallets of several members with one lookup, so a
   page of members can include their wallets without a query per member.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.WalletLister
+  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc "The wallets of each member, by the member's public id."
