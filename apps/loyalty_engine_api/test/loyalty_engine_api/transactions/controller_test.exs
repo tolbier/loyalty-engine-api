@@ -272,6 +272,54 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
   end
 
+  describe "GET /api/wallets/:id/transactions" do
+    setup %{conn: conn, wallet_id: wallet_id} do
+      earn = json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]
+      redeem = json_response(redeem(build_conn(), wallet_id, 30, "d-7"), 201, @media_type)
+      %{ids: [redeem["data"]["id"], earn]}
+    end
+
+    test "[RM_6_14] lists the wallet's transactions newest first, with pagination",
+         %{conn: conn, wallet_id: wallet_id, ids: ids} do
+      path = "/api/wallets/#{wallet_id}/transactions"
+      document = json_response(get(conn, path), 200, @media_type)
+
+      assert Enum.map(document["data"], & &1["id"]) == ids
+      assert [%{"type" => "accounts", "attributes" => %{"balance" => 70}}] = document["included"]
+      assert document["meta"] == %{"total" => 2}
+
+      assert document["links"] == %{
+               "first" => "#{path}?page[number]=1&page[size]=20",
+               "prev" => nil,
+               "next" => nil,
+               "last" => "#{path}?page[number]=1&page[size]=20"
+             }
+    end
+
+    test "[RM_6_14] returns the requested page", %{conn: conn, wallet_id: wallet_id, ids: ids} do
+      conn = get(conn, "/api/wallets/#{wallet_id}/transactions?page[number]=2&page[size]=1")
+
+      assert %{"data" => [%{"id" => id}], "meta" => %{"total" => 2}} =
+               json_response(conn, 200, @media_type)
+
+      assert id == List.last(ids)
+    end
+
+    for id <- [Ecto.UUID.generate(), "42"] do
+      test "[RM_6_14] returns 404 for the unknown wallet #{id}", %{conn: conn} do
+        conn = get(conn, "/api/wallets/" <> unquote(id) <> "/transactions")
+        assert error_codes(conn, 404) == ["not_found"]
+      end
+    end
+
+    for query <- ["page[size]=0", "sort=amount"] do
+      test "[RM_6_14] returns 400 for #{query}", %{conn: conn, wallet_id: wallet_id} do
+        conn = get(conn, "/api/wallets/#{wallet_id}/transactions?" <> unquote(query))
+        assert error_codes(conn, 400) == ["bad_request"]
+      end
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert get_resp_header(conn, "content-type") == [media_type]

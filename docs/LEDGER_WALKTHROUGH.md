@@ -7,9 +7,8 @@ does and why; this document shows how the tables change.
 
 Registration, the earn, the redemption, and the reversal exist today in the
 domain, with their retries, and step 6.11 verified them under concurrency
-against PostgreSQL. Step 6.12 added the reconciliation, and step 6.13 the API
-endpoints and the balances. The history is planned for step 6.14, so its rows
-show the intended result.
+against PostgreSQL. Step 6.12 added the reconciliation, step 6.13 the API
+endpoints and the balances, and step 6.14 the history.
 
 ## The pieces
 
@@ -255,8 +254,8 @@ the reversal would be rejected.
 
 ## Step 7. Query balances and history
 
-The balances are implemented since step 6.13, in `GET /api/wallets/:id`, and
-the history is planned for step 6.14. A client reads Ada's wallet.
+Implemented since steps 6.13 and 6.14, in `GET /api/wallets/:id` and
+`GET /api/wallets/:id/transactions`. A client reads Ada's wallet.
 
 - **Balances:** the wallet's accounts, one per program, each with its stored
   balance: DEMO 100.

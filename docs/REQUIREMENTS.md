@@ -176,7 +176,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.13** Expose earn, redeem, and reversal as action endpoints, a
   transaction endpoint, and the wallet's balances as accounts, with API
   integration tests.
-- [ ] **6.14** Expose the paginated transaction history of a wallet.
+- [x] **6.14** Expose the paginated transaction history of a wallet.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.

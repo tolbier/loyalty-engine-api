@@ -1673,5 +1673,9 @@ balance per program.
   accounts, programs, and wallets, and the reversed transaction loaded.
 - The wallet store loads every wallet's accounts with their program, so
   listing members or wallets costs one more query per request.
-- The transaction history of a wallet moved to step 6.14.
+- The transaction history of a wallet moved to step 6.14, which added
+  `GET /api/wallets/:id/transactions`: the wallet's `transactions` resources,
+  newest first by insertion time and id, paginated as D18 decides, with the
+  member accounts they touch included once each. `Ledger.list_transactions/2`
+  and the `TransactionLister` port serve it, and an unknown wallet gets `404`.
 - Section 7 restricts the actions to the partner's own programs.

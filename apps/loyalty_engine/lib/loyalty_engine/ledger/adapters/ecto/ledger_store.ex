@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`,
-  `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`, and
-  `LedgerReconciler` ports. It is the only writer of
+  `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`,
+  `TransactionLister`, and `LedgerReconciler` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -24,10 +24,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
   @behaviour LoyaltyEngine.Ledger.Ports.LedgerReconciler
   @behaviour LoyaltyEngine.Ledger.Ports.TransactionFetcher
+  @behaviour LoyaltyEngine.Ledger.Ports.TransactionLister
   @behaviour LoyaltyEngine.Ledger.Ports.TransactionReverser
 
   import Ecto.Query, only: [from: 2]
 
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger.Account
   alias LoyaltyEngine.Ledger.Discrepancy
@@ -73,6 +75,37 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     case Repo.get_by(Transaction, public_id: public_id) do
       nil -> {:error, :not_found}
       transaction -> {:ok, Repo.preload(transaction, @loaded)}
+    end
+  end
+
+  # The transactions with an entry in a member account of the wallet, newest
+  # first; the id breaks ties between transactions of the same instant.
+  @impl true
+  @spec list_by_wallet(Ecto.UUID.t(), Page.t()) ::
+          {:ok, Page.result(Transaction.t())} | {:error, :not_found}
+  def list_by_wallet(public_id, page) do
+    with {:ok, wallet_id} <- wallet_id(public_id) do
+      query =
+        from t in Transaction,
+          where:
+            t.id in subquery(
+              from e in Entry,
+                join: a in Account,
+                on: a.id == e.account_id,
+                where: a.wallet_id == ^wallet_id,
+                select: e.transaction_id
+            )
+
+      entries =
+        from(t in query,
+          order_by: [desc: t.inserted_at, desc: t.id],
+          limit: ^page.size,
+          offset: ^Page.offset(page)
+        )
+        |> Repo.all()
+        |> Repo.preload(@loaded)
+
+      {:ok, %{entries: entries, total: Repo.aggregate(query, :count)}}
     end
   end
 
@@ -130,7 +163,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   # redemption, from the member account into the system account.
   defp move(request, system_kind) do
     Repo.transact(fn ->
-      with {:ok, wallet_id} <- wallet_id(request.wallet_id),
+      with {:ok, wallet_id} <- movement_wallet_id(request.wallet_id),
            {:ok, program_id, system_account_id} <-
              program_with_account(request.currency, system_kind) do
         record_movement(request, wallet_id, program_id, system_account_id)
@@ -146,9 +179,13 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     |> record(fn _entries -> [{member_account_id, member_amount(request)}] end, :movement)
   end
 
+  defp movement_wallet_id(public_id) do
+    with {:error, :not_found} <- wallet_id(public_id), do: {:error, :wallet_not_found}
+  end
+
   defp wallet_id(public_id) do
     case Repo.one(from w in Wallet, where: w.public_id == ^public_id, select: w.id) do
-      nil -> {:error, :wallet_not_found}
+      nil -> {:error, :not_found}
       id -> {:ok, id}
     end
   end

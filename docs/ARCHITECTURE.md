@@ -119,7 +119,7 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     controller.ex                          calls Ledger and Members
     json.ex                                builds the wallets documents
   transactions/                            ledger actions (D35)
-    controller.ex                          earn, redeem, reverse, show
+    controller.ex                          earn, redeem, reverse, show, index
     params.ex                              documents and Idempotency-Key
     json.ex                                builds the transactions documents
   accounts/json.ex                         account resources, included only
@@ -269,6 +269,7 @@ sequenceDiagram
 | `POST /api/wallets/:id/redeem` | `Ledger.redeem_points/1` | `201`, `Location`, the transaction, and the member account |
 | `POST /api/transactions/:id/reversal` | `Ledger.reverse_transaction/1` | `201`, `Location`, the reversal, and the member accounts |
 | `GET /api/transactions/:id` | `Ledger.fetch_transaction/1` | `200` and the transaction |
+| `GET /api/wallets/:id/transactions` | `Ledger.list_transactions/2`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
 
 D35 lists how each domain error maps to a status and a code. A missing
 `Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
@@ -300,7 +301,7 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # list_wallets/2, list_wallets_by_members/1,
                               # earn_points/1, redeem_points/1,
                               # reverse_transaction/1, reconcile/0,
-                              # fetch_transaction/1
+                              # fetch_transaction/1, list_transactions/2
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24)
@@ -317,6 +318,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       reverse_transaction.ex
       reconcile_ledger.ex
       fetch_transaction.ex
+      list_transactions.ex    # history of a wallet, newest first
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -330,8 +332,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       transaction_reverser.ex
       ledger_reconciler.ex
       transaction_fetcher.ex
+      transaction_lister.ex
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, the five ledger ports
+                              # LedgerStore, the six ledger ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -749,8 +752,6 @@ flowchart LR
   Reconcile[reconciliation, D34] -.->|sum of entries equals balance| Balances
 ```
 
-- The transaction history of a wallet, newest first and paginated, comes in
-  step 6.14.
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
   `RegisterMember`, opens it with `Repo.transact/1`.
