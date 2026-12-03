@@ -615,8 +615,30 @@ conventions test also checks that every controller has a requests file (D14).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, and wallets controllers, error rendering, CORS |
+
+Most integration tests run inside the Ecto sandbox, whose transaction never
+commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit
+for real instead, as decided in
+[D33](DECISIONS.md#d33-verify-concurrency-with-committed-transactions-outside-the-sandbox):
+each operation runs on its own connection through
+`Sandbox.unboxed_run/2`, concurrent operations start together as tasks, each
+test uses its own program, and the cleanup deletes its rows with the ledger's
+triggers turned off for that transaction only.
+
+```mermaid
+sequenceDiagram
+  participant T as Test process
+  participant W as Task 1..8
+  participant DB as PostgreSQL
+  T->>W: start, each with its own connection
+  W-->>T: ready
+  T->>W: go
+  W->>DB: concurrent redeem, earn, or reverse, committed
+  T->>DB: check balances and rows of the test's program
+  T->>DB: cleanup with triggers off for one transaction
+```
 
 `mix quality` runs the whole quality gate of
 [D6](DECISIONS.md#d6-adopt-the-reference-quality-gate), locally and in the

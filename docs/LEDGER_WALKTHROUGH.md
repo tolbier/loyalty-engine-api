@@ -6,9 +6,10 @@ inserts, or updates. [The use cases](USE_CASES.md) define what each operation
 does and why; this document shows how the tables change.
 
 Registration, the earn, the redemption, and the reversal exist today in the
-domain, with their retries. The other operations are planned for steps 6.11 to
-6.13, so their rows show the intended result, and the API endpoints come in
-step 6.13.
+domain, with their retries, and step 6.11 verified them under concurrency
+against PostgreSQL. Reconciliation and the queries are planned for steps 6.12
+and 6.13, so their rows show the intended result, and the API endpoints come
+in step 6.13.
 
 ## The pieces
 
@@ -192,8 +193,9 @@ spends 30 DEMO on a discount.
 
 ## Step 5. Two redemptions at the same time
 
-Verified in step 6.11. Ada has 70 points, and two redemptions of 50 arrive at
-the same moment.
+Verified against PostgreSQL in step 6.11, with eight concurrent redemptions
+in `LedgerStoreConcurrencyTest`. Ada has 70 points, and two redemptions of 50
+arrive at the same moment.
 
 1. Both insert their transaction and entries.
 2. Both try the conditional update. PostgreSQL locks Ada's account row, so the

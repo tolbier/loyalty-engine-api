@@ -1529,3 +1529,43 @@ earns and redemptions.
 - Reversing an exchange of section 10, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
+
+## D33. Verify concurrency with committed transactions outside the sandbox
+
+**Context.** Step 6.11 verifies rules 6 to 9 of the brief against PostgreSQL:
+retries, partial failures, and concurrent redemptions. Inside the Ecto sandbox
+every test shares one transaction that never commits, so concurrent requests
+would not wait on each other's locks or unique indexes, and a rollback would
+not be observable as it is in production.
+
+**Decision.**
+
+- `LedgerStoreConcurrencyTest` runs each operation through
+  `Ecto.Adapters.SQL.Sandbox.unboxed_run/2`, on a connection of its own that
+  commits for real. The test module is `async: false`.
+- Concurrent operations run as tasks that each check out a connection, report
+  that they are ready, and wait for one signal, so their transactions overlap.
+- Each test creates its own member, wallet, and program, with a unique
+  currency, and counts only rows of that program, so leftovers of another run
+  never affect it.
+- The cleanup deletes the committed rows in one transaction with
+  `SET LOCAL session_replication_role = replica`, which turns off the
+  immutability triggers of D29 for that transaction only. It needs a superuser,
+  which the test database user is locally and in CI.
+
+**Reason.** Only committed transactions on separate connections show the
+behaviour that D27 and D28 rely on: the row lock of the conditional debit, the
+wait on the unique index of the idempotency key, and the rollback of a failed
+operation. Unique data per test avoids truncating tables that the migrations
+seed, such as the demo program.
+
+**Consequences.**
+
+- The tests check that concurrent redemptions never overdraw, concurrent first
+  earns open one account, concurrent and sequential retries apply a movement
+  once, a key reused for other amounts applies one request, concurrent
+  reversals reverse once, and a failed redemption or reversal commits nothing.
+- A cleanup that fails leaves rows behind in the test database; the next runs
+  are unaffected, because each uses a new currency.
+- A test database user without superuser rights would need another cleanup,
+  such as a dedicated database recreated per run.
