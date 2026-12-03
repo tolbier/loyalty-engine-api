@@ -1718,3 +1718,10 @@ cannot happen in practice.
   cap.
 - A program that needs larger movements changes the cap, a business value,
   with a decision.
+- Step 6.17, from the same review, aligned the other request fields with the
+  database: the external reference counts code points, as `char_length` does
+  and D21 decided for member names, and the currency, the reason, and the
+  external reference reject NUL characters, which PostgreSQL text cannot
+  store and which would fingerprint like a missing reference. Both are field
+  errors, `too_long` and `invalid_format`. The fingerprint encoding of D30 is
+  unchanged, so stored fingerprints still replay.

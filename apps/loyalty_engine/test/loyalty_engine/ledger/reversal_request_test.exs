@@ -61,4 +61,14 @@ defmodule LoyaltyEngine.Ledger.ReversalRequestTest do
     assert ReversalRequest.parse(attrs(%{reason: nil})) ==
              {:error, {:invalid, %{reason: :required}}}
   end
+
+  test "[RM_6_17] counts the external reference in code points and rejects NUL characters" do
+    assert ReversalRequest.validate(
+             attrs(%{external_reference: String.duplicate("e\u0301", 128)})
+           ) ==
+             {:error, %{external_reference: :too_long}}
+
+    assert ReversalRequest.validate(attrs(%{external_reference: <<0>>, reason: "re\0fund"})) ==
+             {:error, %{external_reference: :invalid_format, reason: :invalid_format}}
+  end
 end

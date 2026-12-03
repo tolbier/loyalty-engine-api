@@ -65,7 +65,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     |> validate_required([:type, :idempotency_key, :request_fingerprint])
     |> validate_idempotency_key()
     |> validate_length(:request_fingerprint, is: 32, count: :bytes)
-    |> validate_length(:external_reference, min: 1, max: 255)
+    |> validate_length(:external_reference, min: 1, max: 255, count: :codepoints)
     |> validate_reversal()
     |> cast_assoc(:entries, with: &Entry.record_changeset/2, required: true)
     |> validate_balanced()

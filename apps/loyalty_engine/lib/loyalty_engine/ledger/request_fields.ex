@@ -25,6 +25,16 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   defp error_code(validation, _kind) when validation in [:format, :cast], do: :invalid_format
 
   @doc """
+  Rejects NUL characters in text fields, as `:invalid_format`: PostgreSQL text
+  cannot store them, and a NUL external reference would fingerprint like a
+  missing one (step 6.17).
+  """
+  @spec validate_no_nul(Ecto.Changeset.t(), [atom()]) :: Ecto.Changeset.t()
+  def validate_no_nul(changeset, fields) do
+    Enum.reduce(fields, changeset, &Ecto.Changeset.validate_format(&2, &1, ~r/\A[^\x00]*\z/))
+  end
+
+  @doc """
   Lowercases a UUID, so it fingerprints alike in any case. Any other id is
   kept: the entity it names is not found.
   """

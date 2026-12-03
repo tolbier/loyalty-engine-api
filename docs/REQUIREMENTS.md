@@ -181,7 +181,7 @@ listed. Invalid input gets a predictable error.
   the database, as the RM6 review found.
 - [x] **6.16** Cap the amount of a movement with a business limit, so amounts
   and balances never overflow the database integers.
-- [ ] **6.17** Align request validation with the database: count lengths in
+- [x] **6.17** Align request validation with the database: count lengths in
   code points and reject NUL characters in text fields.
 - [ ] **6.18** Remove the redundant queries of the reversal and of a reused
   idempotency key from the write path.

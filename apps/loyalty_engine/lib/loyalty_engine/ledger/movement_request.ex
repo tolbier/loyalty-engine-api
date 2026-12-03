@@ -76,7 +76,8 @@ defmodule LoyaltyEngine.Ledger.MovementRequest do
     |> validate_required(@required)
     |> validate_number(:amount, greater_than: 0)
     |> validate_number(:amount, less_than_or_equal_to: @max_amount)
-    |> validate_length(:external_reference, max: 255)
+    |> validate_length(:external_reference, max: 255, count: :codepoints)
+    |> RequestFields.validate_no_nul([:currency, :external_reference])
     |> Transaction.validate_idempotency_key()
     |> apply_action(:validate)
     |> case do
