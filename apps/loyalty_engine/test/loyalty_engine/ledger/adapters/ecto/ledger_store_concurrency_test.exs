@@ -159,12 +159,16 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
     tasks =
       for i <- 1..@tasks do
-        Task.async(fn -> unboxed(fn -> wait_and_run(parent, fn -> fun.(i) end) end) end)
+        start_waiting(parent, fn -> fun.(i) end)
       end
 
     pids = for _task <- tasks, do: receive(do: ({:ready, pid} -> pid))
     Enum.each(pids, &send(&1, :go))
     Task.await_many(tasks, 15_000)
+  end
+
+  defp start_waiting(parent, fun) do
+    Task.async(fn -> unboxed(fn -> wait_and_run(parent, fun) end) end)
   end
 
   defp wait_and_run(parent, fun) do
