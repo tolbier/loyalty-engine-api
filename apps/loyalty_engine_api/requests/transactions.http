@@ -52,6 +52,14 @@ Idempotency-Key: order-43
 
 {"data": {"type": "transactions", "attributes": {"currency": "NOPE", "amount": 100}}}
 
+### Earn more than the cap of one movement
+# Expected: 422 with code too_large on /data/attributes/amount (D36).
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: order-44
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 1000000001}}}
+
 ### Redeem points
 # Expected: 201 with the redemption and the account's lower balance.
 POST {{baseUrl}}/api/wallets/{{walletId}}/redeem

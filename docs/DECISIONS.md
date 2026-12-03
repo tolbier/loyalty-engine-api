@@ -1660,7 +1660,7 @@ to expose the balances as `accounts` resources.
 
 | Domain result | Status and `code` |
 | --- | --- |
-| `{:error, {:invalid, errors}}` | `422`, one error per attribute with `source.pointer` |
+| `{:error, {:invalid, errors}}` | `422`, one error per attribute with `source.pointer`, such as `too_large` for an amount above the cap of D36 |
 | `{:error, :program_not_found}` | `422` `unknown_currency` on `/data/attributes/currency` |
 | `{:error, :unknown_reason}` | `422` `unknown_reason` on `/data/attributes/reason` |
 | `{:error, :idempotency_key_reused}` | `422` `idempotency_key_reused` |
@@ -1689,3 +1689,32 @@ balance per program.
   member accounts they touch included once each. `Ledger.list_transactions/2`
   and the `TransactionLister` port serve it, and an unknown wallet gets `404`.
 - Section 7 restricts the actions to the partner's own programs.
+
+## D36. Cap the amount of a movement with a business limit
+
+**Context.** The RM6 review found that a movement accepted any positive
+integer, while amounts and balances are PostgreSQL `bigint`s: an earn of 2^63
+failed on insert with a `500`, and large earns could overflow a balance. A
+conditional credit that checks the room left in the balance was also
+proposed.
+
+**Decision.**
+
+- An earn or a redemption has at most `MovementRequest.max_amount/0`,
+  1,000,000,000 points, exposed as `Ledger.max_amount/0`. A larger amount is
+  the field error `too_large`, `422` on `/data/attributes/amount` in the API,
+  and nothing is stored.
+- Credits stay unconditional, as D30 decided.
+
+**Reason.** One validation removes the `500` and keeps the write path of D27
+unchanged. With this cap, overflowing a balance needs about 9.2 billion
+maximal earns on one account, which no program of this project approaches; a
+guard in the credit would add an SQL condition and an error for a case that
+cannot happen in practice.
+
+**Consequences.**
+
+- A reversal moves at most the amount of its original, so it stays under the
+  cap.
+- A program that needs larger movements changes the cap, a business value,
+  with a decision.

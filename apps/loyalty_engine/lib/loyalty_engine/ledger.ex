@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.Ledger do
   use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Discrepancy, Wallet]
 
   alias LoyaltyEngine.Ledger.Discrepancy
+  alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.FetchTransaction
@@ -94,6 +95,10 @@ defmodule LoyaltyEngine.Ledger do
   @spec list_transactions(term(), term()) ::
           {:ok, transaction_listing()} | {:error, :invalid_page | :not_found}
   defdelegate list_transactions(wallet_id, page_attrs), to: ListTransactions, as: :call
+
+  @doc "The largest amount of one earn or redemption (step 6.16)."
+  @spec max_amount() :: pos_integer()
+  defdelegate max_amount(), to: MovementRequest
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}

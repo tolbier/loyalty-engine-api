@@ -155,6 +155,10 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
 
   defp invalid_detail(attribute, :required), do: "#{attribute} is required"
   defp invalid_detail(attribute, :not_positive), do: "#{attribute} must be greater than zero"
+
+  defp invalid_detail(attribute, :too_large),
+    do: "#{attribute} is larger than #{LoyaltyEngine.Ledger.max_amount()}"
+
   defp invalid_detail(attribute, :too_long), do: "#{attribute} is longer than 255 characters"
   defp invalid_detail(attribute, :invalid_format), do: "#{attribute} has an invalid format"
 
