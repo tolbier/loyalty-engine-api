@@ -179,7 +179,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.14** Expose the paginated transaction history of a wallet.
 - [x] **6.15** Reject entries appended to a transaction committed earlier, in
   the database, as the RM6 review found.
-- [ ] **6.16** Cap the amount of a movement with a business limit, so amounts
+- [x] **6.16** Cap the amount of a movement with a business limit, so amounts
   and balances never overflow the database integers.
 - [ ] **6.17** Align request validation with the database: count lengths in
   code points and reject NUL characters in text fields.

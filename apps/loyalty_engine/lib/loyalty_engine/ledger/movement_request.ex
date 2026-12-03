@@ -42,6 +42,11 @@ defmodule LoyaltyEngine.Ledger.MovementRequest do
 
   @required [:wallet_id, :currency, :amount, :idempotency_key]
 
+  # A business limit far below the database's bigint, so no amount fails on
+  # insert and a balance would need billions of maximal earns to overflow
+  # (step 6.16).
+  @max_amount 1_000_000_000
+
   @primary_key false
   embedded_schema do
     field :type, Ecto.Enum, values: [:earn, :redeem]
@@ -52,6 +57,10 @@ defmodule LoyaltyEngine.Ledger.MovementRequest do
     field :idempotency_key, :string
     field :request_fingerprint, :binary
   end
+
+  @doc "The largest amount of one movement."
+  @spec max_amount() :: pos_integer()
+  def max_amount, do: @max_amount
 
   @doc """
   Validates the attributes of a movement of the given type and returns the
@@ -66,6 +75,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequest do
     |> update_change(:wallet_id, &RequestFields.normalize_uuid/1)
     |> validate_required(@required)
     |> validate_number(:amount, greater_than: 0)
+    |> validate_number(:amount, less_than_or_equal_to: @max_amount)
     |> validate_length(:external_reference, max: 255)
     |> Transaction.validate_idempotency_key()
     |> apply_action(:validate)

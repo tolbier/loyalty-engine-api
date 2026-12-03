@@ -6,20 +6,23 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   """
 
   @typedoc "Why a field is invalid."
-  @type error_code :: :required | :invalid_format | :not_positive | :too_long
+  @type error_code :: :required | :invalid_format | :not_positive | :too_large | :too_long
 
   @doc "Returns the first error code of each invalid field of a changeset."
   @spec error_codes(Ecto.Changeset.t()) :: %{optional(atom()) => error_code()}
   def error_codes(%Ecto.Changeset{errors: errors}) do
     errors
     |> Enum.reverse()
-    |> Map.new(fn {field, {_message, opts}} -> {field, error_code(opts[:validation])} end)
+    |> Map.new(fn {field, {_message, opts}} ->
+      {field, error_code(opts[:validation], opts[:kind])}
+    end)
   end
 
-  defp error_code(:required), do: :required
-  defp error_code(:number), do: :not_positive
-  defp error_code(:length), do: :too_long
-  defp error_code(validation) when validation in [:format, :cast], do: :invalid_format
+  defp error_code(:required, _kind), do: :required
+  defp error_code(:number, :less_than_or_equal_to), do: :too_large
+  defp error_code(:number, _kind), do: :not_positive
+  defp error_code(:length, _kind), do: :too_long
+  defp error_code(validation, _kind) when validation in [:format, :cast], do: :invalid_format
 
   @doc """
   Lowercases a UUID, so it fingerprints alike in any case. Any other id is

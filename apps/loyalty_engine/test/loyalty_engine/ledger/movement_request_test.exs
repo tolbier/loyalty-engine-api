@@ -84,4 +84,18 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
       refute other.request_fingerprint == original.request_fingerprint, inspect(change)
     end
   end
+
+  for type <- [:earn, :redeem] do
+    test "[RM_6_16] caps a #{type} amount at the business limit" do
+      limit = MovementRequest.max_amount()
+
+      assert {:ok, %MovementRequest{amount: ^limit}} =
+               MovementRequest.validate(unquote(type), attrs(%{amount: limit}))
+
+      for amount <- [limit + 1, 2 ** 63] do
+        assert MovementRequest.validate(unquote(type), attrs(%{amount: amount})) ==
+                 {:error, %{amount: :too_large}}
+      end
+    end
+  end
 end

@@ -162,8 +162,9 @@ purchase.
 - **Rules:** the amount is a positive integer. The external reference is
   stored for the partner's own reconciliation and does not replace the
   idempotency key.
-- **Errors:** invalid amount, unknown wallet, unknown program, and an
-  idempotency key reused with a different request.
+- **Errors:** invalid amount, including one above the cap of D36, unknown
+  wallet, unknown program, and an idempotency key reused with a different
+  request.
 - **Entries:**
 
   | Account | Currency | Amount |
@@ -192,8 +193,9 @@ discount.
 - **Rules:** the redemption is rejected if the account's balance is lower than
   the amount. Concurrent redemptions on the same account never make its balance
   negative.
-- **Errors:** invalid amount, unknown wallet or program, insufficient balance,
-  and a reused idempotency key with a different request.
+- **Errors:** invalid amount, including one above the cap of D36, unknown
+  wallet or program, insufficient balance, and a reused idempotency key with a
+  different request.
 - **Entries:**
 
   | Account | Currency | Amount |
