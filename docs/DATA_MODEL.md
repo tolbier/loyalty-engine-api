@@ -198,6 +198,7 @@ this table.
 | An entry's amount is a non-zero integer | `Entry.record_changeset/2` | Check `entries_amount_not_zero` |
 | A transaction has entries, and they sum to zero per currency | `Transaction.record_changeset/1`, with each entry's currency | Deferred constraint triggers `transactions_balanced` and `entries_balanced`, checked at commit |
 | Transactions and entries are never updated, deleted, or truncated | — | Triggers `transactions_immutable`, `entries_immutable`, and their `_not_truncated` triggers |
+| Entries are inserted only with their transaction, in the same database transaction | The store inserts them together | Triggers `transactions_noted` and `entries_with_new_transaction`, since step 6.15 |
 
 A member account's `balance` is a projection: the adapter that records entries
 updates it in the same database transaction, a debit applies only where the

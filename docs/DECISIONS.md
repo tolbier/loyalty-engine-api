@@ -1386,6 +1386,16 @@ could disagree with its account.
   the sandbox never commits.
 - Settlement accounts in a currency of no points program, in section 10, may
   need the currency on the account instead of its program.
+- The RM6 review found that a later database transaction could still insert a
+  balanced pair of entries into a committed transaction, which the balance
+  trigger accepted. Since step 6.15, a trigger notes each inserted transaction
+  id in a setting local to the database transaction, `ledger.new_transactions`,
+  and `entries_with_new_transaction` rejects an entry whose transaction is not
+  noted, with `restrict_violation`. PostgreSQL discards the setting at the end
+  of the database transaction and on a rollback to a savepoint, so it works
+  inside the test sandbox, unlike a comparison of `xmin`, which savepoints
+  change. A writer that sets the setting by hand bypasses the rule on purpose,
+  as one that disables the triggers does.
 
 ## D30. Earn through one store operation with a domain fingerprint
 

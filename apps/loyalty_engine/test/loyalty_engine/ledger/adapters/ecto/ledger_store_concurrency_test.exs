@@ -126,6 +126,21 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
     assert entry_count(ctx) == 4
   end
 
+  test "[RM_6_15] rejects entries appended to a transaction committed earlier", ctx do
+    {:ok, earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 100, "earn")) end)
+    [issuance, member] = Enum.map(earn.entries, & &1.account_id)
+
+    append = fn ->
+      Repo.transaction(fn ->
+        Repo.query!(SqlConstraints.insert_entry_sql(), [earn.id, issuance, -50])
+        Repo.query!(SqlConstraints.insert_entry_sql(), [earn.id, member, 50])
+      end)
+    end
+
+    assert_raise Postgrex.Error, ~r/restrict_violation/, fn -> run(append) end
+    assert entry_count(ctx) == 2
+  end
+
   defp movement(ctx, type, amount, key) do
     {:ok, request} =
       MovementRequest.validate(type, %{
