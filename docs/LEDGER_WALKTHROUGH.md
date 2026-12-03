@@ -34,8 +34,9 @@ Three rules hold for every operation:
 
 1. A transaction has two or more entries, and its entries sum to zero per
    currency. Points are never created or destroyed, only moved.
-2. Transactions and entries are never changed or deleted. A mistake is
-   corrected by a new transaction.
+2. Transactions and entries are never changed or deleted, and no entry is
+   added to a transaction after its commit. A mistake is corrected by a new
+   transaction.
 3. Each operation records its transaction, its entries, and the member's new
    balance in one database transaction: all of it, or nothing.
 
@@ -287,7 +288,7 @@ reports discrepancies and never corrects anything.
 | Rule | Checked first by | Guaranteed by the database with |
 | --- | --- | --- |
 | Entries sum to zero per currency | `Transaction.record_changeset/1` | Deferred triggers, at commit |
-| Transactions and entries never change | No operation updates them | Triggers that reject update, delete, and truncate |
+| Transactions and entries never change | No operation updates them | Triggers that reject update, delete, and truncate, and entries added to a committed transaction |
 | A member balance never goes negative | The conditional update | Check `accounts_balance_not_negative` |
 | A request is applied once | The idempotency key and fingerprint | Unique index on `idempotency_key` |
 | A transaction is reversed once | `unique_constraint(:reverses_id)` | Unique index on `reverses_id` |

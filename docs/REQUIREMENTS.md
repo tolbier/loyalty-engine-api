@@ -177,7 +177,7 @@ listed. Invalid input gets a predictable error.
   transaction endpoint, and the wallet's balances as accounts, with API
   integration tests.
 - [x] **6.14** Expose the paginated transaction history of a wallet.
-- [ ] **6.15** Reject entries appended to a transaction committed earlier, in
+- [x] **6.15** Reject entries appended to a transaction committed earlier, in
   the database, as the RM6 review found.
 - [ ] **6.16** Cap the amount of a movement with a business limit, so amounts
   and balances never overflow the database integers.
