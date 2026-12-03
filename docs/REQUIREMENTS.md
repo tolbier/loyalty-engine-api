@@ -187,7 +187,7 @@ listed. Invalid input gets a predictable error.
   idempotency key from the write path.
 - [x] **6.19** Share one parse rule between the movement and reversal
   requests.
-- [ ] **6.20** Share the construction of invalid attribute errors between the
+- [x] **6.20** Share the construction of invalid attribute errors between the
   API controllers.
 - [ ] **6.21** Group the Ledger use cases and ports in folders by capability:
   wallets, movements, and queries.

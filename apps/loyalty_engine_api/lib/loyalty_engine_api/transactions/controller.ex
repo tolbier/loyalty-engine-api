@@ -84,12 +84,8 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
       for {field, code} <- errors do
-        Error.new(422,
-          code: Atom.to_string(code),
-          title: "Invalid attribute",
-          detail: invalid_detail(Params.attribute_name(field), code),
-          pointer: "/data/attributes/#{Params.attribute_name(field)}"
-        )
+        attribute = Params.attribute_name(field)
+        Error.invalid_attribute(attribute, code, invalid_detail(attribute, code))
       end
 
     Response.send_errors(conn, 422, errors)
@@ -142,15 +138,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
        do: Response.send_common_error(conn, reason)
 
   defp send_attribute_error(conn, code, attribute, detail) do
-    error =
-      Error.new(422,
-        code: code,
-        title: "Invalid attribute",
-        detail: detail,
-        pointer: "/data/attributes/#{attribute}"
-      )
-
-    Response.send_errors(conn, 422, [error])
+    Response.send_errors(conn, 422, [Error.invalid_attribute(attribute, code, detail)])
   end
 
   defp invalid_detail(attribute, :required), do: "#{attribute} is required"

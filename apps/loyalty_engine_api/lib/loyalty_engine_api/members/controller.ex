@@ -54,26 +54,14 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
-      for {field, code} <- errors do
-        Error.new(422,
-          code: Atom.to_string(code),
-          title: "Invalid attribute",
-          detail: invalid_detail(field, code),
-          pointer: "/data/attributes/#{field}"
-        )
-      end
+      for {field, code} <- errors,
+          do: Error.invalid_attribute(field, code, invalid_detail(field, code))
 
     Response.send_errors(conn, 422, errors)
   end
 
   defp send_error(conn, {:error, :email_taken}) do
-    error =
-      Error.new(422,
-        code: "taken",
-        title: "Invalid attribute",
-        detail: "email is already used by another member",
-        pointer: "/data/attributes/email"
-      )
+    error = Error.invalid_attribute("email", "taken", "email is already used by another member")
 
     Response.send_errors(conn, 422, [error])
   end
