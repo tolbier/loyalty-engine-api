@@ -217,4 +217,22 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_6_13] returns not found for a transaction id that is not a UUID, without a lookup" do
     assert Ledger.fetch_transaction("42") == {:error, :not_found}
   end
+
+  test "[RM_6_14] lists a wallet's transactions through the configured store with the page" do
+    wallet_id = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
+
+    expect(LedgerStoreMock, :list_by_wallet, fn ^wallet_id, %Page{number: 2, size: 5} ->
+      {:ok, %{entries: [], total: 5}}
+    end)
+
+    assert {:ok, %{entries: [], total: 5, page: %Page{number: 2}, wallet_id: ^wallet_id}} =
+             Ledger.list_transactions(String.upcase(wallet_id), %{number: 2, size: 5})
+  end
+
+  test "[RM_6_14] rejects an invalid page or a wallet id that is not a UUID, without a lookup" do
+    assert Ledger.list_transactions("42", %{}) == {:error, :not_found}
+
+    assert Ledger.list_transactions("0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", %{number: 0}) ==
+             {:error, :invalid_page}
+  end
 end

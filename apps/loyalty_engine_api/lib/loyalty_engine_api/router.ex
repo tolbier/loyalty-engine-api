@@ -15,6 +15,7 @@ defmodule LoyaltyEngineApi.Router do
     get "/wallets/:id", Wallets.Controller, :show
     post "/wallets/:wallet_id/earn", Transactions.Controller, :earn
     post "/wallets/:wallet_id/redeem", Transactions.Controller, :redeem
+    get "/wallets/:wallet_id/transactions", Transactions.Controller, :index
     get "/transactions/:id", Transactions.Controller, :show
     post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
   end

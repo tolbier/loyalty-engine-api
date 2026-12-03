@@ -10,6 +10,7 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
   use LoyaltyEngineApi, :verified_routes
 
   alias LoyaltyEngineApi.Accounts
+  alias LoyaltyEngineApi.JsonApi.Pagination
 
   @typedoc "A transaction with its entries, their accounts, and the reversed transaction loaded."
   @type transaction :: %{
@@ -26,10 +27,29 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
   @doc "A document with one transaction and its member accounts."
   @spec show(transaction()) :: map()
   def show(transaction) do
+    %{data: resource(transaction), included: included(transaction)}
+  end
+
+  defp included(transaction) do
+    Enum.map(member_accounts(transaction), &Accounts.JSON.resource(&1, &1.wallet.public_id))
+  end
+
+  @doc """
+  A document with a page of a wallet's transactions, the member accounts they
+  touch, once each, its pagination links, and the total.
+  """
+  @spec index(%{
+          entries: [transaction()],
+          total: non_neg_integer(),
+          page: Pagination.page(),
+          wallet_id: String.t()
+        }) :: map()
+  def index(%{entries: transactions, total: total, page: page, wallet_id: wallet_id}) do
     %{
-      data: resource(transaction),
-      included:
-        Enum.map(member_accounts(transaction), &Accounts.JSON.resource(&1, &1.wallet.public_id))
+      data: Enum.map(transactions, &resource/1),
+      included: transactions |> Enum.flat_map(&included/1) |> Enum.uniq_by(& &1.id),
+      links: Pagination.links(~p"/api/wallets/#{wallet_id}/transactions", page, total),
+      meta: Pagination.meta(total)
     }
   end
 

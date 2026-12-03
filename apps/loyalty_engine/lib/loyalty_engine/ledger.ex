@@ -12,6 +12,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.FetchTransaction
   alias LoyaltyEngine.Ledger.UseCases.FetchWallet
+  alias LoyaltyEngine.Ledger.UseCases.ListTransactions
   alias LoyaltyEngine.Ledger.UseCases.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.OpenWallet
@@ -19,6 +20,9 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.ReverseTransaction
   alias LoyaltyEngine.Ledger.Wallet
+
+  @typedoc "The transactions of a page, their total number, the page, and the wallet."
+  @type transaction_listing :: ListTransactions.listing()
 
   @typedoc "The wallets of a page, their total number, and the page."
   @type wallet_listing :: ListWallets.listing()
@@ -79,6 +83,17 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec fetch_transaction(term()) :: {:ok, Transaction.t()} | {:error, :not_found}
   defdelegate fetch_transaction(public_id), to: FetchTransaction, as: :call
+
+  @doc """
+  Lists the transaction history of the wallet with the given public id, newest
+  first, one page at a time, each transaction loaded as in
+  `fetch_transaction/1`. The page has optional `:number` and `:size` values
+  (D18); invalid ones return `{:error, :invalid_page}`. An unknown wallet, or
+  an id that is not a UUID, returns `{:error, :not_found}`.
+  """
+  @spec list_transactions(term(), term()) ::
+          {:ok, transaction_listing()} | {:error, :invalid_page | :not_found}
+  defdelegate list_transactions(wallet_id, page_attrs), to: ListTransactions, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}

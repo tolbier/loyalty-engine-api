@@ -1,7 +1,7 @@
 defmodule LoyaltyEngineApi.Transactions.Controller do
   @moduledoc """
-  Ledger endpoints: the actions earn, redeem, and reversal, and the
-  transaction they create. Each action requires the `Idempotency-Key` header
+  Ledger endpoints: the actions earn, redeem, and reversal, the transaction
+  they create, and the paginated transaction history of a wallet (D18). Each action requires the `Idempotency-Key` header
   and answers `201` with the transaction and its `Location`, also for a retry
   with the same key and request (D28).
   """
@@ -27,6 +27,16 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
          {:ok, attrs} <- Params.reversal(params, idempotency_keys(conn)),
          {:ok, transaction} <- Ledger.reverse_transaction(attrs) do
       send_created(conn, transaction)
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def index(conn, %{"wallet_id" => wallet_id}) do
+    with {:ok, page} <- Query.page(conn.query_params),
+         {:ok, listing} <- Ledger.list_transactions(wallet_id, page) do
+      Response.send_document(conn, 200, JSON.index(listing))
     else
       error -> send_error(conn, error)
     end
@@ -127,8 +137,9 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   defp send_error(conn, {:error, :conflict}),
     do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be transactions")])
 
-  defp send_error(conn, {:error, reason}) when reason in [:bad_request, :not_found],
-    do: Response.send_common_error(conn, reason)
+  defp send_error(conn, {:error, reason})
+       when reason in [:bad_request, :invalid_page, :not_found],
+       do: Response.send_common_error(conn, reason)
 
   defp send_attribute_error(conn, code, attribute, detail) do
     error =

@@ -16,8 +16,8 @@ Fly.io. The behavior below describes the intended result. Today the API
 exposes the readiness health endpoint, the member and wallet endpoints, and
 the ledger actions: create a member with their wallet, list and fetch members,
 list a member's wallets, fetch a wallet with its balance per program, earn,
-redeem, and reverse points, and fetch a transaction. The transaction history
-is planned.
+redeem, and reverse points, fetch a transaction, and list a wallet's
+transaction history.
 
 ## How it works
 

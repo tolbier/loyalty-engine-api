@@ -5,6 +5,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
   import LoyaltyEngine.SqlConstraints
 
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
@@ -335,6 +336,49 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
     test "[RM_6_13] returns not found for an unknown public id" do
       assert LedgerStore.fetch_transaction(Ecto.UUID.generate()) == {:error, :not_found}
+    end
+  end
+
+  describe "list_by_wallet/2" do
+    setup ctx do
+      {:ok, earn} = LedgerStore.earn(request(ctx))
+      {:ok, redeem} = LedgerStore.redeem(redeem_request(ctx, %{}))
+      {:ok, reversal} = LedgerStore.reverse(reversal_request(redeem))
+      %{ids: Enum.map([reversal, redeem, earn], & &1.public_id)}
+    end
+
+    test "[RM_6_14] lists a wallet's transactions newest first with the total", ctx do
+      {:ok, page} = Page.new(%{})
+
+      assert {:ok, %{entries: transactions, total: 3}} =
+               LedgerStore.list_by_wallet(ctx.wallet, page)
+
+      assert Enum.map(transactions, & &1.public_id) == ctx.ids
+      assert [%Transaction{entries: [_, %Entry{account: %{balance: 100}}]} | _] = transactions
+    end
+
+    test "[RM_6_14] returns the requested page", ctx do
+      {:ok, page} = Page.new(%{number: 2, size: 2})
+
+      assert {:ok, %{entries: [last], total: 3}} = LedgerStore.list_by_wallet(ctx.wallet, page)
+      assert last.public_id == List.last(ctx.ids)
+    end
+
+    test "[RM_6_14] lists only the wallet's own transactions" do
+      other_wallet = insert_wallet!(insert_member!("grace@example.com"))
+
+      %{rows: [[public_id]]} =
+        Repo.query!("SELECT public_id FROM wallets WHERE id = $1", [other_wallet])
+
+      {:ok, page} = Page.new(%{})
+
+      assert LedgerStore.list_by_wallet(Ecto.UUID.load!(public_id), page) ==
+               {:ok, %{entries: [], total: 0}}
+    end
+
+    test "[RM_6_14] returns not found for an unknown wallet" do
+      {:ok, page} = Page.new(%{})
+      assert LedgerStore.list_by_wallet(Ecto.UUID.generate(), page) == {:error, :not_found}
     end
   end
 end

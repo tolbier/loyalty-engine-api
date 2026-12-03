@@ -1,4 +1,5 @@
-# Requests for the ledger actions and transactions (D17, D28, D35).
+# Requests for the ledger actions, transactions, and history (D17, D18, D28,
+# D35).
 # Run them with the VS Code REST Client or the JetBrains HTTP client, choosing
 # the environment that sets {{baseUrl}}: local, while the server runs with
 # docker compose up -d --wait && mix phx.server, or prod, the Fly.io demo.
@@ -66,6 +67,15 @@ Content-Type: application/vnd.api+json
 Idempotency-Key: discount-8
 
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 1000000}}}
+
+### List the transaction history of a wallet
+# Expected: 200 with the wallet's transactions newest first, their member
+# accounts included once, links first/prev/next/last, and meta.total.
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions?page[size]=10
+
+### List the transaction history of an unknown wallet
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/transactions
 
 ### Fetch a transaction
 # Expected: 200 with the transaction, its entries, and its member account.

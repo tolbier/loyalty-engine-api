@@ -17,8 +17,9 @@ The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
 with its system accounts. Since steps 6.8 to 6.10 the domain earns and
 redeems points and reverses those movements, since step 6.12 it reconciles the
-ledger, and since step 6.13 it fetches a transaction and loads each wallet's
-accounts. The `Health` capability does not persist data.
+ledger, since step 6.13 it fetches a transaction and loads each wallet's
+accounts, and since step 6.14 it lists a wallet's transaction history. The
+`Health` capability does not persist data.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
