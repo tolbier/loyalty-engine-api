@@ -177,6 +177,20 @@ listed. Invalid input gets a predictable error.
   transaction endpoint, and the wallet's balances as accounts, with API
   integration tests.
 - [x] **6.14** Expose the paginated transaction history of a wallet.
+- [ ] **6.15** Reject entries appended to a transaction committed earlier, in
+  the database, as the RM6 review found.
+- [ ] **6.16** Cap the amount of a movement with a business limit, so amounts
+  and balances never overflow the database integers.
+- [ ] **6.17** Align request validation with the database: count lengths in
+  code points and reject NUL characters in text fields.
+- [ ] **6.18** Remove the redundant queries of the reversal and of a reused
+  idempotency key from the write path.
+- [ ] **6.19** Share one parse rule between the movement and reversal
+  requests.
+- [ ] **6.20** Share the construction of invalid attribute errors between the
+  API controllers.
+- [ ] **6.21** Group the Ledger use cases and ports in folders by capability:
+  wallets, movements, and queries.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
