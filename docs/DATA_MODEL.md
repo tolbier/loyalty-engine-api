@@ -15,8 +15,8 @@ The domain has two contexts, and each owns its tables:
 
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
-with its system accounts; no operation records movements yet, which is planned
-from step 6.8. The `Health` capability does not persist data.
+with its system accounts. Since step 6.8 the domain earns points; redemptions
+and reversals are planned. The `Health` capability does not persist data.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
@@ -118,7 +118,8 @@ A member has exactly one wallet.
 | `inserted_at` | UTC timestamp | Set on creation |
 
 The wallet stores no balance: each of its accounts has its own. A wallet has no
-accounts until the member's first movement in a program, from step 6.8.
+accounts until the member's first earn in a program, which opens its account
+in the same database transaction.
 
 ### Ledger tables
 

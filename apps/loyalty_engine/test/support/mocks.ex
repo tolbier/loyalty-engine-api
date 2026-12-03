@@ -20,3 +20,5 @@ Mox.defmock(LoyaltyEngine.Ledger.WalletStoreMock,
     LoyaltyEngine.Ledger.Ports.WalletLister
   ]
 )
+
+Mox.defmock(LoyaltyEngine.Ledger.LedgerStoreMock, for: LoyaltyEngine.Ledger.Ports.PointsEarner)

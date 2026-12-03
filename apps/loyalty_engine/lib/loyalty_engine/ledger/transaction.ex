@@ -60,7 +60,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
       :reverses_id
     ])
     |> validate_required([:type, :idempotency_key, :request_fingerprint])
-    |> validate_format(:idempotency_key, @idempotency_key_format)
+    |> validate_idempotency_key()
     |> validate_length(:request_fingerprint, is: 32, count: :bytes)
     |> validate_length(:external_reference, min: 1, max: 255)
     |> validate_reversal()
@@ -69,6 +69,15 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     |> unique_constraint(:idempotency_key)
     |> unique_constraint(:reverses_id)
     |> foreign_key_constraint(:reverses_id)
+  end
+
+  @doc """
+  Validates the `:idempotency_key` of a changeset: 1 to 255 printable ASCII
+  characters, as the database checks (D28).
+  """
+  @spec validate_idempotency_key(Ecto.Changeset.t()) :: Ecto.Changeset.t()
+  def validate_idempotency_key(changeset) do
+    validate_format(changeset, :idempotency_key, @idempotency_key_format)
   end
 
   defp validate_reversal(changeset) do

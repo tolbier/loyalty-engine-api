@@ -235,16 +235,16 @@ flowchart LR
 
 ### Members and Ledger contexts
 
-`LoyaltyEngine.Members` owns members and `LoyaltyEngine.Ledger` owns wallets,
-following
+`LoyaltyEngine.Members` owns members and `LoyaltyEngine.Ledger` owns wallets
+and the ledger of their points, following
 [D19](DECISIONS.md#d19-split-members-and-wallets-into-the-accounts-and-loyalty-contexts).
 The tables and invariants are in [the data model](DATA_MODEL.md).
 
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
-  accounts.ex                 # facade: register/1, list_members/1,
+  members.ex                  # facade: register/1, list_members/1,
                               # fetch_member/1
-  accounts/
+  members/
     member.ex                 # entity, Ecto schema, and registration rules
     use_cases/
       register_member.ex      # opens the transaction
@@ -255,11 +255,16 @@ apps/loyalty_engine/lib/loyalty_engine/
       member_lister.ex
       member_fetcher.ex
     adapters/ecto/            # MemberStore, implements the three ports
-  loyalty.ex                  # facade: open_wallet/1, fetch_wallet/1,
-                              # list_wallets/2, list_wallets_by_members/1
-  loyalty/
+  ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
+                              # list_wallets/2, list_wallets_by_members/1,
+                              # earn_points/1
+  ledger/
     wallet.ex                 # entity and Ecto schema
+    program.ex, account.ex    # ledger schemas (D24)
+    transaction.ex, entry.ex  # with record_changeset (D29)
+    earn_request.ex           # validated earn and its fingerprint (D30)
     use_cases/
+      earn_points.ex
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -268,7 +273,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       wallet_opener.ex
       wallet_fetcher.ex
       wallet_lister.ex
-    adapters/ecto/            # WalletStore, implements the three ports
+      points_earner.ex
+    adapters/ecto/            # WalletStore, implements the three wallet ports;
+                              # LedgerStore, implements PointsEarner
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -286,6 +293,32 @@ flowchart LR
   MemberRegistrar -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
   WalletOpener -.->|Ecto WalletStore| Repo
 ```
+
+Earning points, since step 6.8, goes through `Ledger.earn_points/1`. The use
+case validates the request into an `EarnRequest` with its fingerprint, and one
+call to the `PointsEarner` port does the rest in one database transaction
+owned by the `LedgerStore` adapter (D27, D28, D30).
+
+```mermaid
+flowchart LR
+  Caller[Caller] --> Ledger[LoyaltyEngine.Ledger]
+  Ledger --> Earn[EarnPoints]
+  Earn -->|validate| Request[EarnRequest with fingerprint]
+  Earn -->|earn| Port[Ports.PointsEarner]
+  Port -.->|Ecto LedgerStore| Tx[one database transaction]
+  Tx --> Open[open the member account if missing]
+  Open --> Insert[insert the transaction, ON CONFLICT DO NOTHING on the key]
+  Insert -->|inserted| Entries[insert the two entries and add to the balance]
+  Insert -->|key exists| Replay[same fingerprint: original transaction; otherwise idempotency_key_reused]
+```
+
+| `Ledger.earn_points/1` result | Meaning |
+| --- | --- |
+| `{:ok, transaction}` | The earn was recorded, or had already been recorded under the same key and request; the transaction has its entries |
+| `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
+| `{:error, :wallet_not_found}` | No wallet has that public id; nothing is stored |
+| `{:error, :program_not_found}` | No program has that currency; nothing is stored |
+| `{:error, :idempotency_key_reused}` | The key was already used for another request; nothing is stored |
 
 | `Members.register/1` result | Meaning |
 | --- | --- |
@@ -330,9 +363,9 @@ flowchart LR
   owns a wallet, shared by every `Ledger` port.
 
 - The `LoyaltyEngine.Members` configuration selects one `member_store`, and
-  the `LoyaltyEngine.Ledger` configuration one `wallet_store`, which implement
-  every port of their context. In tests they are the Mox doubles
-  `MemberStoreMock` and `WalletStoreMock`.
+  the `LoyaltyEngine.Ledger` configuration a `wallet_store` and a
+  `ledger_store`, which implement every port of their role. In tests they are
+  the Mox doubles `MemberStoreMock`, `WalletStoreMock`, and `LedgerStoreMock`.
 - A port is named after the operation it offers, such as `MemberRegistrar`,
   `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`. A configuration key is
   named after the adapter role, not the port, such as `member_store` or
@@ -349,8 +382,8 @@ flowchart LR
   delegates to it with `defdelegate`.
 - `Members.Member` and `Ledger.Wallet` are the entities and their Ecto
   schemas (D20). Since step 6.7, `Ledger` also has the `Program`, `Account`,
-  `Transaction`, and `Entry` schemas of its double-entry ledger (D24), not yet
-  used by any operation. `Transaction.record_changeset/1` checks a transaction
+  `Transaction`, and `Entry` schemas of its double-entry ledger (D24), used by
+  the earn of step 6.8. `Transaction.record_changeset/1` checks a transaction
   with its entries, including that they sum to zero per currency, and the
   database enforces the same invariants with constraints and triggers. Use
   cases may open a transaction with `Infrastructure.Repo.transact/1`, but they
@@ -512,8 +545,8 @@ implements every port of the role. The use case that calls a port reads the
 adapter with `Config.fetch!/2` where it uses it, and a test selects a Mox double
 through the test configuration. For example, `RegisterMember` and
 `FetchMember` read `member_store`, `OpenWallet` and `ListWallets` read
-`wallet_store`, and `CheckReadiness` reads `database_checker`. Each
-capability's adapters are configured under the
+`wallet_store`, `EarnPoints` reads `ledger_store`, and `CheckReadiness` reads
+`database_checker`. Each capability's adapters are configured under the
 capability module, as `LoyaltyEngine.Health` does.
 
 - `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
@@ -544,8 +577,8 @@ conventions test also checks that every controller has a requests file (D14).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, and wallet store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, and wallets controllers, error rendering, CORS |
 
 `mix quality` runs the whole quality gate of
@@ -571,16 +604,17 @@ in the current state above.
 
 - The ledger of section 6 is part of the `Ledger` context, so a wallet, its
   movements, and their locks stay in one context (D19). Its tables exist since
-  step 6.7; its operations are planned from step 6.8. Each member
+  step 6.7 and the earn since step 6.8; redemptions and reversals are
+  planned. Each member
   account keeps a balance projected in the same transaction as its entries;
   a system account's balance is the sum of its entries (D27).
 - A debit is one conditional update that locks only the member's account row,
   under read committed, and an operation that touches several member accounts
   updates them in ascending id (D27).
-- Every points movement requires an `Idempotency-Key` header. The key is stored
-  with a fingerprint of the request in its transaction, unique and forever. A
-  retry with the same request gets the original `201` response, and a reused
-  key for another request gets `422` (D28).
+- Every points movement requires an `Idempotency-Key` header, and the earn
+  already applies the key in the domain. A retry with the same request gets the
+  original `201` response, and a reused key for another request gets `422`
+  (D28).
 
 ```mermaid
 flowchart LR

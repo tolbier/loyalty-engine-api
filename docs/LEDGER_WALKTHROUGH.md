@@ -5,8 +5,9 @@ step, and shows which rows of [the data model](DATA_MODEL.md) each step reads,
 inserts, or updates. [The use cases](USE_CASES.md) define what each operation
 does and why; this document shows how the tables change.
 
-Only registration and the tables exist today. The operations from step 1 on are
-planned for steps 6.8 to 6.13, so their rows show the intended result.
+Registration and the earn exist today in the domain, with retries of the
+same earn. The other operations are planned for steps 6.9 to 6.13, so their
+rows show the intended result, and the API endpoints come in step 6.13.
 
 ## The pieces
 
@@ -94,12 +95,14 @@ The wallet has no accounts yet: Ada has no points in any program.
 
 ## Step 2. Earn 100 points
 
-Planned for step 6.8. The partner awards Ada 100 DEMO for a purchase, with the
-idempotency key `order-42`.
+Implemented in the domain since step 6.8, as `Ledger.earn_points/1`. The
+partner awards Ada 100 DEMO for a purchase, with the idempotency key
+`order-42`.
 
 1. Find the wallet `w1` and the program `DEMO`.
 2. Open Ada's member account in `DEMO`, because it does not exist yet, with a
-   balance of zero.
+   balance of zero. It is opened in the same database transaction, so it is
+   undone if the earn fails.
 3. Insert the transaction, with the key and a fingerprint of the request.
 4. Insert two entries: −100 from `issuance`, +100 into Ada's account. They sum
    to zero.
@@ -148,8 +151,8 @@ sequenceDiagram
 
 ## Step 3. Retry the same request
 
-Planned for step 6.8. The partner's network fails before it reads the answer,
-so it sends the same request with the same key, `order-42`.
+Implemented in the domain since step 6.8. The partner's network fails before it
+reads the answer, so it sends the same request with the same key, `order-42`.
 
 1. The key already exists in `transactions`, with the same fingerprint.
 2. Nothing is inserted or updated, and the partner gets the original `201`

@@ -1,0 +1,99 @@
+defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  @moduletag :integration
+
+  import LoyaltyEngine.SqlConstraints
+
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.EarnRequest
+  alias LoyaltyEngine.Ledger.Entry
+  alias LoyaltyEngine.Ledger.Transaction
+
+  setup do
+    member_id = insert_member!("ada@example.com")
+    wallet_id = insert_wallet!(member_id)
+
+    %{rows: [[public_id]]} =
+      Repo.query!("SELECT public_id FROM wallets WHERE id = $1", [wallet_id])
+
+    program_id = insert_program!("ACME")
+
+    %{
+      wallet: Ecto.UUID.load!(public_id),
+      wallet_id: wallet_id,
+      issuance: insert_system_account!(program_id, "issuance")
+    }
+  end
+
+  defp request(ctx, overrides \\ %{}) do
+    {:ok, request} =
+      %{wallet_id: ctx.wallet, currency: "ACME", amount: 100, idempotency_key: "order-42"}
+      |> Map.merge(overrides)
+      |> EarnRequest.validate()
+
+    request
+  end
+
+  defp member_balance(wallet_id) do
+    %{rows: rows} = Repo.query!("SELECT balance FROM accounts WHERE wallet_id = $1", [wallet_id])
+    rows
+  end
+
+  test "[RM_6_8] earns into a new member account with balanced entries", ctx do
+    assert {:ok, %Transaction{type: :earn, idempotency_key: "order-42", entries: entries}} =
+             LedgerStore.earn(request(ctx, %{external_reference: "receipt-7"}))
+
+    %{rows: [[member_account]]} =
+      Repo.query!("SELECT id FROM accounts WHERE wallet_id = $1", [ctx.wallet_id])
+
+    assert Enum.sort(Enum.map(entries, &{&1.account_id, &1.amount})) ==
+             Enum.sort([{ctx.issuance, -100}, {member_account, 100}])
+
+    assert member_balance(ctx.wallet_id) == [[100]]
+    assert count("transactions") == 1
+    assert count("entries") == 2
+    assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
+  end
+
+  test "[RM_6_8] adds a later earn to the same member account", ctx do
+    {:ok, _first} = LedgerStore.earn(request(ctx))
+    {:ok, _second} = LedgerStore.earn(request(ctx, %{amount: 50, idempotency_key: "order-43"}))
+
+    assert member_balance(ctx.wallet_id) == [[150]]
+    assert count("transactions") == 2
+  end
+
+  test "[RM_6_8] earns in the demo program created by the migrations", ctx do
+    assert {:ok, %Transaction{}} = LedgerStore.earn(request(ctx, %{currency: "DEMO"}))
+    assert member_balance(ctx.wallet_id) == [[100]]
+  end
+
+  test "[RM_6_8] returns the original transaction for a retry, without earning twice", ctx do
+    {:ok, original} = LedgerStore.earn(request(ctx))
+
+    assert {:ok, retry} = LedgerStore.earn(request(ctx))
+    assert retry.id == original.id
+    assert [%Entry{}, %Entry{}] = retry.entries
+    assert member_balance(ctx.wallet_id) == [[100]]
+    assert count("transactions") == 1
+    assert count("entries") == 2
+  end
+
+  test "[RM_6_8] rejects a key reused for another request, without changing anything", ctx do
+    {:ok, _original} = LedgerStore.earn(request(ctx))
+
+    assert LedgerStore.earn(request(ctx, %{amount: 50})) == {:error, :idempotency_key_reused}
+    assert member_balance(ctx.wallet_id) == [[100]]
+    assert count("transactions") == 1
+  end
+
+  test "[RM_6_8] rejects an unknown wallet or program, without storing anything", ctx do
+    assert LedgerStore.earn(request(ctx, %{wallet_id: Ecto.UUID.generate()})) ==
+             {:error, :wallet_not_found}
+
+    assert LedgerStore.earn(request(ctx, %{currency: "NOPE"})) == {:error, :program_not_found}
+    assert count("accounts WHERE kind = 'member'") == 0
+    assert count("transactions") == 0
+  end
+end

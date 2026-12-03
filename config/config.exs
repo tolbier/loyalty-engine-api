@@ -15,7 +15,8 @@ config :loyalty_engine, LoyaltyEngine.Members,
   member_store: LoyaltyEngine.Members.Adapters.Ecto.MemberStore
 
 config :loyalty_engine, LoyaltyEngine.Ledger,
-  wallet_store: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  wallet_store: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
+  ledger_store: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

@@ -1,12 +1,14 @@
 defmodule LoyaltyEngine.Ledger do
   @moduledoc """
-  Public facade of the ledger context, which owns the members' wallets and,
-  from section 6, their points movements.
+  Public facade of the ledger context, which owns the members' wallets and
+  their points movements.
   """
 
   # Ledger depends on no other context.
   use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Wallet]
 
+  alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Ledger.UseCases.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.FetchWallet
   alias LoyaltyEngine.Ledger.UseCases.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
@@ -22,6 +24,16 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec open_wallet(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
   defdelegate open_wallet(member_id), to: OpenWallet, as: :call
+
+  @doc """
+  Earns points for a wallet in the program of the given currency, with the
+  attributes `:wallet_id`, `:currency`, `:amount`, `:idempotency_key`, and an
+  optional `:external_reference`. It records the transaction, its entries,
+  and the balance together, or nothing. A retry with the same key and request
+  returns the original transaction and earns nothing (D28).
+  """
+  @spec earn_points(term()) :: {:ok, Transaction.t()} | {:error, EarnPoints.error()}
+  defdelegate earn_points(attrs), to: EarnPoints, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}

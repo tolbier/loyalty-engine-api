@@ -28,14 +28,14 @@ them, table by table.
 ## Ledger conventions
 
 - A **transaction** is one business operation, such as an earn. It has a type,
-  a public id, an optional idempotency key, and one or more **entries**.
+  a public id, an idempotency key, and one or more **entries**.
 - An **entry** moves a signed amount of one currency into or out of one
   account. The entries of a transaction sum to zero per currency.
 - Transactions and entries are immutable. A mistake is corrected with a
   compensating transaction, never by editing or deleting.
 - A member account never has a negative balance. System accounts may.
-- Every operation that moves points accepts an idempotency key: a retry with the
-  same key applies the movement at most once. It is a rule of each operation,
+- Every operation that moves points requires an idempotency key: a retry with
+  the same key applies the movement at most once (D28). It is a rule of each operation,
   not a use case of its own.
 - An operation either records its transaction with all its entries or changes
   nothing.
@@ -131,7 +131,7 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | # | Use case | Actor | Domain concept it adds | Roadmap |
 | --- | --- | --- | --- | --- |
 | 0 | Register a member | Client | Member and wallet | Section 5, implemented |
-| 1 | Earn points | Partner | Double entry, issuance account, points as a liability | 6.2 to 6.8, 6.13 |
+| 1 | Earn points | Partner | Double entry, issuance account, points as a liability | 6.2 to 6.8, 6.13; domain implemented |
 | 2 | Query balances and history | Member, partner | Balance as a result of the entries | 6.2, 6.13 |
 | 3 | Redeem points | Partner, member | Non-negative balance, concurrency, double spending | 6.5, 6.9, 6.11, 6.13 |
 | 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13 |
@@ -154,9 +154,9 @@ accounts until the member's first movement. No ledger entries.
 A partner awards points to a member in one of its programs, usually for a
 purchase.
 
-- **Input:** the member's wallet, the program, a positive integer amount, an
-  optional external reference, such as an order or receipt id, and an optional
-  idempotency key.
+- **Input:** the member's wallet, the program, identified by its currency, a
+  positive integer amount, an optional external reference, such as an order or
+  receipt id, and an idempotency key (D28).
 - **Flow:** open the member account of the program if it does not exist, then
   record the transaction and its entries.
 - **Rules:** the amount is a positive integer. The external reference is
@@ -188,7 +188,7 @@ A member spends points of one program, through the partner, for a reward or a
 discount.
 
 - **Input:** the wallet, the program, a positive integer amount, an optional
-  external reference, and an optional idempotency key.
+  external reference, and an idempotency key.
 - **Rules:** the redemption is rejected if the account's balance is lower than
   the amount. Concurrent redemptions on the same account never make its balance
   negative.
@@ -207,7 +207,7 @@ A partner or an operator cancels an earn or a redemption, for example because
 the purchase was refunded or the reward was not delivered.
 
 - **Input:** the public id of the original transaction, a reason, and an
-  optional idempotency key.
+  idempotency key.
 - **Flow:** record a compensating transaction, linked to the original, whose
   entries are the original entries with opposite signs.
 - **Rules:** the original transaction is never edited or deleted. A
