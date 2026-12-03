@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
            {:ok, original} <- reversible(request.transaction_id) do
         original
         |> reversal_changeset(request)
-        |> record(&balance_changes/1, :reversal)
+        |> record(reversal_balance_changes(original), :reversal)
       end
     end)
   end
@@ -176,7 +176,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
     request
     |> movement_changeset(system_account_id, member_account_id)
-    |> record(fn _entries -> [{member_account_id, member_amount(request)}] end, :movement)
+    |> record([{member_account_id, member_amount(request)}], :movement)
   end
 
   defp movement_wallet_id(public_id) do
@@ -246,7 +246,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   end
 
   defp reversible(public_id) do
-    query = from t in Transaction, where: t.public_id == ^public_id, preload: [entries: :account]
+    query =
+      from t in Transaction,
+        where: t.public_id == ^public_id,
+        preload: [entries: [account: :program]]
 
     case Repo.one(query) do
       nil -> {:error, :transaction_not_found}
@@ -256,8 +259,6 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   end
 
   defp reversal_changeset(original, request) do
-    currencies = program_currencies(original.entries)
-
     Transaction.record_changeset(%{
       type: :reversal,
       reverses_id: original.id,
@@ -269,33 +270,22 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         Enum.map(original.entries, fn entry ->
           %{
             account_id: entry.account_id,
-            currency: Map.fetch!(currencies, entry.account.program_id),
+            currency: entry.account.program.currency,
             amount: -entry.amount
           }
         end)
     })
   end
 
-  defp program_currencies(entries) do
-    program_ids = entries |> Enum.map(& &1.account.program_id) |> Enum.uniq()
-
-    Repo.all(from p in Program, where: p.id in ^program_ids, select: {p.id, p.currency})
-    |> Map.new()
+  # A reversal changes each member balance of the original by the opposite of
+  # its entry; system accounts store no balance.
+  defp reversal_balance_changes(original) do
+    for %{account: %Account{kind: :member}} = entry <- original.entries,
+        do: {entry.account_id, -entry.amount}
   end
 
-  # The member accounts among the entries and how much each balance changes.
-  defp balance_changes(entries) do
-    member_ids =
-      Repo.all(
-        from a in Account,
-          where: a.id in ^Enum.map(entries, & &1.account_id) and a.kind == :member,
-          select: a.id
-      )
-
-    for entry <- entries, entry.account_id in member_ids, do: {entry.account_id, entry.amount}
-  end
-
-  # Inserts the transaction, its entries, and the balance changes, or returns
+  # Inserts the transaction, its entries, and the balance changes, each a
+  # member account id and an amount, or returns
   # the transaction already recorded under the key. The domain validated the
   # request, so an invalid changeset is a bug and raises. A movement conflicts
   # only on its key; a reversal also on the reversed transaction, which tells
@@ -325,21 +315,22 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         &Repo.insert!(Ecto.Changeset.put_change(&1, :transaction_id, transaction.id))
       )
 
-    with :ok <- change_balances(balance_changes.(entries)),
+    with :ok <- change_balances(balance_changes),
          do: {:ok, Repo.preload(%{transaction | entries: entries}, @loaded)}
   end
 
   defp recorded(changeset) do
     key = Ecto.Changeset.get_field(changeset, :idempotency_key)
 
-    case Transaction |> Repo.get_by(idempotency_key: key) |> Repo.preload(@loaded) do
+    # The graph is loaded only for a replay, after the fingerprints match.
+    case Repo.get_by(Transaction, idempotency_key: key) do
       nil ->
         {:error, :already_reversed}
 
       transaction ->
         if transaction.request_fingerprint ==
              Ecto.Changeset.get_field(changeset, :request_fingerprint),
-           do: {:ok, transaction},
+           do: {:ok, Repo.preload(transaction, @loaded)},
            else: {:error, :idempotency_key_reused}
     end
   end
