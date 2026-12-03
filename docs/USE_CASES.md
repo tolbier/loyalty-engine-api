@@ -135,7 +135,7 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 2 | Query balances and history | Member, partner | Balance as a result of the entries | 6.2, 6.13 |
 | 3 | Redeem points | Partner, member | Non-negative balance, concurrency, double spending | 6.5, 6.9, 6.11, 6.13; domain implemented and verified under concurrency |
 | 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; domain implemented |
-| 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12 |
+| 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12; domain implemented |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
 | 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
 | 8 | Expire points | System | Time-based rules, scheduled jobs | Section 9 |
@@ -230,9 +230,11 @@ the purchase was refunded or the reward was not delivered.
 
 An operator or a scheduled job checks that the ledger is consistent.
 
-- **Checks:** the entries of every transaction sum to zero per currency, every
-  stored balance, if step 6.2 stores any, equals the sum of its entries, and no
-  member account is negative.
+Implemented in the domain in step 6.12 as `Ledger.reconcile/0` (D34).
+
+- **Checks:** the entries of every transaction sum to zero per currency, and
+  every member balance equals the sum of its entries. No member account can be
+  negative, because the database rejects it.
 - **Result:** the list of discrepancies found, empty when the ledger
   reconciles.
 - **Entries:** none. The check never corrects the ledger.

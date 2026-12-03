@@ -258,7 +258,7 @@ apps/loyalty_engine/lib/loyalty_engine/
   ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
                               # list_wallets/2, list_wallets_by_members/1,
                               # earn_points/1, redeem_points/1,
-                              # reverse_transaction/1
+                              # reverse_transaction/1, reconcile/0
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24)
@@ -267,11 +267,13 @@ apps/loyalty_engine/lib/loyalty_engine/
     movement_request.ex       # validated earn or redemption and its
                               # fingerprint (D30, D31)
     reversal_request.ex       # validated reversal and its fingerprint (D32)
+    discrepancy.ex            # what the reconciliation reports (D34)
     request_fields.ex         # error codes and fingerprint encoding
     use_cases/
       earn_points.ex
       redeem_points.ex
       reverse_transaction.ex
+      reconcile_ledger.ex
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -283,8 +285,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       points_earner.ex
       points_redeemer.ex
       transaction_reverser.ex
+      ledger_reconciler.ex
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, the three ledger ports
+                              # LedgerStore, the four ledger ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -356,6 +359,22 @@ a credit, or the conditional debit of D27.
 | `{:error, :already_reversed}` | Another reversal of the transaction exists |
 | `{:error, :idempotency_key_reused}` | The key was already used for another request |
 | `{:error, :insufficient_balance}` | The reversal of an earn whose points were spent; nothing is stored |
+
+Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
+the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
+the transactions whose entries do not sum to zero per currency and the member
+accounts whose stored balance differs from the sum of their entries. The
+result is `{:ok, discrepancies}`, with one `Ledger.Discrepancy` each, or
+`{:ok, []}`; nothing is ever corrected.
+
+```mermaid
+flowchart LR
+  Operator[operator, remote console] --> Reconcile[Ledger.reconcile/0]
+  Reconcile --> Store[LedgerStore.reconcile/0]
+  Store --> Q1[entries per transaction and currency, sum != 0]
+  Store --> Q2[member balance != sum of its entries]
+  Q1 & Q2 --> Result[list of discrepancies]
+```
 
 | `Members.register/1` result | Meaning |
 | --- | --- |
@@ -683,7 +702,7 @@ flowchart LR
   Tx --> Entries[insert entries that sum to zero]
   Entries --> Balances[update member balances, debits only where balance >= amount]
   Balances -->|no row updated| Rollback[insufficient balance, nothing is stored]
-  Reconcile[reconciliation, step 6.12] -.->|sum of entries equals balance| Balances
+  Reconcile[reconciliation, D34] -.->|sum of entries equals balance| Balances
 ```
 
 - The API exposes each wallet's balances as JSON:API `accounts` resources, one

@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`,
-  `PointsRedeemer`, and `TransactionReverser` ports. It is the only writer of
+  `PointsRedeemer`, `TransactionReverser`, and `LedgerReconciler` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -12,17 +12,21 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   balances, in ascending account id: a credit, or a conditional debit that
   rolls everything back when the balance does not cover it (D27). A reversal
   records the original's entries with opposite signs (D32). The database
-  checks at commit that the entries sum to zero.
+  checks at commit that the entries sum to zero. The reconciliation reads
+  the whole ledger and changes nothing (D34).
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.PointsEarner
   @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
+  @behaviour LoyaltyEngine.Ledger.Ports.LedgerReconciler
   @behaviour LoyaltyEngine.Ledger.Ports.TransactionReverser
 
   import Ecto.Query, only: [from: 2]
 
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger.Account
+  alias LoyaltyEngine.Ledger.Discrepancy
+  alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.PointsEarner
   alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
@@ -54,6 +58,56 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         |> record(&balance_changes/1, :reversal)
       end
     end)
+  end
+
+  @impl true
+  @spec reconcile() :: {:ok, [Discrepancy.t()]}
+  def reconcile, do: {:ok, unbalanced_transactions() ++ balance_mismatches()}
+
+  # Sums the entries of each transaction per currency, the currency of each
+  # entry being its account's program's.
+  defp unbalanced_transactions do
+    from(e in Entry,
+      join: t in Transaction,
+      on: t.id == e.transaction_id,
+      join: a in Account,
+      on: a.id == e.account_id,
+      join: p in Program,
+      on: p.id == a.program_id,
+      group_by: [t.id, t.public_id, p.currency],
+      having: sum(e.amount) != 0,
+      order_by: [t.id, p.currency],
+      select: %Discrepancy{
+        kind: :unbalanced_transaction,
+        subject_id: t.public_id,
+        currency: p.currency,
+        expected: 0,
+        actual: type(sum(e.amount), :integer)
+      }
+    )
+    |> Repo.all()
+  end
+
+  # Compares each member balance with the sum of its entries.
+  defp balance_mismatches do
+    from(a in Account,
+      join: p in Program,
+      on: p.id == a.program_id,
+      left_join: e in Entry,
+      on: e.account_id == a.id,
+      where: a.kind == :member,
+      group_by: [a.id, p.currency],
+      having: a.balance != coalesce(sum(e.amount), 0),
+      order_by: a.id,
+      select: %Discrepancy{
+        kind: :balance_mismatch,
+        subject_id: a.public_id,
+        currency: p.currency,
+        expected: type(coalesce(sum(e.amount), 0), :integer),
+        actual: a.balance
+      }
+    )
+    |> Repo.all()
   end
 
   # An earn moves points from the system account into the member account; a

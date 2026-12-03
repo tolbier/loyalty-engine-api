@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.LedgerTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.LedgerStoreMock
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.ReversalRequest
@@ -194,5 +195,12 @@ defmodule LoyaltyEngine.LedgerTest do
 
       assert Ledger.reverse_transaction(attrs) == {:error, :already_reversed}
     end
+  end
+
+  test "[RM_6_12] reconciles through the configured store and returns its discrepancies" do
+    discrepancy = %Discrepancy{kind: :balance_mismatch, expected: 0, actual: 5}
+    expect(LedgerStoreMock, :reconcile, fn -> {:ok, [discrepancy]} end)
+
+    assert Ledger.reconcile() == {:ok, [discrepancy]}
   end
 end

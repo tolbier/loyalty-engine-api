@@ -139,6 +139,20 @@ environment selector of each file. The first request after an idle period waits
 for the machine to start, and the successful `POST` requests create members in
 the demo database, so use fictitious data.
 
+## Reconcile the ledger
+
+Reconcile the deployed ledger (D34) whenever a manual change touched the
+database, after an incident, or before trusting the balances for a demo. It
+only reads:
+
+```sh
+fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Ledger.reconcile())'"
+```
+
+`{:ok, []}` means the ledger reconciles. Otherwise each `Discrepancy` names the
+transaction or member account by public id, with the expected and actual
+values. A scheduled job replaces this manual run in section 9.
+
 ## Automatic deployments
 
 The `deploy` job of `.github/workflows/quality.yml` runs `flyctl deploy` on
