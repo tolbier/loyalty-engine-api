@@ -5,6 +5,8 @@ ledger entries each one produces, and the order in which the roadmap implements
 them. It describes intended behavior: only the use cases marked as implemented
 exist today. [The roadmap](REQUIREMENTS.md) holds the steps, and
 [the design decisions](DECISIONS.md) the reasoning once each step decides it.
+[The ledger walkthrough](LEDGER_WALKTHROUGH.md) follows one member through
+them, table by table.
 
 ## Domain overview
 
@@ -38,6 +40,27 @@ exist today. [The roadmap](REQUIREMENTS.md) holds the steps, and
 - An operation either records its transaction with all its entries or changes
   nothing.
 
+Points always move from one account to another. The diagram shows, for the
+program `acme`, which accounts each use case moves points between; a dashed
+arrow is a reversal, which moves them back without deleting anything.
+
+```mermaid
+flowchart LR
+  Issuance[("program:acme:issuance<br/>system")]
+  Wallet[("wallet:ada:acme<br/>member account")]
+  Redemption[("program:acme:redemption<br/>system")]
+  Expiration[("program:acme:expiration<br/>system")]
+
+  Issuance -- "1. Earn 100" --> Wallet
+  Wallet -- "3. Redeem 30" --> Redemption
+  Wallet -- "8. Expire 20" --> Expiration
+  Wallet -. "4. Reverse an earn" .-> Issuance
+  Redemption -. "4. Reverse a redemption" .-> Wallet
+```
+
+The issuance account's balance becomes negative as points are earned: it
+measures the points the program owes its members.
+
 The examples below use the program `acme`, whose currency is `ACME`, and the
 member account `wallet:ada:acme`.
 
@@ -53,6 +76,31 @@ system are not. One person can play several roles.
 | Member | A person who earns and spends points | Usually the partner's own app, which calls the API on the member's behalf; the wallet app from section 10 |
 | Operator | Platform staff: support and finance | The operator app |
 | System | Scheduled and background jobs | Supervised processes |
+
+The diagram shows which actor starts each use case of section 6 and the
+registration of section 5.
+
+```mermaid
+flowchart LR
+  Partner([Partner])
+  Member([Member])
+  Operator([Operator])
+  System([System])
+
+  subgraph Engine[Loyalty Engine]
+    UC0((0. Register a member))
+    UC1((1. Earn points))
+    UC2((2. Query balances and history))
+    UC3((3. Redeem points))
+    UC4((4. Reverse a transaction))
+    UC5((5. Reconcile the ledger))
+  end
+
+  Partner --> UC0 & UC1 & UC2 & UC3 & UC4
+  Member --> UC2 & UC3
+  Operator --> UC4 & UC5
+  System --> UC5
+```
 
 When a member redeems through a partner's app, the member decides and the
 partner calls the API. Members do not sign in to the platform before section
