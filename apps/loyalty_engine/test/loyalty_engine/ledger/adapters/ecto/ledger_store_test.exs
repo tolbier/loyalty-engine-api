@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
 
   setup do
@@ -168,6 +169,89 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
       assert LedgerStore.redeem(redeem_request(ctx, %{currency: "NOPE"})) ==
                {:error, :program_not_found}
+    end
+  end
+
+  describe "reverse/1" do
+    setup ctx do
+      {:ok, earn} = LedgerStore.earn(request(ctx))
+      %{earn: earn}
+    end
+
+    defp reversal_request(transaction, overrides \\ %{}) do
+      {:ok, request} =
+        %{transaction_id: transaction.public_id, reason: "refund", idempotency_key: "undo-1"}
+        |> Map.merge(overrides)
+        |> ReversalRequest.validate()
+
+      request
+    end
+
+    defp entry_amounts(transaction),
+      do: transaction.entries |> Enum.map(&{&1.account_id, &1.amount}) |> Enum.sort()
+
+    test "[RM_6_10] reverses an earn with the opposite entries, restoring the balance", ctx do
+      assert {:ok, reversal} = LedgerStore.reverse(reversal_request(ctx.earn))
+
+      assert %Transaction{type: :reversal, reason: "refund"} = reversal
+      assert reversal.reverses_id == ctx.earn.id
+
+      assert entry_amounts(reversal) ==
+               ctx.earn |> entry_amounts() |> Enum.map(fn {id, amount} -> {id, -amount} end)
+
+      assert member_balance(ctx.wallet_id) == [[0]]
+      assert count("transactions") == 2
+      assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
+    end
+
+    test "[RM_6_10] reverses a redemption, giving the points back", ctx do
+      {:ok, redemption} = LedgerStore.redeem(redeem_request(ctx, %{}))
+
+      assert {:ok, _reversal} = LedgerStore.reverse(reversal_request(redemption))
+      assert member_balance(ctx.wallet_id) == [[100]]
+    end
+
+    test "[RM_6_10] rejects reversing an earn whose points were spent, recording nothing", ctx do
+      {:ok, _redemption} = LedgerStore.redeem(redeem_request(ctx, %{amount: 80}))
+
+      assert LedgerStore.reverse(reversal_request(ctx.earn)) == {:error, :insufficient_balance}
+      assert member_balance(ctx.wallet_id) == [[20]]
+      assert count("transactions") == 2
+    end
+
+    test "[RM_6_10] reverses a transaction at most once", ctx do
+      {:ok, _reversal} = LedgerStore.reverse(reversal_request(ctx.earn))
+
+      assert LedgerStore.reverse(reversal_request(ctx.earn, %{idempotency_key: "undo-2"})) ==
+               {:error, :already_reversed}
+
+      assert member_balance(ctx.wallet_id) == [[0]]
+    end
+
+    test "[RM_6_10] returns the original reversal for a retry, without reversing twice", ctx do
+      {:ok, reversal} = LedgerStore.reverse(reversal_request(ctx.earn))
+
+      assert {:ok, %Transaction{id: id}} = LedgerStore.reverse(reversal_request(ctx.earn))
+      assert id == reversal.id
+      assert count("transactions") == 2
+    end
+
+    test "[RM_6_10] rejects reversing a reversal", ctx do
+      {:ok, reversal} = LedgerStore.reverse(reversal_request(ctx.earn))
+
+      assert LedgerStore.reverse(reversal_request(reversal, %{idempotency_key: "undo-2"})) ==
+               {:error, :not_reversible}
+    end
+
+    test "[RM_6_10] rejects an unknown transaction or reason", ctx do
+      unknown = %Transaction{public_id: Ecto.UUID.generate()}
+
+      assert LedgerStore.reverse(reversal_request(unknown)) == {:error, :transaction_not_found}
+
+      assert LedgerStore.reverse(reversal_request(ctx.earn, %{reason: "whim"})) ==
+               {:error, :unknown_reason}
+
+      assert count("transactions") == 1
     end
   end
 end

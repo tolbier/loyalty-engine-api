@@ -1,0 +1,49 @@
+defmodule LoyaltyEngine.Ledger.RequestFields do
+  @moduledoc """
+  Validation shared by the ledger's requests, `MovementRequest` and
+  `ReversalRequest`: error codes per field, public ids compared in lowercase,
+  and the encoding of a request fingerprint (D28, D30).
+  """
+
+  @typedoc "Why a field is invalid."
+  @type error_code :: :required | :invalid_format | :not_positive | :too_long
+
+  @doc "Returns the first error code of each invalid field of a changeset."
+  @spec error_codes(Ecto.Changeset.t()) :: %{optional(atom()) => error_code()}
+  def error_codes(%Ecto.Changeset{errors: errors}) do
+    errors
+    |> Enum.reverse()
+    |> Map.new(fn {field, {_message, opts}} -> {field, error_code(opts[:validation])} end)
+  end
+
+  defp error_code(:required), do: :required
+  defp error_code(:number), do: :not_positive
+  defp error_code(:length), do: :too_long
+  defp error_code(validation) when validation in [:format, :cast], do: :invalid_format
+
+  @doc """
+  Lowercases a UUID, so it fingerprints alike in any case. Any other id is
+  kept: the entity it names is not found.
+  """
+  @spec normalize_uuid(term()) :: term()
+  def normalize_uuid(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> uuid
+      :error -> id
+    end
+  end
+
+  @doc """
+  The SHA-256 fingerprint of a request's parameters. Each is prefixed by its
+  byte size, so no two requests encode alike, and a missing value, `nil`,
+  differs from any value. The encoding must never change: fingerprints are
+  stored forever.
+  """
+  @spec fingerprint([String.t() | nil]) :: <<_::256>>
+  def fingerprint(parameters) do
+    parameters
+    |> Enum.map(&(&1 || <<0>>))
+    |> Enum.map(&[Integer.to_string(byte_size(&1)), ":", &1])
+    |> then(&:crypto.hash(:sha256, &1))
+  end
+end

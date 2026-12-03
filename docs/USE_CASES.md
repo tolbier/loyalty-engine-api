@@ -134,7 +134,7 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 1 | Earn points | Partner | Double entry, issuance account, points as a liability | 6.2 to 6.8, 6.13; domain implemented |
 | 2 | Query balances and history | Member, partner | Balance as a result of the entries | 6.2, 6.13 |
 | 3 | Redeem points | Partner, member | Non-negative balance, concurrency, double spending | 6.5, 6.9, 6.11, 6.13; domain implemented |
-| 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13 |
+| 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; domain implemented |
 | 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12 |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
 | 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
@@ -206,8 +206,9 @@ discount.
 A partner or an operator cancels an earn or a redemption, for example because
 the purchase was refunded or the reward was not delivered.
 
-- **Input:** the public id of the original transaction, a reason, and an
-  idempotency key.
+- **Input:** the public id of the original transaction, a reason from the
+  catalog of reversal reasons, such as `refund` or `reward_not_delivered`, an
+  optional external reference, and an idempotency key.
 - **Flow:** record a compensating transaction, linked to the original, whose
   entries are the original entries with opposite signs.
 - **Rules:** the original transaction is never edited or deleted. A
@@ -215,8 +216,9 @@ the purchase was refunded or the reward was not delivered.
   Reversing an earn is rejected when the member account no longer has enough
   balance, because its points were already redeemed: the balance never becomes
   negative.
-- **Errors:** unknown transaction, already reversed, not reversible, and
-  insufficient balance.
+- **Errors:** unknown transaction, unknown reason, already reversed, not
+  reversible, insufficient balance, and a reused idempotency key with a
+  different request.
 - **Entries:** reversing the earn of use case 1:
 
   | Account | Currency | Amount |

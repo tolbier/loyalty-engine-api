@@ -257,16 +257,21 @@ apps/loyalty_engine/lib/loyalty_engine/
     adapters/ecto/            # MemberStore, implements the three ports
   ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
                               # list_wallets/2, list_wallets_by_members/1,
-                              # earn_points/1, redeem_points/1
+                              # earn_points/1, redeem_points/1,
+                              # reverse_transaction/1
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24)
     transaction.ex, entry.ex  # with record_changeset (D29)
+    reversal_reason.ex        # catalog of reversal reasons (D32)
     movement_request.ex       # validated earn or redemption and its
                               # fingerprint (D30, D31)
+    reversal_request.ex       # validated reversal and its fingerprint (D32)
+    request_fields.ex         # error codes and fingerprint encoding
     use_cases/
       earn_points.ex
       redeem_points.ex
+      reverse_transaction.ex
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -277,8 +282,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       wallet_lister.ex
       points_earner.ex
       points_redeemer.ex
+      transaction_reverser.ex
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, PointsEarner and PointsRedeemer
+                              # LedgerStore, the three ledger ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -328,6 +334,28 @@ flowchart LR
 | `{:error, :program_not_found}` | No program has that currency; nothing is stored |
 | `{:error, :idempotency_key_reused}` | The key was already used for another request; nothing is stored |
 | `{:error, :insufficient_balance}` | Redemption only: the balance does not cover the amount; nothing is stored, and no account is left open |
+
+Reversing a transaction, since step 6.10, goes through
+`Ledger.reverse_transaction/1`, which validates a `ReversalRequest` and calls
+the `TransactionReverser` port of the same `LedgerStore` (D32). In one
+database transaction the adapter checks the reason against the
+`reversal_reasons` catalog and loads the original with its entries, rejecting
+a reversal. It then inserts the reversal row with `ON CONFLICT DO NOTHING` on
+both the key and the reversed transaction, so a retry finds its reversal and a
+second reversal is told apart. A new reversal records the original's entries
+with opposite signs and changes each member balance in ascending account id:
+a credit, or the conditional debit of D27.
+
+| `Ledger.reverse_transaction/1` result | Meaning |
+| --- | --- |
+| `{:ok, reversal}` | The reversal was recorded, or had already been recorded under the same key and request |
+| `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
+| `{:error, :transaction_not_found}` | No transaction has that public id |
+| `{:error, :unknown_reason}` | The reason is not in the catalog |
+| `{:error, :not_reversible}` | The transaction is itself a reversal |
+| `{:error, :already_reversed}` | Another reversal of the transaction exists |
+| `{:error, :idempotency_key_reused}` | The key was already used for another request |
+| `{:error, :insufficient_balance}` | The reversal of an earn whose points were spent; nothing is stored |
 
 | `Members.register/1` result | Meaning |
 | --- | --- |
@@ -613,13 +641,14 @@ in the current state above.
 
 - The ledger of section 6 is part of the `Ledger` context, so a wallet, its
   movements, and their locks stay in one context (D19). Its tables exist since
-  step 6.7, the earn since step 6.8, and the redemption since step 6.9;
-  reversals are planned. Each member account keeps a balance projected in the
+  step 6.7, and the earn, the redemption, and the reversal since steps 6.8
+  to 6.10. Each member account keeps a balance projected in the
   same transaction as its entries; a system account's balance is the sum of
   its entries (D27).
-- An operation that touches several member accounts, such as the exchange of
-  section 10, will update them in ascending id; a redemption already debits
-  with one conditional update that locks only the member's account row (D27).
+- The exchange of section 10 will touch two member accounts in one
+  transaction. The store already updates member balances in ascending account
+  id and debits with one conditional update that locks only the member's
+  account row (D27).
 - Every points movement requires an `Idempotency-Key` header, and the earn
   already applies the key in the domain. A retry with the same request gets the
   original `201` response, and a reused key for another request gets `422`

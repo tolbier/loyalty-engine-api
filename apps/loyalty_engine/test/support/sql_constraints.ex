@@ -89,9 +89,11 @@ defmodule LoyaltyEngine.SqlConstraints do
     )
   end
 
+  # A reversal gets the reason `correction`, so the reason check passes.
   @insert_transaction "INSERT INTO transactions " <>
-                        "(public_id, type, idempotency_key, request_fingerprint, reverses_id, inserted_at) " <>
-                        "VALUES (gen_random_uuid(), $1, $2, $3, $4, now()) RETURNING id"
+                        "(public_id, type, idempotency_key, request_fingerprint, reverses_id, reason, inserted_at) " <>
+                        "VALUES (gen_random_uuid(), $1, $2, $3, $4, " <>
+                        "CASE WHEN $1 = 'reversal' THEN 'correction' END, now()) RETURNING id"
 
   def insert_transaction_sql, do: @insert_transaction
 

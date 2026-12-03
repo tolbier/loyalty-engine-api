@@ -106,4 +106,11 @@ defmodule LoyaltyEngine.Ledger.TransactionTest do
 
     assert Transaction.record_changeset(attrs(%{entries: entries})).valid?
   end
+
+  test "[RM_6_10] requires a reason on a reversal, and only on a reversal" do
+    assert %{reason: ["can't be blank"]} = errors(attrs(%{type: :reversal, reverses_id: 7}))
+
+    assert %{reason: ["must be blank unless the transaction is a reversal"]} =
+             errors(attrs(%{reason: "refund"}))
+  end
 end

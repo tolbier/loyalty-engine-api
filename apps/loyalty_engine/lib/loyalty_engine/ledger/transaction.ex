@@ -25,6 +25,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
           idempotency_key: String.t() | nil,
           request_fingerprint: binary() | nil,
           reverses_id: pos_integer() | nil,
+          reason: String.t() | nil,
           reverses: t() | Ecto.Association.NotLoaded.t() | nil,
           entries: [Entry.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil
@@ -40,6 +41,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     field :idempotency_key, :string
     field :request_fingerprint, :binary
     belongs_to :reverses, __MODULE__
+    field :reason, :string
     has_many :entries, Entry
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
@@ -57,7 +59,8 @@ defmodule LoyaltyEngine.Ledger.Transaction do
       :external_reference,
       :idempotency_key,
       :request_fingerprint,
-      :reverses_id
+      :reverses_id,
+      :reason
     ])
     |> validate_required([:type, :idempotency_key, :request_fingerprint])
     |> validate_idempotency_key()
@@ -69,6 +72,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     |> unique_constraint(:idempotency_key)
     |> unique_constraint(:reverses_id)
     |> foreign_key_constraint(:reverses_id)
+    |> foreign_key_constraint(:reason)
   end
 
   @doc """
@@ -80,17 +84,22 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     validate_format(changeset, :idempotency_key, @idempotency_key_format)
   end
 
+  # Only a reversal refers to the transaction it reverses and gives a reason.
   defp validate_reversal(changeset) do
-    case {get_field(changeset, :type), get_field(changeset, :reverses_id)} do
-      {:reversal, nil} ->
-        add_error(changeset, :reverses_id, "can't be blank", validation: :required)
+    reversal? = get_field(changeset, :type) == :reversal
 
-      {type, reverses_id} when type != :reversal and reverses_id != nil ->
-        add_error(changeset, :reverses_id, "must be blank unless the transaction is a reversal")
+    Enum.reduce([:reverses_id, :reason], changeset, fn field, changeset ->
+      case {reversal?, get_field(changeset, field)} do
+        {true, nil} ->
+          add_error(changeset, field, "can't be blank", validation: :required)
 
-      _valid ->
-        changeset
-    end
+        {false, value} when value != nil ->
+          add_error(changeset, field, "must be blank unless the transaction is a reversal")
+
+        _valid ->
+          changeset
+      end
+    end)
   end
 
   # Runs only when every entry is valid, so each has a currency and an amount.

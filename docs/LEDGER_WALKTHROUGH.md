@@ -5,9 +5,10 @@ step, and shows which rows of [the data model](DATA_MODEL.md) each step reads,
 inserts, or updates. [The use cases](USE_CASES.md) define what each operation
 does and why; this document shows how the tables change.
 
-Registration, the earn, and the redemption exist today in the domain, with
-their retries. The other operations are planned for steps 6.10 to 6.13, so
-their rows show the intended result, and the API endpoints come in step 6.13.
+Registration, the earn, the redemption, and the reversal exist today in the
+domain, with their retries. The other operations are planned for steps 6.11 to
+6.13, so their rows show the intended result, and the API endpoints come in
+step 6.13.
 
 ## The pieces
 
@@ -218,23 +219,26 @@ sequenceDiagram
 
 ## Step 6. Reverse the redemption
 
-Planned for step 6.10. The discount was not delivered, so the partner reverses
-transaction 2.
+Implemented in the domain since step 6.10, as `Ledger.reverse_transaction/1`.
+The discount was not delivered, so the partner reverses transaction 2 with the
+reason `reward_not_delivered`, one of the codes of the `reversal_reasons`
+catalog.
 
 1. Insert a reversal transaction that points to transaction 2 in
-   `reverses_id`.
+   `reverses_id`, with its reason.
 2. Insert the original entries with opposite signs: +30 into Ada's account, −30
    from `redemption`.
 3. Add 30 to Ada's balance: `70 → 100`.
 
 Transaction 2 and its entries stay as they were. A second reversal of
-transaction 2 is rejected by the unique index on `reverses_id`.
+transaction 2 is rejected as already reversed, thanks to the unique index on
+`reverses_id`, and a reversal cannot itself be reversed.
 
 `transactions`, new row
 
-| id | type | idempotency_key | reverses_id |
-| --- | --- | --- | --- |
-| 3 | reversal | undo-discount-7 | 2 |
+| id | type | idempotency_key | reverses_id | reason |
+| --- | --- | --- | --- | --- |
+| 3 | reversal | undo-discount-7 | 2 | reward_not_delivered |
 
 `entries`, new rows
 

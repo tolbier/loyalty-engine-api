@@ -11,12 +11,12 @@ The domain has two contexts, and each owns its tables:
 | Context | Tables | Since |
 | --- | --- | --- |
 | `Members` | `members` | Step 5.2 |
-| `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries` | Step 5.2 for `wallets`, step 6.7 for the rest |
+| `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
 
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
-with its system accounts. Since steps 6.8 and 6.9 the domain earns and
-redeems points; reversals are planned. The `Health` capability does not
+with its system accounts. Since steps 6.8 to 6.10 the domain earns and
+redeems points and reverses those movements. The `Health` capability does not
 persist data.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
@@ -58,9 +58,9 @@ Step 6.2 decided the ledger
 ([D24](DECISIONS.md#d24-keep-a-double-entry-ledger-with-a-balance-projected-on-each-account)),
 from [the use cases](USE_CASES.md), and steps 6.5 and 6.6 the locking and the
 idempotency key (D27, D28). The `Ledger.Wallet`, `Ledger.Program`,
-`Ledger.Account`, `Ledger.Transaction`, and `Ledger.Entry` schemas map its
-tables. `MEMBERS` appears in the diagram only as the target of the wallet's
-reference across contexts.
+`Ledger.Account`, `Ledger.Transaction`, `Ledger.Entry`, and
+`Ledger.ReversalReason` schemas map its tables. `MEMBERS` appears in the
+diagram only as the target of the wallet's reference across contexts.
 
 ```mermaid
 erDiagram
@@ -70,6 +70,7 @@ erDiagram
   ACCOUNTS ||--o{ ENTRIES : receives
   TRANSACTIONS ||--|{ ENTRIES : has
   TRANSACTIONS |o--o| TRANSACTIONS : reverses
+  REVERSAL_REASONS ||--o{ TRANSACTIONS : "explains a reversal"
   WALLETS {
     bigint id PK
     uuid public_id UK
@@ -98,6 +99,11 @@ erDiagram
     text idempotency_key UK
     bytea request_fingerprint
     bigint reverses_id FK
+    text reason FK
+  }
+  REVERSAL_REASONS {
+    text code PK
+    text name
   }
   ENTRIES {
     bigint id PK
@@ -105,6 +111,7 @@ erDiagram
     bigint account_id FK
     bigint amount
   }
+```
 
 ### Wallet
 
@@ -124,17 +131,45 @@ in the same database transaction.
 
 ### Ledger tables
 
-
 | Table | Holds | Main rules |
 | --- | --- | --- |
 | `programs` | A loyalty program and its currency | Unique currency code; one demo program in section 6 |
 | `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
-| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a unique idempotency key with the request's fingerprint, kept forever (D28) |
+| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a reversal gives a reason from the catalog; a unique idempotency key with the request's fingerprint, kept forever (D28) |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
+| `reversal_reasons` | The catalog of reasons a reversal can give, by code | Code of lowercase letters and underscores; added by migrations, never renamed or deleted (D32) |
 
 An entry's currency is its account's program currency; entries store no
 currency of their own. The demo program, `DEMO`, and its `issuance` and
 `redemption` accounts are created by a migration.
+
+### Reversal reason
+
+`Ledger.ReversalReason` is one row of the `reversal_reasons` catalog: a reason
+a reversal can give (D32). A reversal stores its reason's code in
+`transactions.reason`; earns and redemptions have none.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `code` | text | Primary key; 1 to 50 lowercase letters and underscores, starting with a letter; the value clients send and transactions store |
+| `name` | text | Required, 1 to 100 characters; a description for people |
+| `inserted_at` | UTC timestamp | Set on creation |
+
+The migrations create the initial catalog:
+
+| Code | Name | Typical use |
+| --- | --- | --- |
+| `refund` | The purchase was refunded | Reverse the earn of a returned purchase |
+| `reward_not_delivered` | The reward was not delivered | Reverse a redemption whose reward failed |
+| `correction` | A mistake of the partner or an operator | Undo a movement recorded by mistake |
+| `fraud` | The movement was fraudulent | Undo a movement found to be fraud |
+| `other` | Any other reason | Cases that no code covers yet |
+
+Reasons are added by a migration that inserts a row, and are never renamed or
+deleted: immutable transactions refer to their codes forever, and the foreign
+key with restricted deletion protects them. A reason that a partner or an
+operator could manage, from section 7, would only add an owner and an API to
+this table.
 
 ### Ledger invariants
 
@@ -148,6 +183,7 @@ currency of their own. The demo program, `DEMO`, and its `issuance` and
 | One member account per wallet and program; one system account per program and kind | — | Partial unique indexes `accounts_member_program_index` and `accounts_system_kind_index` |
 | A transaction's type is `earn`, `redeem`, or `reversal`; only a reversal refers to a reversed transaction | `Transaction.record_changeset/1` | Checks `transactions_type` and `transactions_reversal` |
 | A transaction is reversed at most once | `unique_constraint(:reverses_id)` | Unique index on `reverses_id` |
+| A reversal, and only a reversal, gives a reason from the catalog | `Transaction.record_changeset/1`; the store returns `unknown_reason` | Check `transactions_reason`, foreign key to `reversal_reasons` |
 | An idempotency key is 1 to 255 printable ASCII characters and is used once | `Transaction.record_changeset/1` | Check `transactions_idempotency_key_format`, unique index |
 | A request fingerprint is a SHA-256 hash | `Transaction.record_changeset/1` | Check `transactions_request_fingerprint_length` |
 | An entry's amount is a non-zero integer | `Entry.record_changeset/2` | Check `entries_amount_not_zero` |
@@ -182,6 +218,21 @@ The fingerprint leaves the key out, so a retry with the same request matches,
 and it includes the type, so an earn and a redemption with the same
 parameters never do. Its encoding must not change: stored fingerprints are
 compared with new ones forever.
+
+### Reversal request
+
+`Ledger.ReversalRequest` is the validated request of a reversal, also built in
+memory (D32), with the same rules for `external_reference`,
+`idempotency_key`, and the fingerprint's encoding, shared in
+`Ledger.RequestFields`.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `transaction_id` | UUID | Required; the original transaction's public id, compared in lowercase; an id that is not a UUID is reported as `transaction_not_found` |
+| `reason` | text | Required; the code of a reversal reason, stored in the reversal |
+| `external_reference` | text | Optional, at most 255 characters |
+| `idempotency_key` | text | Required, 1 to 255 printable ASCII characters |
+| `request_fingerprint` | 32 bytes | Computed: SHA-256 of `reversal`, the transaction, the reason, and the external reference |
 
 ## Across contexts
 

@@ -1,20 +1,23 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
-  Ecto store of the ledger's movements, which implements the `PointsEarner`
-  and `PointsRedeemer` ports. It is the only writer of member balances (D27).
+  Ecto store of the ledger's movements, which implements the `PointsEarner`,
+  `PointsRedeemer`, and `TransactionReverser` ports. It is the only writer of
+  member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
   account in the program when it does not exist, then inserts the transaction
   row, with `ON CONFLICT DO NOTHING` on the idempotency key, so a concurrent
   request with the same key waits for the first one and then finds it (D28).
   Only a newly inserted transaction gets its entries and changes the member
-  balance: a credit for an earn, and for a redemption a conditional debit that
-  rolls everything back when the balance does not cover it (D27). The database
+  balances, in ascending account id: a credit, or a conditional debit that
+  rolls everything back when the balance does not cover it (D27). A reversal
+  records the original's entries with opposite signs (D32). The database
   checks at commit that the entries sum to zero.
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.PointsEarner
   @behaviour LoyaltyEngine.Ledger.Ports.PointsRedeemer
+  @behaviour LoyaltyEngine.Ledger.Ports.TransactionReverser
 
   import Ecto.Query, only: [from: 2]
 
@@ -23,7 +26,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.PointsEarner
   alias LoyaltyEngine.Ledger.Ports.PointsRedeemer
+  alias LoyaltyEngine.Ledger.Ports.TransactionReverser
   alias LoyaltyEngine.Ledger.Program
+  alias LoyaltyEngine.Ledger.ReversalReason
+  alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.Wallet
 
@@ -35,6 +41,20 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @spec redeem(MovementRequest.t()) ::
           {:ok, Transaction.t()} | {:error, PointsRedeemer.error()}
   def redeem(%MovementRequest{type: :redeem} = request), do: move(request, :redemption)
+
+  @impl true
+  @spec reverse(ReversalRequest.t()) ::
+          {:ok, Transaction.t()} | {:error, TransactionReverser.error()}
+  def reverse(%ReversalRequest{} = request) do
+    Repo.transact(fn ->
+      with :ok <- known_reason(request.reason),
+           {:ok, original} <- reversible(request.transaction_id) do
+        original
+        |> reversal_changeset(request)
+        |> record(&balance_changes/1, :reversal)
+      end
+    end)
+  end
 
   # An earn moves points from the system account into the member account; a
   # redemption, from the member account into the system account.
@@ -53,7 +73,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
     request
     |> movement_changeset(system_account_id, member_account_id)
-    |> record(fn -> change_balance(request, member_account_id) end)
+    |> record(fn _entries -> [{member_account_id, member_amount(request)}] end, :movement)
   end
 
   defp wallet_id(public_id) do
@@ -114,56 +134,134 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   defp member_amount(%MovementRequest{type: :earn, amount: amount}), do: amount
   defp member_amount(%MovementRequest{type: :redeem, amount: amount}), do: -amount
 
-  # Inserts the transaction, its entries, and the balance change, or returns
+  defp known_reason(code) do
+    if Repo.get(ReversalReason, code), do: :ok, else: {:error, :unknown_reason}
+  end
+
+  defp reversible(public_id) do
+    query = from t in Transaction, where: t.public_id == ^public_id, preload: [entries: :account]
+
+    case Repo.one(query) do
+      nil -> {:error, :transaction_not_found}
+      %Transaction{type: :reversal} -> {:error, :not_reversible}
+      original -> {:ok, original}
+    end
+  end
+
+  defp reversal_changeset(original, request) do
+    currencies = program_currencies(original.entries)
+
+    Transaction.record_changeset(%{
+      type: :reversal,
+      reverses_id: original.id,
+      reason: request.reason,
+      external_reference: request.external_reference,
+      idempotency_key: request.idempotency_key,
+      request_fingerprint: request.request_fingerprint,
+      entries:
+        Enum.map(original.entries, fn entry ->
+          %{
+            account_id: entry.account_id,
+            currency: Map.fetch!(currencies, entry.account.program_id),
+            amount: -entry.amount
+          }
+        end)
+    })
+  end
+
+  defp program_currencies(entries) do
+    program_ids = entries |> Enum.map(& &1.account.program_id) |> Enum.uniq()
+
+    Repo.all(from p in Program, where: p.id in ^program_ids, select: {p.id, p.currency})
+    |> Map.new()
+  end
+
+  # The member accounts among the entries and how much each balance changes.
+  defp balance_changes(entries) do
+    member_ids =
+      Repo.all(
+        from a in Account,
+          where: a.id in ^Enum.map(entries, & &1.account_id) and a.kind == :member,
+          select: a.id
+      )
+
+    for entry <- entries, entry.account_id in member_ids, do: {entry.account_id, entry.amount}
+  end
+
+  # Inserts the transaction, its entries, and the balance changes, or returns
   # the transaction already recorded under the key. The domain validated the
-  # request, so an invalid changeset is a bug and raises.
-  defp record(changeset, change_balance) do
+  # request, so an invalid changeset is a bug and raises. A movement conflicts
+  # only on its key; a reversal also on the reversed transaction, which tells
+  # an already reversed transaction from a retry.
+  defp record(changeset, balance_changes, kind) do
     entries = Ecto.Changeset.get_assoc(changeset, :entries)
 
     inserted =
       changeset
       |> Ecto.Changeset.delete_change(:entries)
-      |> Repo.insert!(on_conflict: :nothing, conflict_target: :idempotency_key)
+      |> Repo.insert!(on_conflict: :nothing, conflict_target: conflict_target(kind))
 
     case inserted do
       %Transaction{id: nil} -> recorded(changeset)
-      %Transaction{} = transaction -> record_entries(transaction, entries, change_balance)
+      %Transaction{} = transaction -> record_entries(transaction, entries, balance_changes)
     end
   end
 
-  defp record_entries(transaction, entries, change_balance) do
+  # ON CONFLICT without a target covers both unique indexes of a reversal.
+  defp conflict_target(:movement), do: :idempotency_key
+  defp conflict_target(:reversal), do: []
+
+  defp record_entries(transaction, entries, balance_changes) do
     entries =
       Enum.map(
         entries,
         &Repo.insert!(Ecto.Changeset.put_change(&1, :transaction_id, transaction.id))
       )
 
-    with :ok <- change_balance.(), do: {:ok, %{transaction | entries: entries}}
+    with :ok <- change_balances(balance_changes.(entries)),
+         do: {:ok, %{transaction | entries: entries}}
   end
 
   defp recorded(changeset) do
     key = Ecto.Changeset.get_field(changeset, :idempotency_key)
-    transaction = Transaction |> Repo.get_by!(idempotency_key: key) |> Repo.preload(:entries)
 
-    if transaction.request_fingerprint ==
-         Ecto.Changeset.get_field(changeset, :request_fingerprint) do
-      {:ok, transaction}
-    else
-      {:error, :idempotency_key_reused}
+    case Transaction |> Repo.get_by(idempotency_key: key) |> Repo.preload(:entries) do
+      nil ->
+        {:error, :already_reversed}
+
+      transaction ->
+        if transaction.request_fingerprint ==
+             Ecto.Changeset.get_field(changeset, :request_fingerprint),
+           do: {:ok, transaction},
+           else: {:error, :idempotency_key_reused}
     end
   end
 
-  defp change_balance(%MovementRequest{type: :earn, amount: amount}, account_id) do
+  # Updates the member balances in ascending account id, so two operations
+  # never wait for each other in a cycle (D27).
+  defp change_balances(changes) do
+    changes
+    |> Enum.sort()
+    |> Enum.reduce_while(:ok, fn {account_id, amount}, :ok ->
+      case change_balance(account_id, amount) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp change_balance(account_id, amount) when amount > 0 do
     {1, _} = update_balance(from(a in Account, where: a.id == ^account_id), amount)
     :ok
   end
 
   # One conditional update checks and applies the debit, and locks the row
   # until the commit, so concurrent debits never overdraw it (D27).
-  defp change_balance(%MovementRequest{type: :redeem, amount: amount}, account_id) do
-    query = from a in Account, where: a.id == ^account_id and a.balance >= ^amount
+  defp change_balance(account_id, amount) do
+    debit = -amount
+    query = from a in Account, where: a.id == ^account_id and a.balance >= ^debit
 
-    case update_balance(query, -amount) do
+    case update_balance(query, amount) do
       {1, _} -> :ok
       {0, _} -> {:error, :insufficient_balance}
     end

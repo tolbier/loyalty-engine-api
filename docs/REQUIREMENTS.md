@@ -168,7 +168,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.8** Implement atomic, idempotent earn operations.
 - [x] **6.9** Implement atomic, idempotent redemptions that reject insufficient
   balance.
-- [ ] **6.10** Implement reversals as compensating transactions.
+- [x] **6.10** Implement reversals as compensating transactions.
 - [ ] **6.11** Verify retries, partial failures, and concurrent redemptions
   against PostgreSQL.
 - [ ] **6.12** Reconcile the ledger: check that the entries sum to zero and

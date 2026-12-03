@@ -9,6 +9,7 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.LedgerStoreMock
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.Ledger.WalletStoreMock
@@ -154,6 +155,44 @@ defmodule LoyaltyEngine.LedgerTest do
       expect(LedgerStoreMock, :redeem, fn _request -> {:error, :insufficient_balance} end)
 
       assert Ledger.redeem_points(attrs) == {:error, :insufficient_balance}
+    end
+  end
+
+  describe "reverse_transaction/1" do
+    setup do
+      %{
+        attrs: %{
+          transaction_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
+          reason: "refund",
+          idempotency_key: "undo-42"
+        }
+      }
+    end
+
+    test "[RM_6_10] reverses through the configured store with the validated request",
+         %{attrs: attrs} do
+      reversal = %Transaction{type: :reversal}
+
+      expect(LedgerStoreMock, :reverse, fn %ReversalRequest{reason: "refund"} ->
+        {:ok, reversal}
+      end)
+
+      assert Ledger.reverse_transaction(attrs) == {:ok, reversal}
+    end
+
+    test "[RM_6_10] rejects an invalid request or a transaction id that is not a UUID",
+         %{attrs: attrs} do
+      assert Ledger.reverse_transaction(%{attrs | reason: nil}) ==
+               {:error, {:invalid, %{reason: :required}}}
+
+      assert Ledger.reverse_transaction(%{attrs | transaction_id: "42"}) ==
+               {:error, :transaction_not_found}
+    end
+
+    test "[RM_6_10] passes on the store's errors", %{attrs: attrs} do
+      expect(LedgerStoreMock, :reverse, fn _request -> {:error, :already_reversed} end)
+
+      assert Ledger.reverse_transaction(attrs) == {:error, :already_reversed}
     end
   end
 end

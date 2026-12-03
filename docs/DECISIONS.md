@@ -1475,3 +1475,57 @@ balance at the time of the retry.
 - Step 6.11 verifies concurrent redemptions of the same account against
   PostgreSQL.
 - Step 6.13 maps `insufficient_balance` to an API error.
+
+## D32. Reverse with a compensating transaction and a catalog of reasons
+
+**Context.** Step 6.10 implements the reversal of use case 4: a partner or an
+operator cancels an earn or a redemption. The use case asks for a reason,
+which the tables of step 6.7 did not store, and reasons will grow over time.
+
+**Decision.**
+
+- A `reversal_reasons` table is the catalog of reasons, keyed by a code of
+  lowercase letters and underscores, with a name. A migration creates five:
+  `refund`, `reward_not_delivered`, `correction`, `fraud`, and `other`.
+  Reasons are added by migrations and never renamed or deleted, because
+  immutable transactions refer to them forever.
+- `transactions.reason` refers to a code with a foreign key. A check requires
+  it on a reversal and forbids it on any other transaction, and
+  `Transaction.record_changeset/1` checks the same. The partner's free-form
+  detail goes in the optional external reference, so the ledger stores no
+  free text that could hold personal data forever.
+- `Ledger.reverse_transaction/1` takes the original's public id, the reason,
+  the idempotency key, and an optional external reference.
+  `Ledger.ReversalRequest` validates them and fingerprints them, sharing the
+  error codes and the fingerprint encoding with `MovementRequest` in
+  `Ledger.RequestFields`.
+- A new `TransactionReverser` port, implemented by `LedgerStore`, offers
+  `reverse/1`. In one database transaction it checks the reason, loads the
+  original with its entries, and rejects a reversal of a reversal. It inserts
+  the reversal row with `ON CONFLICT DO NOTHING` and no target, which covers
+  both the key and the unique reversed transaction: when no row is inserted, a
+  stored transaction with the key is a retry, compared by fingerprint, and no
+  transaction with the key means the original is already reversed.
+- The reversal's entries are the original's with opposite signs, and each
+  member account among them changes its balance in ascending account id: a
+  credit, or the conditional debit of D27. Reversing an earn whose points were
+  already spent therefore returns `{:error, :insufficient_balance}` and stores
+  nothing, as use case 4 decided.
+- The errors are `{:invalid, errors}`, `:transaction_not_found`,
+  `:unknown_reason`, `:not_reversible`, `:already_reversed`,
+  `:idempotency_key_reused`, and `:insufficient_balance`.
+
+**Reason.** A catalog keeps reasons consistent across partners, usable in
+reports, and safe to store forever, and a table lets an operator or a partner
+manage them later without changing the transactions. Reusing the store's
+recording path keeps the atomicity, the idempotency, and the lock order of
+earns and redemptions.
+
+**Consequences.**
+
+- Adding a reason is a migration that inserts a row. If section 7 lets
+  partners or operators define their own reasons, the catalog gains an owner
+  and an API; the existing codes stay valid.
+- Reversing an exchange of section 10, with entries in two member accounts,
+  already works through the ascending lock order.
+- Step 6.13 exposes the reversal and the catalog of reasons through the API.
