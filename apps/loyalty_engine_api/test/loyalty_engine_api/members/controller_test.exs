@@ -4,19 +4,19 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   @moduletag :http
 
   import Mox
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Ledger.WalletStoreMock
+  alias LoyaltyEngine.Ledger.WalletOpenerMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Members.MemberStoreMock
 
   @media_type "application/vnd.api+json"
 
   setup :verify_on_exit!
 
   setup do
-    stub_with(MemberStoreMock, MemberStore)
-    stub_with(WalletStoreMock, WalletStore)
+    stub_with_adapter(MemberStore)
+    stub_with_adapter(WalletStore)
 
     :ok
   end
@@ -323,7 +323,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
   test "[RM_5_8] POST /api/members returns 500 if the new member already has a wallet",
        %{conn: conn} do
-    expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
+    expect(WalletOpenerMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
     conn = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
 

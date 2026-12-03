@@ -9,12 +9,12 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet do
   alias LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher
   alias LoyaltyEngine.Ledger.Wallet
 
-  @doc "Fetches the wallet through the `wallet_store` configured for `LoyaltyEngine.Ledger`."
+  @doc "Fetches the wallet through the `wallet_fetcher` configured for `LoyaltyEngine.Ledger`."
   @spec call(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
   def call(public_id) do
-    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_store().fetch(uuid)
+    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_fetcher().fetch(uuid)
   end
 
-  @spec wallet_store() :: WalletFetcher.t()
-  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_store)
+  @spec wallet_fetcher() :: WalletFetcher.t()
+  defp wallet_fetcher, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_fetcher)
 end

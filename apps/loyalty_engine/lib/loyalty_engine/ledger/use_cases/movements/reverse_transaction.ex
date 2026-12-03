@@ -13,14 +13,14 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
   @typedoc "Why a reversal fails."
   @type error :: {:invalid, ReversalRequest.errors()} | TransactionReverser.error()
 
-  @doc "Reverses through the `ledger_store` configured for `LoyaltyEngine.Ledger`."
+  @doc "Reverses through the `transaction_reverser` configured for `LoyaltyEngine.Ledger`."
   @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
   def call(attrs) do
     with {:ok, request} <- ReversalRequest.parse(attrs) do
-      ledger_store().reverse(request)
+      transaction_reverser().reverse(request)
     end
   end
 
-  @spec ledger_store() :: TransactionReverser.t()
-  defp ledger_store, do: Config.fetch!(LoyaltyEngine.Ledger, :ledger_store)
+  @spec transaction_reverser() :: TransactionReverser.t()
+  defp transaction_reverser, do: Config.fetch!(LoyaltyEngine.Ledger, :transaction_reverser)
 end

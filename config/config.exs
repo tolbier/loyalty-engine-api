@@ -11,12 +11,22 @@ config :loyalty_engine_api, generators: [context_app: :loyalty_engine]
 config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
 
+# One key per port, so a port can move to another adapter here alone (D38).
 config :loyalty_engine, LoyaltyEngine.Members,
-  member_store: LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  member_registrar: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+  member_lister: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+  member_fetcher: LoyaltyEngine.Members.Adapters.Ecto.MemberStore
 
 config :loyalty_engine, LoyaltyEngine.Ledger,
-  wallet_store: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
-  ledger_store: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  wallet_opener: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
+  wallet_fetcher: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
+  wallet_lister: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
+  points_earner: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  points_redeemer: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  transaction_reverser: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  transaction_fetcher: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  transaction_lister: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  ledger_reconciler: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
 
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,

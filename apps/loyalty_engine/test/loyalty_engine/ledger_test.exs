@@ -8,12 +8,19 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Discrepancy
-  alias LoyaltyEngine.Ledger.LedgerStoreMock
+  alias LoyaltyEngine.Ledger.LedgerReconcilerMock
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.PointsEarnerMock
+  alias LoyaltyEngine.Ledger.PointsRedeemerMock
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Ledger.TransactionFetcherMock
+  alias LoyaltyEngine.Ledger.TransactionListerMock
+  alias LoyaltyEngine.Ledger.TransactionReverserMock
   alias LoyaltyEngine.Ledger.Wallet
-  alias LoyaltyEngine.Ledger.WalletStoreMock
+  alias LoyaltyEngine.Ledger.WalletFetcherMock
+  alias LoyaltyEngine.Ledger.WalletListerMock
+  alias LoyaltyEngine.Ledger.WalletOpenerMock
 
   setup :verify_on_exit!
 
@@ -33,7 +40,7 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_5_8] fetches a wallet by public id through the configured store" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(WalletStoreMock, :fetch, fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
+    expect(WalletFetcherMock, :fetch, fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
       {:ok, wallet}
     end)
 
@@ -43,8 +50,8 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_5_8] lists the wallets of a member one page at a time" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(WalletStoreMock, :list_by_member, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
-                                                %Page{number: 1, size: 20} ->
+    expect(WalletListerMock, :list_by_member, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
+                                                 %Page{number: 1, size: 20} ->
       %{entries: [wallet], total: 1}
     end)
 
@@ -61,7 +68,7 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_5_8] opens a wallet for the public id of a member" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(WalletStoreMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" -> {:ok, wallet} end)
+    expect(WalletOpenerMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" -> {:ok, wallet} end)
 
     assert Ledger.open_wallet("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f") == {:ok, wallet}
   end
@@ -71,7 +78,7 @@ defmodule LoyaltyEngine.LedgerTest do
     without_wallet = "7a2e6d8b-9f1d-4b8c-8e4f-1b2c3d4e5f60"
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", member_id: with_wallet}
 
-    expect(WalletStoreMock, :list_by_members, fn [^with_wallet, ^without_wallet] ->
+    expect(WalletListerMock, :list_by_members, fn [^with_wallet, ^without_wallet] ->
       %{with_wallet => [wallet]}
     end)
 
@@ -94,7 +101,7 @@ defmodule LoyaltyEngine.LedgerTest do
     test "[RM_6_8] earns through the configured store with the validated request", %{attrs: attrs} do
       transaction = %Transaction{type: :earn}
 
-      expect(LedgerStoreMock, :earn, fn %MovementRequest{} = request ->
+      expect(PointsEarnerMock, :earn, fn %MovementRequest{} = request ->
         assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
         assert request.amount == 100
         assert byte_size(request.request_fingerprint) == 32
@@ -115,7 +122,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_8] passes on the store's errors", %{attrs: attrs} do
-      expect(LedgerStoreMock, :earn, fn _request -> {:error, :idempotency_key_reused} end)
+      expect(PointsEarnerMock, :earn, fn _request -> {:error, :idempotency_key_reused} end)
 
       assert Ledger.earn_points(attrs) == {:error, :idempotency_key_reused}
     end
@@ -137,7 +144,7 @@ defmodule LoyaltyEngine.LedgerTest do
          %{attrs: attrs} do
       transaction = %Transaction{type: :redeem}
 
-      expect(LedgerStoreMock, :redeem, fn %MovementRequest{type: :redeem, amount: 30} ->
+      expect(PointsRedeemerMock, :redeem, fn %MovementRequest{type: :redeem, amount: 30} ->
         {:ok, transaction}
       end)
 
@@ -153,7 +160,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_9] passes on an insufficient balance", %{attrs: attrs} do
-      expect(LedgerStoreMock, :redeem, fn _request -> {:error, :insufficient_balance} end)
+      expect(PointsRedeemerMock, :redeem, fn _request -> {:error, :insufficient_balance} end)
 
       assert Ledger.redeem_points(attrs) == {:error, :insufficient_balance}
     end
@@ -174,7 +181,7 @@ defmodule LoyaltyEngine.LedgerTest do
          %{attrs: attrs} do
       reversal = %Transaction{type: :reversal}
 
-      expect(LedgerStoreMock, :reverse, fn %ReversalRequest{reason: "refund"} ->
+      expect(TransactionReverserMock, :reverse, fn %ReversalRequest{reason: "refund"} ->
         {:ok, reversal}
       end)
 
@@ -191,7 +198,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_10] passes on the store's errors", %{attrs: attrs} do
-      expect(LedgerStoreMock, :reverse, fn _request -> {:error, :already_reversed} end)
+      expect(TransactionReverserMock, :reverse, fn _request -> {:error, :already_reversed} end)
 
       assert Ledger.reverse_transaction(attrs) == {:error, :already_reversed}
     end
@@ -199,7 +206,7 @@ defmodule LoyaltyEngine.LedgerTest do
 
   test "[RM_6_12] reconciles through the configured store and returns its discrepancies" do
     discrepancy = %Discrepancy{kind: :balance_mismatch, expected: 0, actual: 5}
-    expect(LedgerStoreMock, :reconcile, fn -> {:ok, [discrepancy]} end)
+    expect(LedgerReconcilerMock, :reconcile, fn -> {:ok, [discrepancy]} end)
 
     assert Ledger.reconcile() == {:ok, [discrepancy]}
   end
@@ -207,9 +214,13 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_6_13] fetches a transaction through the configured store" do
     transaction = %Transaction{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(LedgerStoreMock, :fetch_transaction, fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
-      {:ok, transaction}
-    end)
+    expect(
+      TransactionFetcherMock,
+      :fetch_transaction,
+      fn "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
+        {:ok, transaction}
+      end
+    )
 
     assert Ledger.fetch_transaction(transaction.public_id) == {:ok, transaction}
   end
@@ -221,7 +232,7 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_6_14] lists a wallet's transactions through the configured store with the page" do
     wallet_id = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
 
-    expect(LedgerStoreMock, :list_by_wallet, fn ^wallet_id, %Page{number: 2, size: 5} ->
+    expect(TransactionListerMock, :list_by_wallet, fn ^wallet_id, %Page{number: 2, size: 5} ->
       {:ok, %{entries: [], total: 5}}
     end)
 

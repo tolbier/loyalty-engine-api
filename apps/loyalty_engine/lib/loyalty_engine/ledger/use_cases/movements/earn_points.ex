@@ -13,14 +13,14 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
   @typedoc "Why an earn fails."
   @type error :: {:invalid, MovementRequest.errors()} | PointsEarner.error()
 
-  @doc "Earns through the `ledger_store` configured for `LoyaltyEngine.Ledger`."
+  @doc "Earns through the `points_earner` configured for `LoyaltyEngine.Ledger`."
   @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
   def call(attrs) do
     with {:ok, request} <- MovementRequest.parse(:earn, attrs) do
-      ledger_store().earn(request)
+      points_earner().earn(request)
     end
   end
 
-  @spec ledger_store() :: PointsEarner.t()
-  defp ledger_store, do: Config.fetch!(LoyaltyEngine.Ledger, :ledger_store)
+  @spec points_earner() :: PointsEarner.t()
+  defp points_earner, do: Config.fetch!(LoyaltyEngine.Ledger, :points_earner)
 end
