@@ -4,23 +4,23 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
   @moduletag :integration
 
   import Mox
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Ledger.WalletStoreMock
+  alias LoyaltyEngine.Ledger.WalletOpenerMock
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Members.MemberStoreMock
 
   setup :verify_on_exit!
 
   setup do
-    stub_with(MemberStoreMock, MemberStore)
+    stub_with_adapter(MemberStore)
     :ok
   end
 
   test "[RM_5_8] leaves no member when the wallet cannot be opened" do
-    expect(WalletStoreMock, :open, fn _member_id -> {:error, :wallet_exists} end)
+    expect(WalletOpenerMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
     assert Members.register(%{name: "Ada Lovelace", email: "ada@example.com"}) ==
              {:error, :wallet_exists}
@@ -30,7 +30,7 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
   end
 
   test "[RM_5_8] a registered member and their wallet can be read back from both contexts" do
-    stub_with(WalletStoreMock, WalletStore)
+    stub_with_adapter(WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
       Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})
@@ -42,7 +42,7 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
   end
 
   test "[RM_6_13] creates a member with their wallet, without accounts, in both contexts" do
-    stub_with(WalletStoreMock, WalletStore)
+    stub_with_adapter(WalletStore)
 
     assert {:ok, %{member: member, wallet: wallet}} =
              Members.register(%{name: "Ada Lovelace", email: "ada@example.com"})

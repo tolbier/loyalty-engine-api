@@ -23,18 +23,18 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
         }
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `wallet_store`
+  Validates the page with `Page.new/1` and lists it through the `wallet_lister`
   configured for `LoyaltyEngine.Ledger`.
   """
   @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page | :not_found}
   def call(member_id, page_attrs) do
     with {:ok, member_id} <- PublicId.cast(member_id),
          {:ok, page} <- Page.new(page_attrs) do
-      listing = wallet_store().list_by_member(member_id, page)
+      listing = wallet_lister().list_by_member(member_id, page)
       {:ok, Map.merge(listing, %{page: page, member_id: member_id})}
     end
   end
 
-  @spec wallet_store() :: WalletLister.t()
-  defp wallet_store, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_store)
+  @spec wallet_lister() :: WalletLister.t()
+  defp wallet_lister, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_lister)
 end

@@ -1,28 +1,19 @@
-# Mox doubles of the domain adapters: one per configured adapter, for all the
-# ports it implements. The test configuration selects them, and each test sets
-# its own expectations, so tests that use them can run async.
-Mox.defmock(LoyaltyEngine.Health.DatabaseCheckerMock,
-  for: LoyaltyEngine.Health.Ports.DatabaseChecker
-)
+defmodule LoyaltyEngine.PortDoubles do
+  @moduledoc """
+  The Mox doubles of the domain ports: one per port, named after it in its
+  context, such as `LoyaltyEngine.Ledger.PointsEarnerMock` (D38). The test
+  configuration selects them, and each test sets its own expectations, so
+  tests that use them can run async.
+  """
 
-Mox.defmock(LoyaltyEngine.Members.MemberStoreMock,
-  for: [
+  @ports [
+    LoyaltyEngine.Health.Ports.DatabaseChecker,
     LoyaltyEngine.Members.Ports.MemberRegistrar,
     LoyaltyEngine.Members.Ports.MemberLister,
-    LoyaltyEngine.Members.Ports.MemberFetcher
-  ]
-)
-
-Mox.defmock(LoyaltyEngine.Ledger.WalletStoreMock,
-  for: [
+    LoyaltyEngine.Members.Ports.MemberFetcher,
     LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener,
     LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher,
-    LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
-  ]
-)
-
-Mox.defmock(LoyaltyEngine.Ledger.LedgerStoreMock,
-  for: [
+    LoyaltyEngine.Ledger.Ports.Wallets.WalletLister,
     LoyaltyEngine.Ledger.Ports.Movements.PointsEarner,
     LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer,
     LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser,
@@ -30,4 +21,32 @@ Mox.defmock(LoyaltyEngine.Ledger.LedgerStoreMock,
     LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
     LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
   ]
-)
+
+  @doc "The ports that have a double."
+  def ports, do: @ports
+
+  @doc "The double of a port: `<Context>.<Port>Mock`."
+  def mock(port) do
+    [app, context | _rest] = Module.split(port)
+    Module.concat([app, context, "#{port |> Module.split() |> List.last()}Mock"])
+  end
+
+  @doc """
+  Makes the doubles of every port an adapter implements delegate to it, for
+  tests that need the real adapter.
+  """
+  def stub_with_adapter(adapter) do
+    behaviours =
+      adapter.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+
+    for port <- behaviours, port in @ports do
+      Mox.stub_with(mock(port), adapter)
+    end
+
+    :ok
+  end
+end
+
+for port <- LoyaltyEngine.PortDoubles.ports() do
+  Mox.defmock(LoyaltyEngine.PortDoubles.mock(port), for: port)
+end

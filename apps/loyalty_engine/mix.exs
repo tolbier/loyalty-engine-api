@@ -23,9 +23,9 @@ defmodule LoyaltyEngine.MixProject do
           LoyaltyEngine.DataCase,
           LoyaltyEngine.SqlConstraints,
           LoyaltyEngine.TestTypes,
-          LoyaltyEngine.Health.DatabaseCheckerMock,
-          LoyaltyEngine.Members.MemberStoreMock,
-          LoyaltyEngine.Ledger.WalletStoreMock
+          LoyaltyEngine.PortDoubles,
+          # The Mox doubles of the ports, one per port (D38).
+          ~r/^Elixir\.LoyaltyEngine\.\w+\.\w+Mock$/
         ]
       ]
     ]

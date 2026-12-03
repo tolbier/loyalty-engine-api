@@ -23,18 +23,18 @@ defmodule LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions do
         }
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `ledger_store`
+  Validates the page with `Page.new/1` and lists it through the `transaction_lister`
   configured for `LoyaltyEngine.Ledger`.
   """
   @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page | :not_found}
   def call(wallet_id, page_attrs) do
     with {:ok, wallet_id} <- PublicId.cast(wallet_id),
          {:ok, page} <- Page.new(page_attrs),
-         {:ok, listing} <- ledger_store().list_by_wallet(wallet_id, page) do
+         {:ok, listing} <- transaction_lister().list_by_wallet(wallet_id, page) do
       {:ok, Map.merge(listing, %{page: page, wallet_id: wallet_id})}
     end
   end
 
-  @spec ledger_store() :: TransactionLister.t()
-  defp ledger_store, do: Config.fetch!(LoyaltyEngine.Ledger, :ledger_store)
+  @spec transaction_lister() :: TransactionLister.t()
+  defp transaction_lister, do: Config.fetch!(LoyaltyEngine.Ledger, :transaction_lister)
 end

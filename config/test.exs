@@ -14,16 +14,27 @@ config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
   secret_key_base: "pAhFsmy2VEn272ZBijQRDLvhEsS6Ig+9zEC4oFGXcxWyqCzaq+YoZjy1e+9zBhPK",
   server: false
 
-# Tests replace adapters with Mox doubles, defined in the domain test
-# support. A test that needs a real adapter uses Mox.stub_with/2.
+# Tests replace each port's adapter with its Mox double, defined in the domain
+# test support. A test that needs a real adapter uses
+# LoyaltyEngine.PortDoubles.stub_with_adapter/1.
 config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
-config :loyalty_engine, LoyaltyEngine.Members, member_store: LoyaltyEngine.Members.MemberStoreMock
+config :loyalty_engine, LoyaltyEngine.Members,
+  member_registrar: LoyaltyEngine.Members.MemberRegistrarMock,
+  member_lister: LoyaltyEngine.Members.MemberListerMock,
+  member_fetcher: LoyaltyEngine.Members.MemberFetcherMock
 
 config :loyalty_engine, LoyaltyEngine.Ledger,
-  wallet_store: LoyaltyEngine.Ledger.WalletStoreMock,
-  ledger_store: LoyaltyEngine.Ledger.LedgerStoreMock
+  wallet_opener: LoyaltyEngine.Ledger.WalletOpenerMock,
+  wallet_fetcher: LoyaltyEngine.Ledger.WalletFetcherMock,
+  wallet_lister: LoyaltyEngine.Ledger.WalletListerMock,
+  points_earner: LoyaltyEngine.Ledger.PointsEarnerMock,
+  points_redeemer: LoyaltyEngine.Ledger.PointsRedeemerMock,
+  transaction_reverser: LoyaltyEngine.Ledger.TransactionReverserMock,
+  transaction_fetcher: LoyaltyEngine.Ledger.TransactionFetcherMock,
+  transaction_lister: LoyaltyEngine.Ledger.TransactionListerMock,
+  ledger_reconciler: LoyaltyEngine.Ledger.LedgerReconcilerMock
 
 # Print only warnings and errors during test
 config :logger, level: :warning

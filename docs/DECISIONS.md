@@ -1010,8 +1010,9 @@ with the first persisted contexts.
 - Kept: one `.http` file per controller with one request per use case,
   including failures (D14), although HTTP tests cover the same cases.
 - Kept: Ecto schemas as context entities with their changesets (D20).
-- Simplified in step 5.8: one configuration key and one Mox double per adapter
-  instead of per port, while the port behaviours stay one per operation. The
+- Simplified in step 5.8, and reverted by step 6.23 (D38): one configuration
+  key and one Mox double per adapter instead of per port, while the port
+  behaviours stay one per operation. The
   keys are `member_store`, `wallet_store`, and `database_checker`, named after
   the adapter role; the doubles use `Mox.defmock(..., for: [ports])`. The UUID
   cast shared by three use cases became `Infrastructure.PublicId.cast/1`, and
@@ -1768,3 +1769,35 @@ root.
 - The move is mechanical, so the tests keep their prefixes (D25).
 - Members and Health stay flat: a context groups by capability once it has
   several.
+
+## D38. Configure one adapter key and one Mox double per port
+
+**Context.** Since step 5.8 (D21), Members and Ledger had one configuration key
+and one Mox double per adapter, such as `ledger_store` and `LedgerStoreMock`,
+each serving several ports. A use case typed its adapter by its port but read
+it under the adapter's role, so moving one port to another adapter, such as a
+read replica or an external service, meant editing use cases, and a use case's
+test prepared a double that also answered other ports.
+
+**Decision.**
+
+- Every port has its own configuration key, its name in snake case, such as
+  `points_earner` or `member_registrar`, under its context. Today several keys
+  point to the same Ecto adapter.
+- Every port has its own Mox double, `<Context>.<Port>Mock`, such as
+  `LoyaltyEngine.Ledger.PointsEarnerMock`. `LoyaltyEngine.PortDoubles`, in the
+  domain test support, lists the ports and defines their doubles.
+- `PortDoubles.stub_with_adapter/1` stubs the doubles of every port an adapter
+  implements with it, for tests that use the real adapter.
+
+**Reason.** The separation of each use case from the others, and a port that
+changes adapter in the configuration without touching code (open/closed),
+weigh more than the shorter configuration of D21. A use case's test names only
+the double of its port.
+
+**Consequences.**
+
+- `config/config.exs` lists 12 keys for Members and Ledger instead of 3, and
+  `config/test.exs` 12 doubles; Health already had one port and one key.
+- The tests only renamed their doubles, so they keep their prefixes (D25).
+- The coverage gate ignores the doubles by name instead of listing them.

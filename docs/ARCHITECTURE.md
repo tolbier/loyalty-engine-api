@@ -465,15 +465,18 @@ flowchart LR
 - `Ledger.Wallet.member_id()` is the type of the public id of the member who
   owns a wallet, shared by every `Ledger` port.
 
-- The `LoyaltyEngine.Members` configuration selects one `member_store`, and
-  the `LoyaltyEngine.Ledger` configuration a `wallet_store` and a
-  `ledger_store`, which implement every port of their role. In tests they are
-  the Mox doubles `MemberStoreMock`, `WalletStoreMock`, and `LedgerStoreMock`.
+- The `LoyaltyEngine.Members` and `LoyaltyEngine.Ledger` configurations
+  select one adapter per port, such as `member_registrar` or `points_earner`.
+  Today the three Members ports point to `MemberStore`, the wallet ports to
+  `WalletStore`, and the other Ledger ports to `LedgerStore`. In tests each port
+  is its own Mox double, such as `MemberRegistrarMock` or `PointsEarnerMock`
+  (D38).
 - A port is named after the operation it offers, such as `MemberRegistrar`,
   `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`. A configuration key is
-  named after the adapter role, not the port, such as `member_store` or
-  `database_checker`, so a new port of an existing adapter adds no key. The
-  port, its use case, and its facade function share the verb.
+  the port's name in snake case, such as `member_registrar` or
+  `database_checker`, so a port can move to another adapter in the
+  configuration alone. The port, its use case, and its facade function share
+  the verb.
   A read that returns `{:ok, value}` or `{:error, :not_found}` is a `fetch`, as
   in Elixir's `Map.fetch/2`; `find` and `get` are not used. An
   adapter is named after what it is, such as the `MemberStore` that persists
@@ -646,14 +649,15 @@ names an adapter: the configuration does.
 
 ### Dependency injection
 
-Configuration selects one adapter for each adapter role, and that adapter
-implements every port of the role. The use case that calls a port reads the
-adapter with `Config.fetch!/2` where it uses it, and a test selects a Mox double
-through the test configuration. For example, `RegisterMember` and
-`FetchMember` read `member_store`, `OpenWallet` and `ListWallets` read
-`wallet_store`, `EarnPoints` reads `ledger_store`, and `CheckReadiness` reads
-`database_checker`. Each capability's adapters are configured under the
-capability module, as `LoyaltyEngine.Health` does.
+Configuration selects one adapter for each port, under the port's own key
+(D38). The use case that calls a port reads its adapter with `Config.fetch!/2`
+under that key where it uses it, and a test selects the port's Mox double
+through the test configuration. For example, `RegisterMember` reads
+`member_registrar`, `OpenWallet` reads `wallet_opener`, `ListWallets` and
+`ListWalletsByMembers` read `wallet_lister`, `EarnPoints` reads
+`points_earner`, and `CheckReadiness` reads `database_checker`. One adapter can
+serve several keys, as `LedgerStore` does. Each capability's adapters are
+configured under the capability module, as `LoyaltyEngine.Health` does.
 
 - `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
   under a capability, such as the adapter of a port or a setting. It is internal
@@ -664,13 +668,13 @@ capability module, as `LoyaltyEngine.Health` does.
   the use case specs its adapter lookup with that type, for example
   `DatabaseChecker.t()`. It documents the role; `@behaviour` and `@impl` check
   the callbacks at compile time.
-- In tests, `config/test.exs` selects one Mox double for each configured
-  adapter, defined in the domain test support with
-  `Mox.defmock(..., for: [ports])` for all the ports the adapter implements.
-  Expectations belong to the test process, so these tests can run async, and
-  Mox checks that the double follows the behaviours. A test can stub every
-  port with the real adapter through `Mox.stub_with/2` and still `expect/3` one
-  call to fail, as the registration rollback test does with `open/1`.
+- In tests, `config/test.exs` selects one Mox double for each port, defined in
+  the domain test support by `LoyaltyEngine.PortDoubles` as
+  `<Context>.<Port>Mock`. Expectations belong to the test process, so these
+  tests can run async, and Mox checks that the double follows the behaviour.
+  `PortDoubles.stub_with_adapter/1` stubs the doubles of every port an adapter
+  implements with that adapter, and a test can still `expect/3` one call to
+  fail, as the registration rollback test does with `WalletOpenerMock.open/1`.
 
 ### Tests
 

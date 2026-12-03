@@ -9,12 +9,12 @@ defmodule LoyaltyEngine.Members.UseCases.FetchMember do
   alias LoyaltyEngine.Members.Member
   alias LoyaltyEngine.Members.Ports.MemberFetcher
 
-  @doc "Fetches the member through the `member_store` configured for `LoyaltyEngine.Members`."
+  @doc "Fetches the member through the `member_fetcher` configured for `LoyaltyEngine.Members`."
   @spec call(term()) :: {:ok, Member.t()} | {:error, :not_found}
   def call(public_id) do
-    with {:ok, uuid} <- PublicId.cast(public_id), do: member_store().fetch(uuid)
+    with {:ok, uuid} <- PublicId.cast(public_id), do: member_fetcher().fetch(uuid)
   end
 
-  @spec member_store() :: MemberFetcher.t()
-  defp member_store, do: Config.fetch!(LoyaltyEngine.Members, :member_store)
+  @spec member_fetcher() :: MemberFetcher.t()
+  defp member_fetcher, do: Config.fetch!(LoyaltyEngine.Members, :member_fetcher)
 end

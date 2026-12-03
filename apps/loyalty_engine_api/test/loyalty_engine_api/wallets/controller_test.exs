@@ -4,21 +4,19 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
   @moduletag :http
 
   import Mox
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
-  alias LoyaltyEngine.Ledger.LedgerStoreMock
-  alias LoyaltyEngine.Ledger.WalletStoreMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
-  alias LoyaltyEngine.Members.MemberStoreMock
 
   @media_type "application/vnd.api+json"
 
   setup :verify_on_exit!
 
   setup do
-    stub_with(MemberStoreMock, MemberStore)
-    stub_with(WalletStoreMock, WalletStore)
+    stub_with_adapter(MemberStore)
+    stub_with_adapter(WalletStore)
 
     {:ok, %{member: member, wallet: wallet}} =
       LoyaltyEngine.Members.register(%{name: "Ada", email: "ada@example.com"})
@@ -141,7 +139,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   test "[RM_6_13] GET /api/wallets/:id includes an account with its balance per program",
        %{conn: conn, wallet_id: wallet_id} do
-    stub_with(LedgerStoreMock, LedgerStore)
+    stub_with_adapter(LedgerStore)
 
     {:ok, _earn} =
       LoyaltyEngine.Ledger.earn_points(%{

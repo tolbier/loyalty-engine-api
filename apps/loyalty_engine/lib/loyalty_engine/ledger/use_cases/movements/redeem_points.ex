@@ -13,14 +13,14 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints do
   @typedoc "Why a redemption fails."
   @type error :: {:invalid, MovementRequest.errors()} | PointsRedeemer.error()
 
-  @doc "Redeems through the `ledger_store` configured for `LoyaltyEngine.Ledger`."
+  @doc "Redeems through the `points_redeemer` configured for `LoyaltyEngine.Ledger`."
   @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
   def call(attrs) do
     with {:ok, request} <- MovementRequest.parse(:redeem, attrs) do
-      ledger_store().redeem(request)
+      points_redeemer().redeem(request)
     end
   end
 
-  @spec ledger_store() :: PointsRedeemer.t()
-  defp ledger_store, do: Config.fetch!(LoyaltyEngine.Ledger, :ledger_store)
+  @spec points_redeemer() :: PointsRedeemer.t()
+  defp points_redeemer, do: Config.fetch!(LoyaltyEngine.Ledger, :points_redeemer)
 end
