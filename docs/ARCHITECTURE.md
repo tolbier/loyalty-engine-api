@@ -257,14 +257,16 @@ apps/loyalty_engine/lib/loyalty_engine/
     adapters/ecto/            # MemberStore, implements the three ports
   ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
                               # list_wallets/2, list_wallets_by_members/1,
-                              # earn_points/1
+                              # earn_points/1, redeem_points/1
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24)
     transaction.ex, entry.ex  # with record_changeset (D29)
-    earn_request.ex           # validated earn and its fingerprint (D30)
+    movement_request.ex       # validated earn or redemption and its
+                              # fingerprint (D30, D31)
     use_cases/
       earn_points.ex
+      redeem_points.ex
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -274,8 +276,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       wallet_fetcher.ex
       wallet_lister.ex
       points_earner.ex
+      points_redeemer.ex
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, implements PointsEarner
+                              # LedgerStore, PointsEarner and PointsRedeemer
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -294,31 +297,37 @@ flowchart LR
   WalletOpener -.->|Ecto WalletStore| Repo
 ```
 
-Earning points, since step 6.8, goes through `Ledger.earn_points/1`. The use
-case validates the request into an `EarnRequest` with its fingerprint, and one
-call to the `PointsEarner` port does the rest in one database transaction
-owned by the `LedgerStore` adapter (D27, D28, D30).
+Earning points, since step 6.8, goes through `Ledger.earn_points/1`, and
+redeeming them, since step 6.9, through `Ledger.redeem_points/1`. Each use case
+validates the request into a `MovementRequest` with its fingerprint, and one
+call to its port, `PointsEarner` or `PointsRedeemer`, does the rest in one
+database transaction owned by the `LedgerStore` adapter (D27, D28, D30, D31).
+An earn moves points from the program's issuance account into the member
+account; a redemption, from the member account into the redemption account.
 
 ```mermaid
 flowchart LR
   Caller[Caller] --> Ledger[LoyaltyEngine.Ledger]
-  Ledger --> Earn[EarnPoints]
-  Earn -->|validate| Request[EarnRequest with fingerprint]
-  Earn -->|earn| Port[Ports.PointsEarner]
+  Ledger --> UseCase[EarnPoints or RedeemPoints]
+  UseCase -->|parse| Request[MovementRequest with fingerprint]
+  UseCase -->|earn or redeem| Port[Ports.PointsEarner or PointsRedeemer]
   Port -.->|Ecto LedgerStore| Tx[one database transaction]
   Tx --> Open[open the member account if missing]
   Open --> Insert[insert the transaction, ON CONFLICT DO NOTHING on the key]
-  Insert -->|inserted| Entries[insert the two entries and add to the balance]
+  Insert -->|inserted| Entries[insert the two entries]
+  Entries --> Balance[earn: add to the balance; redeem: subtract only where balance >= amount]
+  Balance -->|no row updated| Rollback[insufficient_balance, everything rolls back]
   Insert -->|key exists| Replay[same fingerprint: original transaction; otherwise idempotency_key_reused]
 ```
 
-| `Ledger.earn_points/1` result | Meaning |
+| `earn_points/1` and `redeem_points/1` result | Meaning |
 | --- | --- |
-| `{:ok, transaction}` | The earn was recorded, or had already been recorded under the same key and request; the transaction has its entries |
+| `{:ok, transaction}` | The movement was recorded, or had already been recorded under the same key and request; the transaction has its entries |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
 | `{:error, :wallet_not_found}` | No wallet has that public id; nothing is stored |
 | `{:error, :program_not_found}` | No program has that currency; nothing is stored |
 | `{:error, :idempotency_key_reused}` | The key was already used for another request; nothing is stored |
+| `{:error, :insufficient_balance}` | Redemption only: the balance does not cover the amount; nothing is stored, and no account is left open |
 
 | `Members.register/1` result | Meaning |
 | --- | --- |
@@ -604,13 +613,13 @@ in the current state above.
 
 - The ledger of section 6 is part of the `Ledger` context, so a wallet, its
   movements, and their locks stay in one context (D19). Its tables exist since
-  step 6.7 and the earn since step 6.8; redemptions and reversals are
-  planned. Each member
-  account keeps a balance projected in the same transaction as its entries;
-  a system account's balance is the sum of its entries (D27).
-- A debit is one conditional update that locks only the member's account row,
-  under read committed, and an operation that touches several member accounts
-  updates them in ascending id (D27).
+  step 6.7, the earn since step 6.8, and the redemption since step 6.9;
+  reversals are planned. Each member account keeps a balance projected in the
+  same transaction as its entries; a system account's balance is the sum of
+  its entries (D27).
+- An operation that touches several member accounts, such as the exchange of
+  section 10, will update them in ascending id; a redemption already debits
+  with one conditional update that locks only the member's account row (D27).
 - Every points movement requires an `Idempotency-Key` header, and the earn
   already applies the key in the domain. A retry with the same request gets the
   original `201` response, and a reused key for another request gets `422`

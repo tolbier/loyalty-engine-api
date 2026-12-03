@@ -11,7 +11,7 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsEarner do
   returned if its fingerprint matches.
   """
 
-  alias LoyaltyEngine.Ledger.EarnRequest
+  alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc "A module that implements this port."
@@ -21,5 +21,5 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsEarner do
   @type error :: :wallet_not_found | :program_not_found | :idempotency_key_reused
 
   @doc "Earns points, or returns the transaction already earned under the key."
-  @callback earn(EarnRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
+  @callback earn(MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
 end
