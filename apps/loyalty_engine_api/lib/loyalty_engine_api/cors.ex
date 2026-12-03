@@ -4,8 +4,8 @@ defmodule LoyaltyEngineApi.Cors do
 
   Allowed origins come from `CORS_ALLOWED_ORIGINS` and are read on each request,
   so they are not fixed at compile time. Allowed origins may use `GET` and
-  `POST`, send the `Accept` and `Content-Type` headers, and make preflight
-  requests. Browser credentials are not allowed.
+  `POST`, send the `Accept`, `Content-Type`, and `Idempotency-Key` headers,
+  and make preflight requests. Browser credentials are not allowed.
   """
 
   @doc "Options for the `Corsica` plug."
@@ -14,7 +14,7 @@ defmodule LoyaltyEngineApi.Cors do
     [
       origins: {__MODULE__, :allowed_origin?, []},
       allow_methods: ["GET", "POST"],
-      allow_headers: ["accept", "content-type"]
+      allow_headers: ["accept", "content-type", "idempotency-key"]
     ]
   end
 

@@ -160,7 +160,7 @@ listed. Invalid input gets a predictable error.
   the ledger's tables (D24), so the context is named after what it holds:
   wallets, accounts, transactions, and entries.
 - [x] **6.5** Decide the concurrency and locking strategy.
-- [ ] **6.6** Decide the idempotency-key scope, retention, and
+- [x] **6.6** Decide the idempotency-key scope, retention, and
   duplicate-response semantics, and add its header to the allowed CORS headers
   (D9).
 - [ ] **6.7** Model immutable transactions, entries, and accounts with their
