@@ -67,17 +67,8 @@ defmodule LoyaltyEngine.Ledger.ReversalRequest do
   cannot belong to a transaction, so it is not found without a lookup.
   """
   @spec parse(term()) :: {:ok, t()} | {:error, {:invalid, errors()} | :transaction_not_found}
-  def parse(attrs) do
-    case validate(attrs) do
-      {:ok, request} ->
-        if match?({:ok, _uuid}, Ecto.UUID.cast(request.transaction_id)),
-          do: {:ok, request},
-          else: {:error, :transaction_not_found}
-
-      {:error, errors} ->
-        {:error, {:invalid, errors}}
-    end
-  end
+  def parse(attrs),
+    do: attrs |> validate() |> RequestFields.parse(:transaction_id, :transaction_not_found)
 
   defp fingerprint(request) do
     RequestFields.fingerprint([

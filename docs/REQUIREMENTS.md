@@ -185,7 +185,7 @@ listed. Invalid input gets a predictable error.
   code points and reject NUL characters in text fields.
 - [x] **6.18** Remove the redundant queries of the reversal and of a reused
   idempotency key from the write path.
-- [ ] **6.19** Share one parse rule between the movement and reversal
+- [x] **6.19** Share one parse rule between the movement and reversal
   requests.
 - [ ] **6.20** Share the construction of invalid attribute errors between the
   API controllers.

@@ -25,6 +25,25 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   defp error_code(validation, _kind) when validation in [:format, :cast], do: :invalid_format
 
   @doc """
+  Turns the result of a request's validation into the result of its use case:
+  validation errors become `{:invalid, errors}`, and a valid request whose id
+  field is not a UUID gets `not_found`, because no entity can have that id.
+  Field errors take precedence over a malformed id.
+  """
+  @spec parse({:ok, request}, atom(), not_found) :: {:ok, request} | {:error, not_found}
+        when request: map(), not_found: atom()
+  @spec parse({:error, errors}, atom(), atom()) :: {:error, {:invalid, errors}}
+        when errors: %{optional(atom()) => error_code()}
+  def parse({:error, errors}, _id_field, _not_found), do: {:error, {:invalid, errors}}
+
+  def parse({:ok, request}, id_field, not_found) do
+    case Ecto.UUID.cast(Map.fetch!(request, id_field)) do
+      {:ok, _uuid} -> {:ok, request}
+      :error -> {:error, not_found}
+    end
+  end
+
+  @doc """
   Rejects NUL characters in text fields, as `:invalid_format`: PostgreSQL text
   cannot store them, and a NUL external reference would fingerprint like a
   missing one (step 6.17).
