@@ -193,6 +193,8 @@ listed. Invalid input gets a predictable error.
   wallets, movements, transactions, and reconciliation (D37).
 - [ ] **6.22** Reject NUL characters in the member's name and email, so a
   member registration never fails on insert.
+- [ ] **6.23** Configure one adapter key and one Mox double per port in
+  Ledger and Members, so each use case depends only on its port (D38).
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
