@@ -191,7 +191,7 @@ listed. Invalid input gets a predictable error.
   API controllers.
 - [x] **6.21** Group the Ledger use cases and ports in folders by capability:
   wallets, movements, transactions, and reconciliation (D37).
-- [ ] **6.22** Reject NUL characters in the member's name and email, so a
+- [x] **6.22** Reject NUL characters in the member's name and email, so a
   member registration never fails on insert.
 - [ ] **6.23** Configure one adapter key and one Mox double per port in
   Ledger and Members, so each use case depends only on its port (D38).

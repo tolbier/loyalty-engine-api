@@ -1731,6 +1731,9 @@ cannot happen in practice.
   store and which would fingerprint like a missing reference. Both are field
   errors, `too_long` and `invalid_format`. The fingerprint encoding of D30 is
   unchanged, so stored fingerprints still replay.
+- Step 6.22 rejects NUL characters in the member's name and email in the same
+  way, as `invalid_format`, so `POST /api/members` answers `422` instead of
+  failing on insert with a `500`.
 
 ## D37. Group the Ledger use cases and ports by capability
 
