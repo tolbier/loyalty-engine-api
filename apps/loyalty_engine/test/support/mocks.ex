@@ -25,6 +25,7 @@ Mox.defmock(LoyaltyEngine.Ledger.LedgerStoreMock,
   for: [
     LoyaltyEngine.Ledger.Ports.PointsEarner,
     LoyaltyEngine.Ledger.Ports.PointsRedeemer,
-    LoyaltyEngine.Ledger.Ports.TransactionReverser
+    LoyaltyEngine.Ledger.Ports.TransactionReverser,
+    LoyaltyEngine.Ledger.Ports.LedgerReconciler
   ]
 )

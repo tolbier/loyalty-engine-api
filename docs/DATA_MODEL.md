@@ -192,7 +192,7 @@ this table.
 
 A member account's `balance` is a projection: the adapter that records entries
 updates it in the same database transaction, a debit applies only where the
-balance covers it, and the reconciliation of step 6.12 checks that it equals
+balance covers it, and the reconciliation of D34 checks that it equals
 the sum of the account's entries. A system account has no `balance` column; its
 balance is the sum of its entries (D27).
 
@@ -233,6 +233,19 @@ memory (D32), with the same rules for `external_reference`,
 | `external_reference` | text | Optional, at most 255 characters |
 | `idempotency_key` | text | Required, 1 to 255 printable ASCII characters |
 | `request_fingerprint` | 32 bytes | Computed: SHA-256 of `reversal`, the transaction, the reason, and the external reference |
+
+### Discrepancy
+
+`Ledger.Discrepancy` is what the reconciliation reports, built in memory and
+never stored (D34).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | atom | `unbalanced_transaction` or `balance_mismatch` |
+| `subject_id` | UUID | The public id of the transaction or the member account |
+| `currency` | text | The program's currency of the entries compared |
+| `expected` | integer | Zero for a transaction; the sum of the entries for an account |
+| `actual` | integer | The sum of the entries for a transaction; the stored balance for an account |
 
 ## Across contexts
 

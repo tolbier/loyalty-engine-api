@@ -171,7 +171,7 @@ listed. Invalid input gets a predictable error.
 - [x] **6.10** Implement reversals as compensating transactions.
 - [x] **6.11** Verify retries, partial failures, and concurrent redemptions
   against PostgreSQL.
-- [ ] **6.12** Reconcile the ledger: check that the entries sum to zero and
+- [x] **6.12** Reconcile the ledger: check that the entries sum to zero and
   that the balances match them.
 - [ ] **6.13** Expose earn, redeem, reversal, and transaction history
   endpoints with API integration tests.

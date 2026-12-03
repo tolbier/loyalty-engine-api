@@ -7,9 +7,9 @@ does and why; this document shows how the tables change.
 
 Registration, the earn, the redemption, and the reversal exist today in the
 domain, with their retries, and step 6.11 verified them under concurrency
-against PostgreSQL. Reconciliation and the queries are planned for steps 6.12
-and 6.13, so their rows show the intended result, and the API endpoints come
-in step 6.13.
+against PostgreSQL. Step 6.12 added the reconciliation. The queries are
+planned for step 6.13, so their rows show the intended result, and the API
+endpoints come in step 6.13.
 
 ## The pieces
 
@@ -266,16 +266,21 @@ Nothing is written.
 
 ## Step 8. Reconcile
 
-Planned for step 6.12. An operator or a job checks the whole ledger.
+Implemented in the domain since step 6.12, as `Ledger.reconcile/0`. An
+operator checks the whole ledger, and the answer here is `{:ok, []}`.
 
 | Check | Result for this example |
 | --- | --- |
 | Each transaction's entries sum to zero per currency | 1: −100 + 100; 2: −30 + 30; 3: +30 − 30 |
 | Each member balance equals the sum of its entries | Ada: 100 − 30 + 30 = 100 |
-| No member balance is negative | 100 |
-| All the entries of a currency sum to zero | issuance −100, redemption 0, Ada +100 |
 
-The check reports discrepancies and never corrects anything.
+Two more facts follow without a query: no member balance is negative, because
+the database rejects it, and all the entries of a currency sum to zero, because
+every transaction does: issuance −100, redemption 0, Ada +100.
+
+If someone set Ada's balance to 500 by hand, the answer would be one
+`balance_mismatch` for her account, expected 100, actual 500. The check
+reports discrepancies and never corrects anything.
 
 ## Who enforces each rule
 

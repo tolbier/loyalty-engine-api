@@ -6,6 +6,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.ReversalRequest
@@ -252,6 +253,59 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                {:error, :unknown_reason}
 
       assert count("transactions") == 1
+    end
+  end
+
+  describe "reconcile/0" do
+    setup ctx do
+      {:ok, _earn} = LedgerStore.earn(request(ctx))
+      {:ok, redeem} = LedgerStore.redeem(redeem_request(ctx, %{}))
+      {:ok, _reversal} = LedgerStore.reverse(reversal_request(redeem))
+      :ok
+    end
+
+    test "[RM_6_12] finds no discrepancy in a ledger built by the domain operations" do
+      assert LedgerStore.reconcile() == {:ok, []}
+    end
+
+    test "[RM_6_12] reports a member balance that differs from its entries", ctx do
+      %{rows: [[account_id, public_id]]} =
+        Repo.query!("SELECT id, public_id FROM accounts WHERE wallet_id = $1", [ctx.wallet_id])
+
+      Repo.query!("UPDATE accounts SET balance = 500 WHERE id = $1", [account_id])
+
+      assert LedgerStore.reconcile() ==
+               {:ok,
+                [
+                  %Discrepancy{
+                    kind: :balance_mismatch,
+                    subject_id: Ecto.UUID.load!(public_id),
+                    currency: "ACME",
+                    expected: 100,
+                    actual: 500
+                  }
+                ]}
+    end
+
+    test "[RM_6_12] reports a transaction whose entries do not sum to zero", ctx do
+      transaction_id = insert_transaction!("broken")
+      insert_entry!(transaction_id, ctx.issuance, -40)
+      insert_entry!(transaction_id, ctx.redemption, 30)
+
+      %{rows: [[public_id]]} =
+        Repo.query!("SELECT public_id FROM transactions WHERE id = $1", [transaction_id])
+
+      assert LedgerStore.reconcile() ==
+               {:ok,
+                [
+                  %Discrepancy{
+                    kind: :unbalanced_transaction,
+                    subject_id: Ecto.UUID.load!(public_id),
+                    currency: "ACME",
+                    expected: 0,
+                    actual: -10
+                  }
+                ]}
     end
   end
 end

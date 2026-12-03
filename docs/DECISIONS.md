@@ -1569,3 +1569,47 @@ seed, such as the demo program.
   are unaffected, because each uses a new currency.
 - A test database user without superuser rights would need another cleanup,
   such as a dedicated database recreated per run.
+
+## D34. Reconcile the ledger with two read-only queries
+
+**Context.** Step 6.12 implements use case 5: an operator or a job checks that
+the ledger is consistent. The member balances are a projection of the entries
+(D27), and the deferred triggers of D29 check every transaction at commit, but
+a script, a manual fix, or a bug could still leave a projection behind or a
+ledger unbalanced.
+
+**Decision.**
+
+- `Ledger.reconcile/0` returns `{:ok, discrepancies}`, an empty list when the
+  ledger reconciles. It goes through the `LedgerReconciler` port, implemented
+  by `LedgerStore`, and never corrects anything.
+- One query sums the entries of every transaction per currency, the currency
+  being the program's of each entry's account, and reports each nonzero sum as
+  an `:unbalanced_transaction`.
+- Another compares every member account's stored balance with the sum of its
+  entries, and reports each difference as a `:balance_mismatch`.
+- A `Ledger.Discrepancy` names the kind, the public id of the transaction or
+  account, the currency, the expected value, and the actual one.
+- Until a scheduled job exists, an operator runs it on the deployed release
+  with `fly ssh console`, as `docs/DEPLOYMENT.md` explains.
+
+**Reason.** These two checks cover the invariants that the database does not
+enforce row by row. A negative member balance is impossible because of the
+check `accounts_balance_not_negative`, and the entries of a currency sum to
+zero whenever every transaction does, so checking them again adds nothing.
+Public ids let an operator find each discrepancy through the API.
+
+**Consequences.**
+
+- Each query reads its own snapshot. A movement that commits between the two
+  queries can make them disagree with each other, but never reports a false
+  discrepancy, because each check compares rows of one snapshot.
+- The check scans the whole ledger. When it grows, the reconciliation can be
+  limited to transactions since the last clean run, or run on a replica.
+- Section 9 adds scheduled jobs, which can run the reconciliation and alert on
+  discrepancies; section 12 can expose its result as a metric.
+- A correction, if ever needed, would be a separate and explicit operation
+  run by an operator after investigating, not part of the check: rebuilding a
+  member balance from its entries, or recording a compensating transaction
+  with the reason `correction` for an unbalanced one. It is not on the
+  roadmap, and may never be built.

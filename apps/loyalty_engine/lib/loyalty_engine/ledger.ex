@@ -5,14 +5,16 @@ defmodule LoyaltyEngine.Ledger do
   """
 
   # Ledger depends on no other context.
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Wallet]
+  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Discrepancy, Wallet]
 
+  alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.FetchWallet
   alias LoyaltyEngine.Ledger.UseCases.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.OpenWallet
+  alias LoyaltyEngine.Ledger.UseCases.ReconcileLedger
   alias LoyaltyEngine.Ledger.UseCases.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.ReverseTransaction
   alias LoyaltyEngine.Ledger.Wallet
@@ -59,6 +61,15 @@ defmodule LoyaltyEngine.Ledger do
   @spec reverse_transaction(term()) ::
           {:ok, Transaction.t()} | {:error, ReverseTransaction.error()}
   defdelegate reverse_transaction(attrs), to: ReverseTransaction, as: :call
+
+  @doc """
+  Reconciles the whole ledger: checks that the entries of every transaction
+  sum to zero per currency, and that every member balance equals the sum of
+  its entries. It returns the discrepancies found, `[]` when the ledger
+  reconciles, and never corrects anything (D34).
+  """
+  @spec reconcile() :: {:ok, [Discrepancy.t()]}
+  defdelegate reconcile(), to: ReconcileLedger, as: :call
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
