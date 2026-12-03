@@ -7,6 +7,9 @@ defmodule LoyaltyEngine.LedgerTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.EarnRequest
+  alias LoyaltyEngine.Ledger.LedgerStoreMock
+  alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.Ledger.WalletStoreMock
 
@@ -72,5 +75,47 @@ defmodule LoyaltyEngine.LedgerTest do
 
     assert Ledger.list_wallets_by_members([with_wallet, without_wallet]) ==
              %{with_wallet => [wallet], without_wallet => []}
+  end
+
+  describe "earn_points/1" do
+    setup do
+      %{
+        attrs: %{
+          wallet_id: "0B9E2D4C-1A2B-4C3D-8E9F-A0B1C2D3E4F5",
+          currency: "DEMO",
+          amount: 100,
+          idempotency_key: "order-42"
+        }
+      }
+    end
+
+    test "[RM_6_8] earns through the configured store with the validated request", %{attrs: attrs} do
+      transaction = %Transaction{type: :earn}
+
+      expect(LedgerStoreMock, :earn, fn %EarnRequest{} = request ->
+        assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
+        assert request.amount == 100
+        assert byte_size(request.request_fingerprint) == 32
+        {:ok, transaction}
+      end)
+
+      assert Ledger.earn_points(attrs) == {:ok, transaction}
+    end
+
+    test "[RM_6_8] rejects an invalid request without reaching the store", %{attrs: attrs} do
+      assert Ledger.earn_points(%{attrs | amount: 0}) ==
+               {:error, {:invalid, %{amount: :not_positive}}}
+    end
+
+    test "[RM_6_8] returns wallet not found for a wallet id that is not a UUID, without a lookup",
+         %{attrs: attrs} do
+      assert Ledger.earn_points(%{attrs | wallet_id: "42"}) == {:error, :wallet_not_found}
+    end
+
+    test "[RM_6_8] passes on the store's errors", %{attrs: attrs} do
+      expect(LedgerStoreMock, :earn, fn _request -> {:error, :idempotency_key_reused} end)
+
+      assert Ledger.earn_points(attrs) == {:error, :idempotency_key_reused}
+    end
   end
 end

@@ -1,0 +1,25 @@
+defmodule LoyaltyEngine.Ledger.Ports.PointsEarner do
+  @moduledoc """
+  Outbound port that earns points (D27, D28).
+
+  `earn/1` owns its database transaction. In it, it opens the member's account
+  in the program when it does not exist, records an `:earn` transaction with
+  an entry out of the program's issuance account and one into the member
+  account, and adds the amount to the member account's balance: all of it, or
+  nothing. The transaction is recorded under its idempotency key first; when
+  the key already exists, nothing is written, and the stored transaction is
+  returned if its fingerprint matches.
+  """
+
+  alias LoyaltyEngine.Ledger.EarnRequest
+  alias LoyaltyEngine.Ledger.Transaction
+
+  @typedoc "A module that implements this port."
+  @type t :: module()
+
+  @typedoc "Why an earn fails."
+  @type error :: :wallet_not_found | :program_not_found | :idempotency_key_reused
+
+  @doc "Earns points, or returns the transaction already earned under the key."
+  @callback earn(EarnRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
+end

@@ -165,7 +165,7 @@ listed. Invalid input gets a predictable error.
   (D9).
 - [x] **6.7** Model immutable transactions, entries, and accounts with their
   database constraints.
-- [ ] **6.8** Implement atomic, idempotent earn operations.
+- [x] **6.8** Implement atomic, idempotent earn operations.
 - [ ] **6.9** Implement atomic, idempotent redemptions that reject insufficient
   balance.
 - [ ] **6.10** Implement reversals as compensating transactions.

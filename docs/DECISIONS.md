@@ -1386,3 +1386,49 @@ could disagree with its account.
   the sandbox never commits.
 - Settlement accounts in a currency of no points program, in section 10, may
   need the currency on the account instead of its program.
+
+## D30. Earn through one store operation with a domain fingerprint
+
+**Context.** Step 6.8 implements the earn of use case 1 with the concurrency
+of D27 and the idempotency of D28. Ecto cannot insert a transaction with its
+entries under `ON CONFLICT DO NOTHING`: on a conflict it tries to insert the
+entries without a transaction id.
+
+**Decision.**
+
+- `Ledger.earn_points/1` takes the wallet's public id, the program's currency,
+  the amount, the idempotency key, and an optional external reference. Until
+  section 7 gives programs an API, a program is identified by its unique
+  currency code, such as `DEMO`.
+- `Ledger.EarnRequest` validates the request, with one error code per field as
+  members do, and adds its fingerprint. The fingerprint is a SHA-256 hash of
+  the operation type and every parameter except the key, each prefixed by its
+  byte size, so it does not depend on Erlang's term encoding, which can change
+  between releases, while fingerprints are kept forever. A wallet id is
+  lowercased first, so its case does not change the fingerprint.
+- The `PointsEarner` port has one operation, `earn/1`, implemented by the
+  `LedgerStore` adapter, configured as `ledger_store`. In one database
+  transaction it finds the wallet and the program's issuance account, opens
+  the member account with `ON CONFLICT DO NOTHING` on its unique index, inserts
+  the transaction row alone with `ON CONFLICT DO NOTHING` on the key, and only
+  when it was inserted inserts the entries and adds the amount to the member
+  balance. When the key exists, it compares fingerprints and writes nothing.
+- An earn credits the member balance without a condition: only debits need the
+  conditional update of D27.
+- The errors are `{:invalid, errors}`, `:wallet_not_found`,
+  `:program_not_found`, and `:idempotency_key_reused`. A program without an
+  issuance account is a broken setup and raises.
+
+**Reason.** Validating and fingerprinting in the domain keeps the rules out of
+the adapter and makes them testable without a database, while the adapter owns
+everything that must be atomic. Inserting the transaction row before its
+entries is what lets the database settle concurrent requests with the same
+key, as D28 requires.
+
+**Consequences.**
+
+- The API of step 6.13 maps these results to responses; until then the earn is
+  available only through the domain.
+- Redemptions and reversals of steps 6.9 and 6.10 add their own operations to
+  the same adapter and reuse its recording of transactions.
+- Step 6.11 verifies concurrent retries with the same key against PostgreSQL.
