@@ -78,4 +78,9 @@ defmodule LoyaltyEngine.Members.MemberTest do
     assert validate(%{name: name, email: "a@example.com"}) ==
              {:error, {:invalid, %{name: :too_long}}}
   end
+
+  test "[RM_6_22] rejects NUL characters in the name and the email with invalid_format" do
+    assert validate(%{name: "Ada\0", email: "ada\0@example.com"}) ==
+             {:error, {:invalid, %{name: :invalid_format, email: :invalid_format}}}
+  end
 end

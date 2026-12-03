@@ -38,6 +38,8 @@ defmodule LoyaltyEngine.Members.Member do
   @fields [:name, :email]
   @max_name_length 100
   @email_format ~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
+  # PostgreSQL text cannot store NUL, so it is a field error, not a failed insert.
+  @without_nul ~r/\A[^\x00]*\z/
 
   @timestamps_opts [type: :utc_datetime_usec]
 
@@ -65,6 +67,8 @@ defmodule LoyaltyEngine.Members.Member do
     |> validate_required(@fields)
     |> validate_length(:name, max: @max_name_length, count: :codepoints)
     |> validate_format(:email, @email_format)
+    |> validate_format(:name, @without_nul)
+    |> validate_format(:email, @without_nul)
     |> unique_constraint(:email, name: :members_lower_email_index)
   end
 

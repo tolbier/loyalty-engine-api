@@ -36,6 +36,14 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       assert Enum.all?(errors, &(&1["status"] == "422" and is_binary(&1["title"])))
     end
 
+    test "[RM_6_22] POST /api/members returns 422, not 500, for a NUL character in the name",
+         %{conn: conn} do
+      conn = post_member(conn, %{"name" => "Ada\u0000", "email" => "ada@example.com"})
+
+      assert [%{"code" => "invalid_format", "source" => %{"pointer" => "/data/attributes/name"}}] =
+               json_response(conn, 422, @media_type)["errors"]
+    end
+
     test "[RM_5_4] POST /api/members treats missing attributes as required", %{conn: conn} do
       conn = post_document(conn, %{"data" => %{"type" => "members"}})
 

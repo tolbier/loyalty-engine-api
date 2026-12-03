@@ -57,4 +57,11 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
     %{rows: [[count]]} = Repo.query!("SELECT count(*) FROM #{table}")
     count
   end
+
+  test "[RM_6_22] rejects a name with a NUL character and stores nothing" do
+    assert Members.register(%{name: "Ada\0", email: "ada@example.com"}) ==
+             {:error, {:invalid, %{name: :invalid_format}}}
+
+    assert count("members") == 0
+  end
 end
