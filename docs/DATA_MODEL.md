@@ -218,9 +218,9 @@ Its key and fingerprint are stored in the transaction.
 | --- | --- | --- |
 | `type` | `:earn` or `:redeem` | Set by the use case |
 | `wallet_id` | UUID | Required; the wallet's public id, compared in lowercase; an id that is not a UUID is reported as `wallet_not_found` |
-| `currency` | text | Required; the program's currency code |
+| `currency` | text | Required; the program's currency code, without NUL characters |
 | `amount` | integer | Required, greater than zero and at most 1,000,000,000 (D36) |
-| `external_reference` | text | Optional, at most 255 characters; stored in the transaction |
+| `external_reference` | text | Optional, at most 255 code points, as the database's `char_length` counts, and without NUL characters; stored in the transaction |
 | `idempotency_key` | text | Required, 1 to 255 printable ASCII characters; stored in the transaction |
 | `request_fingerprint` | 32 bytes | Computed: SHA-256 of the type, the wallet, the currency, the amount, and the external reference, each prefixed by its byte size; stored in the transaction |
 
@@ -239,8 +239,8 @@ memory (D32), with the same rules for `external_reference`,
 | Field | Type | Rules |
 | --- | --- | --- |
 | `transaction_id` | UUID | Required; the original transaction's public id, compared in lowercase; an id that is not a UUID is reported as `transaction_not_found` |
-| `reason` | text | Required; the code of a reversal reason, stored in the reversal |
-| `external_reference` | text | Optional, at most 255 characters |
+| `reason` | text | Required, without NUL characters; the code of a reversal reason, stored in the reversal |
+| `external_reference` | text | Optional, at most 255 code points and without NUL characters |
 | `idempotency_key` | text | Required, 1 to 255 printable ASCII characters |
 | `request_fingerprint` | 32 bytes | Computed: SHA-256 of `reversal`, the transaction, the reason, and the external reference |
 

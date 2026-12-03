@@ -286,6 +286,16 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
            )["meta"] == %{"total" => 0}
   end
 
+  test "[RM_6_17] rejects a NUL character in the external reference with 422, not 500",
+       %{conn: conn, wallet_id: wallet_id} do
+    conn = earn(conn, wallet_id, %{"externalReference" => "receipt\u0000"})
+
+    assert [%{"code" => "invalid_format", "source" => %{"pointer" => pointer}}] =
+             json_response(conn, 422, @media_type)["errors"]
+
+    assert pointer == "/data/attributes/externalReference"
+  end
+
   describe "GET /api/wallets/:id/transactions" do
     setup %{conn: conn, wallet_id: wallet_id} do
       earn = json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]

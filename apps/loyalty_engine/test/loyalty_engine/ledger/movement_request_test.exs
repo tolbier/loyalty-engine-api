@@ -98,4 +98,26 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
       end
     end
   end
+
+  test "[RM_6_17] counts the external reference in code points, as the database does" do
+    assert {:ok, _request} =
+             MovementRequest.validate(
+               :earn,
+               attrs(%{external_reference: String.duplicate("r", 255)})
+             )
+
+    assert MovementRequest.validate(
+             :earn,
+             attrs(%{external_reference: String.duplicate("e\u0301", 128)})
+           ) ==
+             {:error, %{external_reference: :too_long}}
+  end
+
+  test "[RM_6_17] rejects NUL characters in the text fields" do
+    assert MovementRequest.validate(
+             :earn,
+             attrs(%{external_reference: <<0>>, currency: "DE\0MO"})
+           ) ==
+             {:error, %{external_reference: :invalid_format, currency: :invalid_format}}
+  end
 end

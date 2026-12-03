@@ -113,4 +113,9 @@ defmodule LoyaltyEngine.Ledger.TransactionTest do
     assert %{reason: ["must be blank unless the transaction is a reversal"]} =
              errors(attrs(%{reason: "refund"}))
   end
+
+  test "[RM_6_17] counts the external reference in code points, as the database does" do
+    assert %{external_reference: [_message]} =
+             errors(attrs(%{external_reference: String.duplicate("e\u0301", 128)}))
+  end
 end

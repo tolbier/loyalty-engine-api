@@ -52,7 +52,8 @@ defmodule LoyaltyEngine.Ledger.ReversalRequest do
     |> cast(attrs, @required ++ [:external_reference])
     |> update_change(:transaction_id, &RequestFields.normalize_uuid/1)
     |> validate_required(@required)
-    |> validate_length(:external_reference, max: 255)
+    |> validate_length(:external_reference, max: 255, count: :codepoints)
+    |> RequestFields.validate_no_nul([:reason, :external_reference])
     |> Transaction.validate_idempotency_key()
     |> apply_action(:validate)
     |> case do
