@@ -1,0 +1,280 @@
+defmodule LoyaltyEngineApi.Transactions.ControllerTest do
+  use LoyaltyEngineApi.ConnCase, async: true
+
+  @moduletag :http
+
+  import Mox
+
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.LedgerStoreMock
+  alias LoyaltyEngine.Ledger.WalletStoreMock
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.MemberStoreMock
+
+  @media_type "application/vnd.api+json"
+
+  setup :verify_on_exit!
+
+  setup do
+    stub_with(MemberStoreMock, MemberStore)
+    stub_with(WalletStoreMock, WalletStore)
+    stub_with(LedgerStoreMock, LedgerStore)
+
+    {:ok, %{wallet: wallet}} =
+      LoyaltyEngine.Members.register(%{name: "Ada", email: "ada@example.com"})
+
+    %{wallet_id: wallet.public_id}
+  end
+
+  defp movement(attributes) do
+    %{"data" => %{"type" => "transactions", "attributes" => attributes}}
+  end
+
+  defp post_action(conn, path, document, key) do
+    conn
+    |> put_req_header("content-type", @media_type)
+    |> then(&if key, do: put_req_header(&1, "idempotency-key", key), else: &1)
+    |> post(path, Jason.encode!(document))
+  end
+
+  defp earn(conn, wallet_id, attributes \\ %{}, key \\ "order-42") do
+    attributes = Map.merge(%{"currency" => "DEMO", "amount" => 100}, attributes)
+    post_action(conn, "/api/wallets/#{wallet_id}/earn", movement(attributes), key)
+  end
+
+  defp redeem(conn, wallet_id, amount, key) do
+    document = movement(%{"currency" => "DEMO", "amount" => amount})
+    post_action(conn, "/api/wallets/#{wallet_id}/redeem", document, key)
+  end
+
+  defp reverse(conn, transaction_id, attributes, key) do
+    post_action(conn, "/api/transactions/#{transaction_id}/reversal", movement(attributes), key)
+  end
+
+  defp error_codes(conn, status) do
+    conn |> json_response(status, @media_type) |> Map.fetch!("errors") |> Enum.map(& &1["code"])
+  end
+
+  describe "POST /api/wallets/:id/earn" do
+    test "[RM_6_13] returns 201 with the transaction, its location, and the new balance",
+         %{conn: conn, wallet_id: wallet_id} do
+      conn = earn(conn, wallet_id, %{"externalReference" => "receipt-7"})
+
+      assert %{
+               "data" => %{
+                 "type" => "transactions",
+                 "id" => id,
+                 "attributes" => %{
+                   "kind" => "earn",
+                   "reason" => nil,
+                   "externalReference" => "receipt-7",
+                   "insertedAt" => _inserted_at,
+                   "entries" => entries
+                 },
+                 "relationships" => %{
+                   "accounts" => %{"data" => [%{"type" => "accounts", "id" => account_id}]},
+                   "reverses" => %{"data" => nil}
+                 },
+                 "links" => %{"self" => self}
+               },
+               "included" => [
+                 %{
+                   "type" => "accounts",
+                   "id" => account_id,
+                   "attributes" => %{"currency" => "DEMO", "balance" => 100},
+                   "relationships" => %{"wallet" => %{"data" => %{"id" => ^wallet_id}}}
+                 }
+               ]
+             } = json_response(conn, 201, @media_type)
+
+      assert self == "/api/transactions/#{id}"
+      assert get_resp_header(conn, "location") == [self]
+
+      assert Enum.sort_by(entries, & &1["amount"]) == [
+               %{
+                 "account" => Enum.find(entries, &(&1["amount"] < 0))["account"],
+                 "currency" => "DEMO",
+                 "amount" => -100
+               },
+               %{"account" => account_id, "currency" => "DEMO", "amount" => 100}
+             ]
+    end
+
+    test "[RM_6_13] answers a retry as the first attempt, without earning twice",
+         %{conn: conn, wallet_id: wallet_id} do
+      first = earn(conn, wallet_id)
+      retry = earn(build_conn(), wallet_id)
+
+      assert json_response(retry, 201, @media_type)["data"]["id"] ==
+               json_response(first, 201, @media_type)["data"]["id"]
+
+      assert get_resp_header(retry, "location") == get_resp_header(first, "location")
+
+      assert [%{"attributes" => %{"balance" => 100}}] =
+               json_response(retry, 201, @media_type)["included"]
+    end
+
+    test "[RM_6_13] rejects a key reused for another request", %{conn: conn, wallet_id: wallet_id} do
+      earn(conn, wallet_id)
+      conn = earn(build_conn(), wallet_id, %{"amount" => 50})
+
+      assert error_codes(conn, 422) == ["idempotency_key_reused"]
+    end
+
+    test "[RM_6_13] requires a valid Idempotency-Key header", %{conn: conn, wallet_id: wallet_id} do
+      assert [
+               %{
+                 "code" => "idempotency_key_missing",
+                 "source" => %{"header" => "Idempotency-Key"}
+               }
+             ] =
+               earn(conn, wallet_id, %{}, nil)
+               |> json_response(400, @media_type)
+               |> Map.fetch!("errors")
+
+      assert error_codes(earn(build_conn(), wallet_id, %{}, "é"), 400) ==
+               ["invalid_idempotency_key"]
+    end
+
+    test "[RM_6_13] rejects invalid attributes with a pointer to each",
+         %{conn: conn, wallet_id: wallet_id} do
+      conn = earn(conn, wallet_id, %{"amount" => 0, "currency" => nil})
+      errors = json_response(conn, 422, @media_type)["errors"]
+
+      assert Enum.sort(Enum.map(errors, &{&1["code"], &1["source"]["pointer"]})) == [
+               {"not_positive", "/data/attributes/amount"},
+               {"required", "/data/attributes/currency"}
+             ]
+    end
+
+    test "[RM_6_13] rejects an unknown currency", %{conn: conn, wallet_id: wallet_id} do
+      assert [
+               %{
+                 "code" => "unknown_currency",
+                 "source" => %{"pointer" => "/data/attributes/currency"}
+               }
+             ] =
+               earn(conn, wallet_id, %{"currency" => "NOPE"})
+               |> json_response(422, @media_type)
+               |> Map.fetch!("errors")
+    end
+
+    for wallet_id <- [Ecto.UUID.generate(), "42"] do
+      test "[RM_6_13] returns 404 for the unknown wallet #{wallet_id}", %{conn: conn} do
+        assert error_codes(earn(conn, unquote(wallet_id)), 404) == ["not_found"]
+      end
+    end
+
+    test "[RM_6_13] rejects a document of another type or with an id",
+         %{conn: conn, wallet_id: wallet_id} do
+      path = "/api/wallets/#{wallet_id}/earn"
+      wrong_type = %{"data" => %{"type" => "members", "attributes" => %{}}}
+      with_id = %{"data" => %{"type" => "transactions", "id" => "x", "attributes" => %{}}}
+
+      assert error_codes(post_action(conn, path, wrong_type, "k"), 409) == ["conflict"]
+
+      assert error_codes(post_action(build_conn(), path, with_id, "k"), 403) == [
+               "client_generated_id"
+             ]
+
+      assert error_codes(post_action(build_conn(), path, %{}, "k"), 400) == ["bad_request"]
+    end
+  end
+
+  describe "POST /api/wallets/:id/redeem" do
+    test "[RM_6_13] redeems and returns the lower balance", %{conn: conn, wallet_id: wallet_id} do
+      earn(conn, wallet_id)
+      conn = redeem(build_conn(), wallet_id, 30, "discount-7")
+
+      assert %{
+               "data" => %{"attributes" => %{"kind" => "redeem"}},
+               "included" => [%{"attributes" => %{"balance" => 70}}]
+             } = json_response(conn, 201, @media_type)
+    end
+
+    test "[RM_6_13] rejects more points than the balance", %{conn: conn, wallet_id: wallet_id} do
+      earn(conn, wallet_id)
+
+      assert error_codes(redeem(build_conn(), wallet_id, 101, "discount-7"), 422) ==
+               ["insufficient_balance"]
+    end
+  end
+
+  describe "POST /api/transactions/:id/reversal" do
+    setup %{conn: conn, wallet_id: wallet_id} do
+      %{earn_id: json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]}
+    end
+
+    test "[RM_6_13] reverses a transaction with a reason", %{earn_id: earn_id} do
+      conn = reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-42")
+
+      assert %{
+               "data" => %{
+                 "attributes" => %{"kind" => "reversal", "reason" => "refund"},
+                 "relationships" => %{
+                   "reverses" => %{"data" => %{"type" => "transactions", "id" => ^earn_id}}
+                 }
+               },
+               "included" => [%{"attributes" => %{"balance" => 0}}]
+             } = json_response(conn, 201, @media_type)
+    end
+
+    test "[RM_6_13] rejects a second reversal, a reversal of a reversal, and an unknown reason",
+         %{earn_id: earn_id} do
+      reversal = reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-1")
+      reversal_id = json_response(reversal, 201, @media_type)["data"]["id"]
+
+      assert error_codes(reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-2"), 422) ==
+               ["already_reversed"]
+
+      assert error_codes(reverse(build_conn(), reversal_id, %{"reason" => "refund"}, "u3"), 422) ==
+               ["not_reversible"]
+
+      assert [
+               %{
+                 "code" => "unknown_reason",
+                 "source" => %{"pointer" => "/data/attributes/reason"}
+               }
+             ] =
+               reverse(build_conn(), earn_id, %{"reason" => "whim"}, "u4")
+               |> json_response(422, @media_type)
+               |> Map.fetch!("errors")
+    end
+
+    test "[RM_6_13] rejects reversing an earn whose points were spent",
+         %{earn_id: earn_id, wallet_id: wallet_id} do
+      redeem(build_conn(), wallet_id, 30, "discount-7")
+
+      assert error_codes(reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo"), 422) ==
+               ["insufficient_balance"]
+    end
+
+    test "[RM_6_13] returns 404 for an unknown transaction", %{conn: conn} do
+      conn = reverse(conn, Ecto.UUID.generate(), %{"reason" => "refund"}, "undo")
+      assert error_codes(conn, 404) == ["not_found"]
+    end
+  end
+
+  describe "GET /api/transactions/:id" do
+    test "[RM_6_13] returns the transaction at its location", %{conn: conn, wallet_id: wallet_id} do
+      created = earn(conn, wallet_id)
+      [location] = get_resp_header(created, "location")
+
+      assert json_response(get(build_conn(), location), 200, @media_type) ==
+               json_response(created, 201, @media_type)
+    end
+
+    for id <- [Ecto.UUID.generate(), "42"] do
+      test "[RM_6_13] returns 404 for the unknown transaction #{id}", %{conn: conn} do
+        assert error_codes(get(conn, "/api/transactions/" <> unquote(id)), 404) == ["not_found"]
+      end
+    end
+  end
+
+  defp json_response(conn, status, media_type) do
+    assert conn.status == status
+    assert get_resp_header(conn, "content-type") == [media_type]
+    Jason.decode!(conn.resp_body)
+  end
+end

@@ -4,7 +4,8 @@ defmodule LoyaltyEngineApi.Members.JSON do
   the member's public id; the internal id is never rendered. The `wallets`
   relationship has the identifiers of the member's wallets and a `related` link
   to their collection, and the wallets themselves, with their
-  `/api/wallets/:id` link, are in the top-level `included` array.
+  `/api/wallets/:id` link and their accounts, are in the top-level `included`
+  array.
   """
 
   use LoyaltyEngineApi, :verified_routes
@@ -26,7 +27,7 @@ defmodule LoyaltyEngineApi.Members.JSON do
   @doc "A document with one member, including their wallets."
   @spec show(member(), [Wallets.JSON.wallet()]) :: map()
   def show(member, wallets) do
-    %{data: resource(member, wallets), included: Enum.map(wallets, &Wallets.JSON.resource/1)}
+    %{data: resource(member, wallets), included: included(wallets)}
   end
 
   @doc """
@@ -42,8 +43,7 @@ defmodule LoyaltyEngineApi.Members.JSON do
 
     %{
       data: Enum.map(members, &resource(&1, wallets.(&1))),
-      included:
-        for(member <- members, wallet <- wallets.(member), do: Wallets.JSON.resource(wallet)),
+      included: included(Enum.flat_map(members, wallets)),
       links: Pagination.links(~p"/api/members", page, total),
       meta: Pagination.meta(total)
     }
@@ -52,6 +52,9 @@ defmodule LoyaltyEngineApi.Members.JSON do
   @doc "The path of a member."
   @spec path(String.t()) :: String.t()
   def path(public_id), do: ~p"/api/members/#{public_id}"
+
+  defp included(wallets),
+    do: Enum.map(wallets, &Wallets.JSON.resource/1) ++ Wallets.JSON.included(wallets)
 
   defp resource(member, wallets) do
     %{

@@ -16,12 +16,6 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     %{member_id: insert_member!("ada@example.com")}
   end
 
-  test "[RM_5_2] opens a wallet with a public id and a zero balance", %{member_id: member_id} do
-    assert {:ok, %Wallet{public_id: public_id, balance: 0}} = WalletStore.open(member_id)
-    assert {:ok, _} = Ecto.UUID.cast(public_id)
-    assert count("wallets") == 1
-  end
-
   test "[RM_5_2] rejects a second wallet for the same member", %{member_id: member_id} do
     assert {:ok, _wallet} = WalletStore.open(member_id)
 
@@ -77,5 +71,30 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
       assert error_code("DELETE FROM members WHERE public_id = $1", [Ecto.UUID.dump!(member_id)]) ==
                :restrict_violation
     end
+  end
+
+  test "[RM_6_13] opens a wallet with a public id and no accounts", %{member_id: member_id} do
+    assert {:ok, %Wallet{public_id: public_id, accounts: []}} = WalletStore.open(member_id)
+    assert {:ok, _} = Ecto.UUID.cast(public_id)
+    assert count("wallets") == 1
+  end
+
+  test "[RM_6_13] fetches and lists wallets with their accounts and programs",
+       %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM wallets")
+    program_id = insert_program!("ACME")
+    insert_member_account!(program_id, wallet_id, 40)
+
+    assert {:ok, %Wallet{accounts: [account]}} = WalletStore.fetch(wallet.public_id)
+    assert {account.balance, account.program.currency} == {40, "ACME"}
+
+    {:ok, page} = Page.new(%{})
+
+    assert %{entries: [%Wallet{accounts: [^account]}]} =
+             WalletStore.list_by_member(member_id, page)
+
+    assert %{^member_id => [%Wallet{accounts: [^account]}]} =
+             WalletStore.list_by_members([member_id])
   end
 end

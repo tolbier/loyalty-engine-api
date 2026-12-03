@@ -11,11 +11,14 @@ defmodule LoyaltyEngineApi.JsonApi.Error do
           required(:code) => String.t(),
           required(:title) => String.t(),
           optional(:detail) => String.t(),
-          optional(:source) => %{pointer: String.t()}
+          optional(:source) => %{pointer: String.t()} | %{header: String.t()}
         }
 
-  @typedoc "Optional `detail` and `pointer` of an error."
-  @type option :: {:detail, String.t()} | {:pointer, String.t()}
+  @typedoc """
+  Optional `detail` of an error, and its source: a `pointer` to the request
+  document, or the name of a request `header`.
+  """
+  @type option :: {:detail, String.t()} | {:pointer, String.t()} | {:header, String.t()}
 
   @doc """
   Builds an error for a status. The code defaults to the status reason, such as
@@ -32,6 +35,7 @@ defmodule LoyaltyEngineApi.JsonApi.Error do
     }
     |> put_detail(opts[:detail])
     |> put_pointer(opts[:pointer])
+    |> put_header(opts[:header])
   end
 
   defp put_detail(error, nil), do: error
@@ -39,4 +43,7 @@ defmodule LoyaltyEngineApi.JsonApi.Error do
 
   defp put_pointer(error, nil), do: error
   defp put_pointer(error, pointer), do: Map.put(error, :source, %{pointer: pointer})
+
+  defp put_header(error, nil), do: error
+  defp put_header(error, header), do: Map.put(error, :source, %{header: header})
 end

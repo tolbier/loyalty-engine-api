@@ -5,7 +5,9 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   import Mox
 
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.LedgerStoreMock
   alias LoyaltyEngine.Ledger.WalletStoreMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.Members.MemberStoreMock
@@ -25,23 +27,6 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
   end
 
   describe "GET /api/wallets/:id" do
-    test "[RM_5_6] GET /api/wallets/:id returns the wallet and the public id of its member",
-         %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
-      conn = get(conn, ~p"/api/wallets/#{wallet_id}")
-
-      assert json_response(conn, 200, @media_type) == %{
-               "data" => %{
-                 "type" => "wallets",
-                 "id" => wallet_id,
-                 "attributes" => %{"balance" => 0},
-                 "relationships" => %{
-                   "member" => %{"data" => %{"type" => "members", "id" => member_id}}
-                 },
-                 "links" => %{"self" => "/api/wallets/#{wallet_id}"}
-               }
-             }
-    end
-
     for id <- [Ecto.UUID.generate(), "42"] do
       test "[RM_5_6] GET /api/wallets/#{id} returns 404 for an unknown wallet", %{conn: conn} do
         conn = get(conn, "/api/wallets/" <> unquote(id))
@@ -58,37 +43,27 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
       assert %{"errors" => [%{"status" => "400", "code" => "bad_request"}]} =
                json_response(conn, 400, @media_type)
     end
+
+    test "[RM_6_13] GET /api/wallets/:id returns the wallet, its member, and no accounts yet",
+         %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
+      conn = get(conn, ~p"/api/wallets/#{wallet_id}")
+
+      assert json_response(conn, 200, @media_type) == %{
+               "data" => %{
+                 "type" => "wallets",
+                 "id" => wallet_id,
+                 "relationships" => %{
+                   "member" => %{"data" => %{"type" => "members", "id" => member_id}},
+                   "accounts" => %{"data" => []}
+                 },
+                 "links" => %{"self" => "/api/wallets/#{wallet_id}"}
+               },
+               "included" => []
+             }
+    end
   end
 
   describe "GET /api/members/:id/wallets" do
-    test "[RM_5_6] GET /api/members/:id/wallets lists the member's wallets with pagination",
-         %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
-      conn = get(conn, ~p"/api/members/#{member_id}/wallets")
-
-      path = "/api/members/#{member_id}/wallets"
-
-      assert json_response(conn, 200, @media_type) == %{
-               "data" => [
-                 %{
-                   "type" => "wallets",
-                   "id" => wallet_id,
-                   "attributes" => %{"balance" => 0},
-                   "relationships" => %{
-                     "member" => %{"data" => %{"type" => "members", "id" => member_id}}
-                   },
-                   "links" => %{"self" => "/api/wallets/#{wallet_id}"}
-                 }
-               ],
-               "links" => %{
-                 "first" => "#{path}?page[number]=1&page[size]=20",
-                 "prev" => nil,
-                 "next" => nil,
-                 "last" => "#{path}?page[number]=1&page[size]=20"
-               },
-               "meta" => %{"total" => 1}
-             }
-    end
-
     test "[RM_5_6] GET /api/members/:id/wallets returns an empty page after the last",
          %{conn: conn, member_id: member_id} do
       conn = get(conn, "/api/members/#{member_id}/wallets?page[number]=2&page[size]=1")
@@ -126,6 +101,35 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
                  json_response(conn, 400, @media_type)
       end
     end
+
+    test "[RM_6_13] GET /api/members/:id/wallets lists the member's wallets with pagination",
+         %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
+      conn = get(conn, ~p"/api/members/#{member_id}/wallets")
+
+      path = "/api/members/#{member_id}/wallets"
+
+      assert json_response(conn, 200, @media_type) == %{
+               "data" => [
+                 %{
+                   "type" => "wallets",
+                   "id" => wallet_id,
+                   "relationships" => %{
+                     "member" => %{"data" => %{"type" => "members", "id" => member_id}},
+                     "accounts" => %{"data" => []}
+                   },
+                   "links" => %{"self" => "/api/wallets/#{wallet_id}"}
+                 }
+               ],
+               "included" => [],
+               "links" => %{
+                 "first" => "#{path}?page[number]=1&page[size]=20",
+                 "prev" => nil,
+                 "next" => nil,
+                 "last" => "#{path}?page[number]=1&page[size]=20"
+               },
+               "meta" => %{"total" => 1}
+             }
+    end
   end
 
   test "[RM_5_7] GET /api/members/:id/wallets returns 400 for a page whose offset does not fit in a bigint",
@@ -133,6 +137,39 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     conn = get(conn, "/api/members/#{member_id}/wallets?page[number]=9223372036854775807")
 
     assert %{"errors" => [%{"status" => "400"}]} = json_response(conn, 400, @media_type)
+  end
+
+  test "[RM_6_13] GET /api/wallets/:id includes an account with its balance per program",
+       %{conn: conn, wallet_id: wallet_id} do
+    stub_with(LedgerStoreMock, LedgerStore)
+
+    {:ok, _earn} =
+      LoyaltyEngine.Ledger.earn_points(%{
+        wallet_id: wallet_id,
+        currency: "DEMO",
+        amount: 100,
+        idempotency_key: "order-42"
+      })
+
+    document = json_response(get(conn, ~p"/api/wallets/#{wallet_id}"), 200, @media_type)
+
+    assert %{
+             "data" => %{
+               "relationships" => %{
+                 "accounts" => %{"data" => [%{"type" => "accounts", "id" => account_id}]}
+               }
+             },
+             "included" => [
+               %{
+                 "type" => "accounts",
+                 "id" => account_id,
+                 "attributes" => %{"currency" => "DEMO", "balance" => 100},
+                 "relationships" => %{
+                   "wallet" => %{"data" => %{"type" => "wallets", "id" => ^wallet_id}}
+                 }
+               }
+             ]
+           } = document
   end
 
   defp json_response(conn, status, media_type) do

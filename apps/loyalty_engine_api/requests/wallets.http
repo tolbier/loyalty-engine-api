@@ -27,7 +27,8 @@ GET {{baseUrl}}/api/members/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/wallets
 GET {{baseUrl}}/api/members/{{memberId}}/wallets?page[size]=0
 
 ### Fetch a wallet
-# Expected: 200 with balance 0 and links.self /api/wallets/<id>.
+# Expected: 200 with the accounts relationship, the accounts included with
+# their balance per program, and links.self /api/wallets/<id>.
 GET {{baseUrl}}/api/wallets/{{walletId}}
 
 ### Fetch an unknown wallet

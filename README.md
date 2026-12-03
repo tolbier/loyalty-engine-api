@@ -13,9 +13,11 @@ their order, [the ledger walkthrough](docs/LEDGER_WALKTHROUGH.md) for how each
 one changes the tables, [the design decisions](docs/DECISIONS.md) for their
 reasons, and [the deployment](docs/DEPLOYMENT.md) for the planned demo on
 Fly.io. The behavior below describes the intended result. Today the API
-exposes the readiness health endpoint and the member and wallet endpoints:
-create a member with their wallet, list and fetch members, list a member's
-wallets, and fetch a wallet. Points movements are planned.
+exposes the readiness health endpoint, the member and wallet endpoints, and
+the ledger actions: create a member with their wallet, list and fetch members,
+list a member's wallets, fetch a wallet with its balance per program, earn,
+redeem, and reverse points, and fetch a transaction. The transaction history
+is planned.
 
 ## How it works
 
@@ -159,8 +161,8 @@ curl -i http://localhost:4000/api/members/<id>/wallets
 curl -i http://localhost:4000/api/wallets/<wallet-id>
 ```
 
-`apps/loyalty_engine_api/requests/members.http` and `wallets.http` have a
-request for every case, including errors.
+`apps/loyalty_engine_api/requests/members.http`, `wallets.http`, and
+`transactions.http` have a request for every case, including errors.
 
 ## Scope
 

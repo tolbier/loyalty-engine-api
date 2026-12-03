@@ -131,10 +131,10 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | # | Use case | Actor | Domain concept it adds | Roadmap |
 | --- | --- | --- | --- | --- |
 | 0 | Register a member | Client | Member and wallet | Section 5, implemented |
-| 1 | Earn points | Partner | Double entry, issuance account, points as a liability | 6.2 to 6.8, 6.13; domain implemented |
-| 2 | Query balances and history | Member, partner | Balance as a result of the entries | 6.2, 6.13 |
-| 3 | Redeem points | Partner, member | Non-negative balance, concurrency, double spending | 6.5, 6.9, 6.11, 6.13; domain implemented and verified under concurrency |
-| 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; domain implemented |
+| 1 | Earn points | Partner | Double entry, issuance account, points as a liability | 6.2 to 6.8, 6.13; implemented |
+| 2 | Query balances and history | Member, partner | Balance as a result of the entries | 6.2, 6.13, 6.14; balances implemented |
+| 3 | Redeem points | Partner, member | Non-negative balance, concurrency, double spending | 6.5, 6.9, 6.11, 6.13; implemented and verified under concurrency |
+| 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; implemented |
 | 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12; domain implemented |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
 | 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |

@@ -2,14 +2,17 @@ defmodule LoyaltyEngine.Ledger.Wallet do
   @moduledoc """
   The points wallet of a member. It is the context's entity and its Ecto schema.
 
-  `balance` is virtual: it is `0` until the ledger of section 6 records
-  movements. `member_id` is the public id of the member, owned by the
-  `Members` context, without an Ecto association to its schema.
+  Its `accounts` hold its balances, one member account per program in which
+  it has moved points (D24); the stores load them with their program.
+  `member_id` is the public id of the member, owned by the `Members` context,
+  without an Ecto association to its schema.
   """
 
   use Ecto.Schema
 
   import Ecto.Changeset
+
+  alias LoyaltyEngine.Ledger.Account
 
   @typedoc "The public id of the member who owns the wallet."
   @type member_id :: Ecto.UUID.t()
@@ -18,14 +21,14 @@ defmodule LoyaltyEngine.Ledger.Wallet do
           id: pos_integer() | nil,
           public_id: Ecto.UUID.t() | nil,
           member_id: member_id() | nil,
-          balance: non_neg_integer(),
+          accounts: [Account.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil
         }
 
   schema "wallets" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :member_id, Ecto.UUID
-    field :balance, :integer, virtual: true, default: 0
+    has_many :accounts, Account, preload_order: [asc: :id]
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

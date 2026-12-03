@@ -118,14 +118,21 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
   wallets/
     controller.ex                          calls Ledger and Members
     json.ex                                builds the wallets documents
+  transactions/                            ledger actions (D35)
+    controller.ex                          earn, redeem, reverse, show
+    params.ex                              documents and Idempotency-Key
+    json.ex                                builds the transactions documents
+  accounts/json.ex                         account resources, included only
   json_api/                                shared JSON:API code (D18)
+    document.ex                            reads a request document's data
     response.ex                            media type, documents, and errors
     query.ex                               page and unknown query parameters
     content_type.ex                        endpoint plug: 415 before parsing
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
 apps/loyalty_engine_api/requests/
-  health.http, members.http, wallets.http  manual requests for each use case
+  health.http, members.http, wallets.http, transactions.http
+                                           manual requests for each use case
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -223,8 +230,10 @@ flowchart LR
   wallets in the top-level `included` array, each with its `links.self`
   `/api/wallets/:id`. The members controller reads the wallets of a whole page
   with one `Ledger.list_wallets_by_members/1` call. A
-  `wallets` resource has `balance`, a `member` relationship with only `data`,
-  the member's public id, and `links.self` `/api/wallets/:id`.
+  `wallets` resource has a `member` relationship with only `data`, the
+  member's public id, an `accounts` relationship with its balances, and
+  `links.self` `/api/wallets/:id`. Wallet and member documents include the
+  `accounts` resources, one per program, with `currency` and `balance` (D35).
 - Every `id` is a public id; the internal member id never appears in a response.
 - `JsonApi.Query` turns `page[number]` and `page[size]` into integers, and
   the domain validates their range with `Infrastructure.Page`. The pagination
@@ -232,6 +241,38 @@ flowchart LR
   `null` on the first and last pages.
 - Every response uses `Content-Type: application/vnd.api+json` without
   parameters, through `JsonApi.Response`, as the health endpoint does.
+
+### Ledger endpoints
+
+The ledger actions and the transactions they create follow
+[D35](DECISIONS.md#d35-expose-the-ledger-through-action-routes-that-create-transactions).
+Every action requires the `Idempotency-Key` header of D28, takes a document of
+type `transactions`, and answers `201` with the transaction, its `Location`,
+and the member accounts it touched, with their current balance, in
+`included`. A retry with the same key and request gets the same answer.
+
+```mermaid
+sequenceDiagram
+  participant P as Partner
+  participant C as Transactions.Controller
+  participant L as LoyaltyEngine.Ledger
+  P->>C: POST /api/wallets/:id/earn, Idempotency-Key
+  C->>C: Params: document of type transactions and the key
+  C->>L: earn_points(attrs)
+  L-->>C: {:ok, transaction}, new or replayed
+  C-->>P: 201, Location /api/transactions/:id, accounts included
+```
+
+| Request | Facade | Success |
+| --- | --- | --- |
+| `POST /api/wallets/:id/earn` | `Ledger.earn_points/1` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/wallets/:id/redeem` | `Ledger.redeem_points/1` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/transactions/:id/reversal` | `Ledger.reverse_transaction/1` | `201`, `Location`, the reversal, and the member accounts |
+| `GET /api/transactions/:id` | `Ledger.fetch_transaction/1` | `200` and the transaction |
+
+D35 lists how each domain error maps to a status and a code. A missing
+`Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
+`400` `invalid_idempotency_key`, both with `source.header`.
 
 ### Members and Ledger contexts
 
@@ -258,7 +299,8 @@ apps/loyalty_engine/lib/loyalty_engine/
   ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
                               # list_wallets/2, list_wallets_by_members/1,
                               # earn_points/1, redeem_points/1,
-                              # reverse_transaction/1, reconcile/0
+                              # reverse_transaction/1, reconcile/0,
+                              # fetch_transaction/1
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24)
@@ -274,6 +316,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       redeem_points.ex
       reverse_transaction.ex
       reconcile_ledger.ex
+      fetch_transaction.ex
       open_wallet.ex
       fetch_wallet.ex         # by the wallet's public id
       list_wallets.ex         # by the member's public id
@@ -286,8 +329,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       points_redeemer.ex
       transaction_reverser.ex
       ledger_reconciler.ex
+      transaction_fetcher.ex
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, the four ledger ports
+                              # LedgerStore, the five ledger ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -705,8 +749,8 @@ flowchart LR
   Reconcile[reconciliation, D34] -.->|sum of entries equals balance| Balances
 ```
 
-- The API exposes each wallet's balances as JSON:API `accounts` resources, one
-  per program, instead of the wallet's `balance` attribute (D24).
+- The transaction history of a wallet, newest first and paginated, comes in
+  step 6.14.
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
   `RegisterMember`, opens it with `Repo.transact/1`.

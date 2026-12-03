@@ -20,7 +20,7 @@ defmodule LoyaltyEngine.MembersTest do
     name: "Ada Lovelace",
     email: "ada@example.com"
   }
-  @wallet %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", balance: 0}
+  @wallet %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
   test "[RM_5_2] returns validation errors without starting a transaction" do
     assert Members.register(%{name: "", email: "ada"}) ==
