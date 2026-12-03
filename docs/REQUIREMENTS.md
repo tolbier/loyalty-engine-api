@@ -191,6 +191,8 @@ listed. Invalid input gets a predictable error.
   API controllers.
 - [ ] **6.21** Group the Ledger use cases and ports in folders by capability:
   wallets, movements, and queries.
+- [ ] **6.22** Reject NUL characters in the member's name and email, so a
+  member registration never fails on insert.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
