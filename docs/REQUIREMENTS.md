@@ -183,7 +183,7 @@ listed. Invalid input gets a predictable error.
   and balances never overflow the database integers.
 - [x] **6.17** Align request validation with the database: count lengths in
   code points and reject NUL characters in text fields.
-- [ ] **6.18** Remove the redundant queries of the reversal and of a reused
+- [x] **6.18** Remove the redundant queries of the reversal and of a reused
   idempotency key from the write path.
 - [ ] **6.19** Share one parse rule between the movement and reversal
   requests.

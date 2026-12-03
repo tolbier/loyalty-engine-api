@@ -1539,6 +1539,12 @@ earns and redemptions.
 - Reversing an exchange of section 10, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
+- Step 6.18, from the RM6 review, loads the original's entries with their
+  accounts and programs, and derives the reversal's currencies and member
+  balance changes from them, without querying programs or accounts again. The
+  balance changes of every operation are known before recording, so the store
+  passes them as a list, and it loads a stored transaction's graph only when a
+  retry's fingerprint matches.
 
 ## D33. Verify concurrency with committed transactions outside the sandbox
 
