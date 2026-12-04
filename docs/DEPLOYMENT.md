@@ -21,6 +21,31 @@ the roadmap in issue #46. Since 2026-12-01 the API answers at
 records the decision, and [the architecture](ARCHITECTURE.md#deployment) the
 release, `fly.toml`, and the deploy job.
 
+## Domain
+
+The project uses `tolbier.com`, a domain the user already owned, so the web
+client and the API share one site and the session can live in an `HttpOnly`
+cookie (section 7 of the roadmap).
+
+- Registrar: cdmon, registered on 2026-10-21 for one year, so it expires on
+  2027-10-21. Automatic renewal is on; losing the domain would break the app,
+  the API, and the sign-in emails.
+- Planned hosts: `app.loyalty-engine.tolbier.com` for the web client's Worker
+  and `api.loyalty-engine.tolbier.com` for the API on Fly.io. Neither exists
+  yet: roadmap step 7.4 and the web client's step 5.1 create them.
+- DNS: Cloudflare's free plan hosts the zone, with the nameservers
+  `karl.ns.cloudflare.com` and `nicole.ns.cloudflare.com` set at cdmon on
+  2026-12-04; cdmon stays the registrar and DNSSEC is off. The zone held no
+  records when it moved, so no email or website was in use. A Worker can
+  serve a custom domain only from an active Cloudflare zone, which this is.
+- The API's record is a `CNAME` to `loyalty-engine-api.fly.dev` with
+  Cloudflare's proxy off, so Fly.io issues its Let's Encrypt certificate.
+- Cloudflare's free certificate covers `tolbier.com` and `*.tolbier.com`, not
+  a second-level name such as `app.loyalty-engine.tolbier.com`. A Worker's
+  custom domain should get a certificate for its exact name; step 5.1 checks
+  it, and falls back to first-level names such as `loyalty.tolbier.com` if it
+  does not.
+
 ## Local tooling
 
 These steps are done once per developer machine.
