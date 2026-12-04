@@ -8,14 +8,51 @@ defmodule LoyaltyEngineApi.Members.Controller do
   """
 
   use LoyaltyEngineApi, :controller
+  use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
   alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.Members.JSON
+  alias LoyaltyEngineApi.Members.OpenApi
   alias LoyaltyEngineApi.Members.Params
+
+  tags(["Members"])
+
+  operation(:create,
+    operation_id: "registerMember",
+    summary: "Register a member",
+    description: "Registers a member and opens their wallet. `Location` has the member's path.",
+    request_body:
+      {"A members document", OpenApiSchema.media_type(), OpenApi.Registration, required: true},
+    responses:
+      [{201, OpenApiSchema.response("The member and their new wallet", OpenApi.MemberDocument)}] ++
+        OpenApiSchema.errors([400, 403, 406, 409, 415, 422, 500])
+  )
+
+  operation(:index,
+    operation_id: "listMembers",
+    summary: "List members",
+    parameters: OpenApiSchema.page_parameters(),
+    responses:
+      [{200, OpenApiSchema.response("A page of members", OpenApi.MemberCollection)}] ++
+        OpenApiSchema.errors([400, 406])
+  )
+
+  operation(:show,
+    operation_id: "fetchMember",
+    summary: "Fetch a member",
+    parameters: [OpenApiSchema.id_parameter(:id, "Public id of the member")],
+    responses:
+      [
+        {200,
+         OpenApiSchema.response("The member, their wallets, and accounts", OpenApi.MemberDocument)}
+      ] ++
+        OpenApiSchema.errors([400, 404, 406])
+  )
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, params) do

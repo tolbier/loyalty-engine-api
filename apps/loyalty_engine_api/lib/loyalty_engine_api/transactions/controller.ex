@@ -7,13 +7,98 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   """
 
   use LoyaltyEngineApi, :controller
+  use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.Transactions.JSON
+  alias LoyaltyEngineApi.Transactions.OpenApi
   alias LoyaltyEngineApi.Transactions.Params
+
+  tags(["Ledger"])
+
+  @movement_errors [400, 403, 404, 406, 409, 415, 422]
+
+  operation(:earn,
+    operation_id: "earnPoints",
+    summary: "Earn points",
+    description: "Credits points of a program's currency to a wallet.",
+    parameters: [
+      OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet"),
+      OpenApiSchema.idempotency_key_parameter()
+    ],
+    request_body:
+      {"A transactions document", OpenApiSchema.media_type(), OpenApi.Movement, required: true},
+    responses:
+      [{201, OpenApiSchema.response("The earn transaction", OpenApi.TransactionDocument)}] ++
+        OpenApiSchema.errors(@movement_errors)
+  )
+
+  operation(:redeem,
+    operation_id: "redeemPoints",
+    summary: "Redeem points",
+    description: "Debits points of a program's currency from a wallet that holds enough.",
+    parameters: [
+      OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet"),
+      OpenApiSchema.idempotency_key_parameter()
+    ],
+    request_body:
+      {"A transactions document", OpenApiSchema.media_type(), OpenApi.Movement, required: true},
+    responses:
+      [{201, OpenApiSchema.response("The redemption transaction", OpenApi.TransactionDocument)}] ++
+        OpenApiSchema.errors(@movement_errors)
+  )
+
+  operation(:reverse,
+    operation_id: "reverseTransaction",
+    summary: "Reverse a transaction",
+    description: "Posts the opposite entries of an earn or a redemption, once.",
+    parameters: [
+      OpenApiSchema.id_parameter(:transaction_id, "Public id of the transaction to reverse"),
+      OpenApiSchema.idempotency_key_parameter()
+    ],
+    request_body:
+      {"A transactions document", OpenApiSchema.media_type(), OpenApi.Reversal, required: true},
+    responses:
+      [{201, OpenApiSchema.response("The reversal transaction", OpenApi.TransactionDocument)}] ++
+        OpenApiSchema.errors(@movement_errors)
+  )
+
+  operation(:index,
+    operation_id: "listTransactions",
+    summary: "List a wallet's transactions",
+    parameters: [
+      OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet")
+      | OpenApiSchema.page_parameters()
+    ],
+    responses:
+      [
+        {200,
+         OpenApiSchema.response(
+           "A page of transactions, newest first",
+           OpenApi.TransactionCollection
+         )}
+      ] ++
+        OpenApiSchema.errors([400, 404, 406])
+  )
+
+  operation(:show,
+    operation_id: "fetchTransaction",
+    summary: "Fetch a transaction",
+    parameters: [OpenApiSchema.id_parameter(:id, "Public id of the transaction")],
+    responses:
+      [
+        {200,
+         OpenApiSchema.response(
+           "The transaction and its member accounts",
+           OpenApi.TransactionDocument
+         )}
+      ] ++
+        OpenApiSchema.errors([400, 404, 406])
+  )
 
   @spec earn(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def earn(conn, params), do: move(conn, params, &Ledger.earn_points/1)

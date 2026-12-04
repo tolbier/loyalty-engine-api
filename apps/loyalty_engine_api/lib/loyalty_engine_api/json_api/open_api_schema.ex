@@ -1,0 +1,149 @@
+defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
+  @moduledoc """
+  Builds the OpenAPI schemas and responses of JSON:API documents (D40), so the
+  schema modules of each capability only describe their own attributes and
+  relationships. Objects reject undocumented members, so the HTTP tests catch
+  a response that drifts from its schema.
+  """
+
+  alias LoyaltyEngineApi.JsonApi.OpenApi.ErrorDocument
+  alias OpenApiSpex.Schema
+  alias Plug.Conn.Status
+
+  @media_type "application/vnd.api+json"
+
+  @typedoc "An OpenAPI schema, inline or as a schema module."
+  @type schema :: Schema.t() | module()
+
+  @typedoc "A response of an operation, as `OpenApiSpex.ControllerSpecs` takes it."
+  @type response :: {String.t(), String.t(), schema()}
+
+  @doc "The JSON:API media type of every request and response document."
+  @spec media_type() :: String.t()
+  def media_type, do: @media_type
+
+  @doc "A closed object schema: every property is required unless listed as optional."
+  @spec object(%{atom() => schema()}, [atom()]) :: Schema.t()
+  def object(properties, optional \\ []) do
+    %Schema{
+      type: :object,
+      properties: properties,
+      required: Enum.sort(Map.keys(properties) -- optional),
+      additionalProperties: false
+    }
+  end
+
+  @doc """
+  A resource object of a type, with its `id`, its attributes and
+  relationships when it has them, and `links.self` when it has an endpoint.
+  """
+  @spec resource(String.t(), keyword()) :: Schema.t()
+  def resource(type, opts) do
+    [type: type_schema(type), id: %Schema{type: :string, format: :uuid}]
+    |> put_member(:attributes, opts[:attributes])
+    |> put_member(:relationships, opts[:relationships] && object(opts[:relationships]))
+    |> put_member(:links, opts[:self_link?] && object(%{self: %Schema{type: :string}}))
+    |> Map.new()
+    |> object()
+  end
+
+  @doc "A to-one relationship to a resource type, empty when `nullable?`."
+  @spec to_one(String.t(), boolean()) :: Schema.t()
+  def to_one(type, nullable? \\ false) do
+    object(%{data: %Schema{identifier(type) | nullable: nullable?}})
+  end
+
+  @doc "A to-many relationship to a resource type, with an optional `related` link."
+  @spec to_many(String.t(), boolean()) :: Schema.t()
+  def to_many(type, related_link? \\ false) do
+    %{data: %Schema{type: :array, items: identifier(type)}}
+    |> then(&if related_link?, do: Map.put(&1, :links, object(%{related: string()})), else: &1)
+    |> object()
+  end
+
+  @doc "A document with one resource and the resources it includes."
+  @spec document(schema(), schema()) :: Schema.t()
+  def document(resource, included) do
+    object(%{data: resource, included: %Schema{type: :array, items: included}})
+  end
+
+  @doc "A document with a page of resources, the resources they include, and pagination."
+  @spec collection(schema(), schema()) :: Schema.t()
+  def collection(resource, included) do
+    object(%{
+      data: %Schema{type: :array, items: resource},
+      included: %Schema{type: :array, items: included},
+      links:
+        object(%{
+          first: string(),
+          prev: %Schema{string() | nullable: true},
+          next: %Schema{string() | nullable: true},
+          last: string()
+        }),
+      meta: object(%{total: %Schema{type: :integer, minimum: 0}})
+    })
+  end
+
+  @doc "A request document with a resource of a type and its attributes."
+  @spec request(String.t(), Schema.t()) :: Schema.t()
+  def request(type, attributes) do
+    %Schema{
+      type: :object,
+      required: [:data],
+      properties: %{
+        data: %Schema{
+          type: :object,
+          required: [:type, :attributes],
+          properties: %{type: type_schema(type), attributes: attributes}
+        }
+      }
+    }
+  end
+
+  @doc "A response with a JSON:API document."
+  @spec response(String.t(), schema()) :: response()
+  def response(description, schema), do: {description, @media_type, schema}
+
+  @doc "The error responses of an operation, one per status."
+  @spec errors([pos_integer()]) :: [{pos_integer(), response()}]
+  def errors(statuses) do
+    for status <- statuses,
+        do: {status, response(Status.reason_phrase(status), ErrorDocument)}
+  end
+
+  @doc "A path parameter with a public id."
+  @spec id_parameter(atom(), String.t()) :: {atom(), keyword()}
+  def id_parameter(name, description),
+    do: {name, [in: :path, required: true, description: description, type: :string]}
+
+  @doc "The query parameters of a page."
+  @spec page_parameters() :: [{atom(), keyword()}]
+  def page_parameters do
+    [
+      "page[number]": [in: :query, description: "Page number, from 1", type: :integer],
+      "page[size]": [in: :query, description: "Page size, from 1 to 100", type: :integer]
+    ]
+  end
+
+  @doc "The `Idempotency-Key` header of the actions that move points (D28)."
+  @spec idempotency_key_parameter() :: {atom(), keyword()}
+  def idempotency_key_parameter do
+    {:"Idempotency-Key",
+     [
+       in: :header,
+       required: true,
+       description: "Identifies the action, so a retry returns the same transaction",
+       type: :string
+     ]}
+  end
+
+  defp put_member(members, _name, nil), do: members
+  defp put_member(members, _name, false), do: members
+  defp put_member(members, name, schema), do: [{name, schema} | members]
+
+  defp identifier(type), do: object(%{type: type_schema(type), id: string()})
+
+  defp type_schema(type), do: %Schema{type: :string, enum: [type]}
+
+  defp string, do: %Schema{type: :string}
+end
