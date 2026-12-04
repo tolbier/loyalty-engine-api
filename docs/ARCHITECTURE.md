@@ -833,6 +833,24 @@ flowchart LR
   Reconcile[reconciliation, D34] -.->|sum of entries equals balance| Balances
 ```
 
+- Section 7 adds identity and access (D42): users with roles, sign-in with
+  magic links, a session cookie on `tolbier.com` with CSRF protection,
+  personal bearer tokens for tools, partner API keys, every operation scoped
+  to a partner, and resource endpoints under `/api/v1`. Until then every
+  endpoint is public.
+
+```mermaid
+flowchart LR
+  Person([Operator, partner user, or member]) -->|email| Link[magic link]
+  Link -->|verified| Session[session cookie or personal token]
+  System([Partner system]) --> Key[API key]
+  Session --> Scope{roles and partner}
+  Key --> Scope
+  Scope --> Partner[partner endpoints, scoped to its programs]
+  Scope --> Operator[operator endpoints]
+  Scope --> Wallet[member endpoints, section 8]
+```
+
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
   `RegisterMember`, opens it with `Repo.transact/1`.

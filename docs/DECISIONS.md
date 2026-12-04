@@ -1933,3 +1933,98 @@ as the real HTTP stack, and still merge.
   `quality`.
 - The unavailable database scenario of `check_readiness.http` still needs
   PostgreSQL stopped by hand, and has no assertion.
+
+## D42. Sign people in with magic links and partner systems with API keys
+
+**Status.** Accepted in step 7.2; implemented by steps 7.3 to 7.10.
+
+**Context.** The demo API is public: anyone can register members and move
+points, and the web client is behind Cloudflare Access because it has no
+sign-in. Section 7 turns the single demo partner into partners with their own
+programs, people, and systems, and the web client into one app with a
+section per role (step 6.1 planned a separate app and sign-in per audience).
+`tolbier.com` (step 7.1) lets the app and the API share one site, so a
+session can live in an `HttpOnly` cookie.
+
+**Decision.**
+
+- **Actors and roles.** People have one identity, a user, identified by a
+  verified email, with roles: `operator` for platform staff, `partner_user`
+  for the staff of one partner, through a link to that partner, and `member`
+  for a person linked to a global member. One user can hold several roles.
+  Partner systems are not users: they authenticate with the partner's API
+  keys.
+- **Sign-in.** Only magic links, with no passwords. A user asks for a link
+  by email; the API stores the hash of a random single-use token that expires
+  after 15 minutes and emails the link. The answer is the same whether the
+  email exists or not, and requests are rate limited by email and by IP.
+  The code starts from `phx.gen.auth`, generated into the project and adapted
+  from HTML pages to JSON:API endpoints, keeping its `users` and
+  `users_tokens` tables, hashed tokens, and tests. No external identity
+  provider and no JWT: sessions are rows that can be revoked.
+- **Sessions and tokens.**
+  - A verified link creates a session token, sent in an `HttpOnly`, `Secure`,
+    `SameSite=Lax` cookie for `api.loyalty-engine.tolbier.com`, which the app
+    sends with credentials from `app.loyalty-engine.tolbier.com`. Sessions
+    last 60 days, and signing out deletes them.
+  - Cookie-authenticated requests that change state need a CSRF token, which
+    the app reads from the API, on top of `SameSite` and the CORS list of
+    allowed origins, since other subdomains of `tolbier.com` share the site.
+  - Tools such as httpyac, `curl`, and `mix requests` use personal tokens in
+    `Authorization: Bearer`, which need no CSRF token.
+  - `GET /api/v1/me` returns the current user and their roles, so the app
+    shows the sections those roles allow.
+- **API keys.** A partner user creates and revokes the partner's keys. A key
+  has the form `le_live_<id>_<secret>` and is sent in
+  `Authorization: Bearer`: the id finds the key, the database stores only a
+  SHA-256 hash of the secret, compared in constant time, and the secret is
+  shown once. A partner can have several keys, each revocable and with the
+  date of its last use. A key acts as its partner with the rights of a
+  partner user, except managing keys and users.
+- **Scope.** Every partner operation is scoped to the partner of the user or
+  the key: its programs, their system accounts, and the accounts of its
+  customers. A program of another partner answers as not found. Operators
+  reach every partner through their own endpoints (step 7.10).
+- **Customers and members.** A member is global to the platform. A partner
+  enrols a customer with its own customer reference, unique per partner, and
+  an email. The enrolment links to the global member whose verified email
+  matches, or creates one whose email is verified when that person first
+  signs in. The partner's member registration of section 5 becomes this
+  enrolment (step 7.7).
+- **Visibility.** A partner sees only what it gave in its enrolments, the
+  customer reference and the email, and the accounts of its programs. It
+  never sees a member's global email, other partners' enrolments, or accounts
+  in their programs. Operators see the global identity. Members see their own
+  data from section 8, which decides how they link enrolments made with
+  another email.
+- **Versioning.** Resource endpoints move under `/api/v1` (step 7.3). The
+  health check stays at `/api/health`, where Fly.io probes it, and
+  `/api/openapi` and `/api/docs` stay unversioned and describe the current
+  version. A breaking change would add `/api/v2` next to it.
+- **Email.** Swoosh sends the sign-in emails: its local mailbox in
+  development, its test adapter in the tests, and Resend in production, from
+  a sending subdomain of `tolbier.com` verified with SPF and DKIM records in
+  Cloudflare, with its key as a Fly.io secret. Step 7.5 configures it.
+- **Cloudflare Access** keeps protecting the web client while sign-in and
+  authorization are built, and is removed only when the public demo opens
+  (section 13 and the web client's step 9.1).
+
+**Reason.** Magic links avoid storing passwords and need one flow for every
+role, including members enrolled by a partner who never chose a password.
+`phx.gen.auth` provides reviewed token handling while the project still owns
+and tests its code, which a portfolio should show. Revocable database sessions
+fit a demo better than JWTs, and a key with a lookup id avoids comparing a
+secret against every stored hash.
+
+**Consequences.**
+
+- Every endpoint except the health check and the API reference requires a
+  session, a personal token, or an API key from step 7.9, and the OpenAPI
+  document gains security schemes for the cookie and the bearer tokens.
+- `mix requests` seeds a user, a partner, and an API key, and the request
+  files send their tokens.
+- The member emails stop being public, closing what D21 left open.
+- Sign-in depends on email delivery; losing the domain or the provider's
+  account blocks it.
+- Passwords, social sign-in, and two-factor authentication can be added
+  later without changing users, roles, or sessions.
