@@ -1,0 +1,98 @@
+# RedeemPoints: POST /api/wallets/:wallet_id/redeem, a conditional debit (D27,
+# D31, D35).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+
+@walletId = {{createMember.data.relationships.wallets.data[0].id}}
+
+### Setup: earn 100 points
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-setup-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+### Redeem points
+# Expected: 201 with the redemption and the member account included with
+# balance 70.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
+
+?? status == 201
+
+### Retry the redemption with the same key
+# Expected: the same 201; the balance stays 70.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
+
+?? status == 201
+
+### Redeem more than the balance
+# Expected: 422 with code insufficient_balance; nothing is stored.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-more-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 71}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == insufficient_balance
+
+### Redeem in an unknown currency
+# Expected: 422 with code unknown_currency on /data/attributes/currency.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-currency-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "NOPE", "amount": 10}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == unknown_currency
+
+### Redeem a negative amount
+# Expected: 422 with code not_positive on /data/attributes/amount.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-negative-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": -5}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == not_positive
+
+### Redeem with a NUL character in the currency
+# Expected: 422 with code invalid_format on /data/attributes/currency.
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-nul-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DE\u0000MO", "amount": 10}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_format
+
+### Redeem from an unknown wallet
+# Expected: 404 with code not_found.
+POST {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: redeem-unknown-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10}}}
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found

@@ -1,0 +1,39 @@
+# ListWallets: GET /api/members/:member_id/wallets (D17, D18).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+### List the wallets of the member
+# Expected: 200 with one wallets resource, links first/prev/next/last, and
+# meta.total 1.
+GET {{baseUrl}}/api/members/{{createMember.data.id}}/wallets
+Accept: application/vnd.api+json
+
+?? status == 200
+
+### List the wallets of the member, a page after the last
+# Expected: 200 with no data and meta.total 1.
+GET {{baseUrl}}/api/members/{{createMember.data.id}}/wallets?page[number]=2&page[size]=1
+
+?? status == 200
+
+### List the wallets of the member with an invalid page
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/members/{{createMember.data.id}}/wallets?page[size]=0
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request
+
+### List the wallets of an unknown member
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/members/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/wallets
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found

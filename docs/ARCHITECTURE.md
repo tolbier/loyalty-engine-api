@@ -130,17 +130,17 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     content_type.ex                        endpoint plug: 415 before parsing
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
-apps/loyalty_engine_api/requests/
-  health.http, members.http, wallets.http, transactions.http
-                                           manual requests for each use case
+apps/loyalty_engine_api/requests/          manual requests, one file per use case
+  health/, members/, ledger/{wallets,movements,transactions}/
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
 - `json_api/` holds what all capabilities share, as `infrastructure/` does in
   the domain. There is no folder by technical category, such as `controllers/`.
-- `requests/` has one `.http` file per controller, with a request for each use
-  case of its endpoints, as decided in
-  [D14](DECISIONS.md#d14-keep-a-requests-file-for-every-controller).
+- `requests/` has one `.http` file per use case with an endpoint, in folders
+  that follow the domain's contexts and capabilities, with every scenario of
+  the use case, as decided in
+  [D39](DECISIONS.md#d39-keep-a-requests-file-for-every-use-case).
 
 ### Health check
 
@@ -683,7 +683,8 @@ declares one type with `@moduletag`, as decided in
 [D13](DECISIONS.md#d13-tag-tests-by-type): `:unit`, `:integration`, or `:http`.
 A conventions test in each application enforces it for every test module,
 parsing each file so text inside strings does not count. The HTTP application's
-conventions test also checks that every controller has a requests file (D14).
+conventions test also checks that every route of the router is requested by
+a file of `requests/` (D39).
 
 | Type | Current tests |
 | --- | --- |

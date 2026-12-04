@@ -56,11 +56,10 @@ the test database before the API suite runs. When the API suite runs on its
 own, its tests that use `ConnCase` require that database to exist.
 
 To try the endpoints by hand, open the `.http` files in
-`apps/loyalty_engine_api/requests/` with the VS Code REST Client or the
-JetBrains HTTP client. There is one file per controller. Choose the `local`
-environment while the server runs, or `prod` for the Fly.io demo, whose
-successful `POST` requests write to the demo database. The environments are in
-`.vscode/settings.json` and `requests/http-client.env.json`.
+`apps/loyalty_engine_api/requests/` with httpyac, in VS Code or from a
+terminal. There is one file per use case, which creates what it needs, runs
+from top to bottom, and checks each response; [the requests README](apps/loyalty_engine_api/requests/README.md)
+lists them and shows how to run them.
 
 Every test file declares its type with `@moduletag`: `:unit`, `:integration`,
 or `:http`. To run one type:
@@ -161,8 +160,8 @@ curl -i http://localhost:4000/api/members/<id>/wallets
 curl -i http://localhost:4000/api/wallets/<wallet-id>
 ```
 
-`apps/loyalty_engine_api/requests/members.http`, `wallets.http`, and
-`transactions.http` have a request for every case, including errors.
+The files in `apps/loyalty_engine_api/requests/` have a request for every
+scenario of each use case, including errors.
 
 ## Scope
 

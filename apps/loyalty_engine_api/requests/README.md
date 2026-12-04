@@ -1,0 +1,53 @@
+# Requests
+
+Requests for every use case with an endpoint, one file per use case, grouped
+like the domain (D39). Each file creates what it needs, such as a member, a
+wallet, or an earn, and later requests read those responses by name, so run a
+file from top to bottom. Every request states its expected result in a comment,
+and its `??` assertions check the status and the error codes.
+
+Run them with httpyac: in VS Code with its extension, which the workspace
+recommends, or from a terminal. Both read the environments of
+`http-client.env.json` at the repository root: `local`, the local server, and
+`prod`, the Fly.io demo. Choose one before sending a request.
+
+```sh
+# The local server
+npx httpyac send --env local --all 'apps/loyalty_engine_api/requests/**/*.http'
+# The Fly.io demo
+npx httpyac send --env prod --all 'apps/loyalty_engine_api/requests/**/*.http'
+```
+
+In VS Code, choose the environment in the status bar, in the *Environments*
+view of httpYac, or with the command *httpYac: Select environments*.
+`.vscode/settings.json` selects `local` on start when the repository is opened
+as a folder; in a multi-root workspace, the setting belongs to the workspace
+file. New
+environments, such as a local server on another port, go in
+`http-client.env.json`.
+
+The terminal run reports every failed assertion, so it checks the deployed API
+too, with `--env prod`. The unavailable database case of `check_readiness.http`
+needs PostgreSQL stopped by hand and has no assertion.
+
+The local server listens on `http://localhost:4000`, started with
+`docker compose up -d --wait && mix phx.server`. In `prod`, the successful
+`POST` requests write to the demo database.
+
+| Folder | Use case | Endpoint |
+| --- | --- | --- |
+| `health/` | `CheckReadiness` | `GET /api/health` |
+| `members/` | `RegisterMember` | `POST /api/members` |
+| `members/` | `ListMembers` | `GET /api/members` |
+| `members/` | `FetchMember` | `GET /api/members/:id` |
+| `ledger/wallets/` | `ListWallets` | `GET /api/members/:member_id/wallets` |
+| `ledger/wallets/` | `FetchWallet` | `GET /api/wallets/:id` |
+| `ledger/movements/` | `EarnPoints` | `POST /api/wallets/:wallet_id/earn` |
+| `ledger/movements/` | `RedeemPoints` | `POST /api/wallets/:wallet_id/redeem` |
+| `ledger/movements/` | `ReverseTransaction` | `POST /api/transactions/:id/reversal` |
+| `ledger/transactions/` | `FetchTransaction` | `GET /api/transactions/:id` |
+| `ledger/transactions/` | `ListTransactions` | `GET /api/wallets/:wallet_id/transactions` |
+
+Three use cases have no file. `OpenWallet` runs inside `RegisterMember`,
+`ListWalletsByMembers` loads the wallets of a members page, and
+`ReconcileLedger` has no endpoint yet (D34).

@@ -7,17 +7,34 @@ defmodule LoyaltyEngineApi.ConventionsTest do
     assert LoyaltyEngine.TestTypes.files_without_one_type(Path.expand(".", __DIR__)) == []
   end
 
-  test "[RM_3_1] every controller has a requests file for its capability" do
-    lib_dir = Path.expand("../lib/loyalty_engine_api", __DIR__)
-    requests_dir = Path.expand("../requests", __DIR__)
-
-    missing =
-      lib_dir
-      |> Path.join("*/controller.ex")
+  test "[RM_6_24] every route is requested by a file of requests/" do
+    requests =
+      Path.expand("../requests", __DIR__)
+      |> Path.join("**/*.http")
       |> Path.wildcard()
-      |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
-      |> Enum.reject(&File.exists?(Path.join(requests_dir, "#{&1}.http")))
+      |> Enum.map_join("\n", &File.read!/1)
 
-    assert missing == []
+    unrequested =
+      for %{verb: verb, path: path} <- LoyaltyEngineApi.Router.__routes__(),
+          not Regex.match?(request_line(verb, path), requests),
+          do: "#{verb |> Atom.to_string() |> String.upcase()} #{path}"
+
+    assert unrequested == []
+  end
+
+  # A request line for the route, with any value in place of its path params.
+  defp request_line(verb, path) do
+    pattern =
+      path
+      |> String.split("/")
+      |> Enum.map_join("/", fn
+        ":" <> _param -> "[^/?\\s]+"
+        segment -> Regex.escape(segment)
+      end)
+
+    Regex.compile!(
+      "^#{verb |> Atom.to_string() |> String.upcase()} \\{\\{baseUrl\\}\\}#{pattern}(\\?|\\s|$)",
+      "m"
+    )
   end
 end

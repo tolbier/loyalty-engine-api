@@ -1,12 +1,14 @@
-# Requests for the readiness health endpoint, GET /api/health (D8).
-# Run them with the VS Code REST Client or the JetBrains HTTP client, choosing
-# the environment that sets {{baseUrl}}: local, while the server runs with
-# docker compose up -d --wait && mix phx.server, or prod, the Fly.io demo.
+# CheckReadiness: GET /api/health (D8), with its CORS headers.
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
 
 ### Ready, without an Accept header
 # Expected: 200 with {"meta": {"status": "ok"}}, Content-Type
 # application/vnd.api+json, and Cache-Control: no-store.
 GET {{baseUrl}}/api/health
+
+?? status == 200
 
 ### Ready, requested as JSON:API
 GET {{baseUrl}}/api/health
@@ -34,10 +36,14 @@ Accept: application/vnd.api+json
 GET {{baseUrl}}/api/health
 Origin: http://localhost:3000
 
+?? status == 200
+
 ### CORS: origin that is not allowed
 # Expected: 200 without access-control-allow-origin.
 GET {{baseUrl}}/api/health
 Origin: https://other.example
+
+?? status == 200
 
 ### CORS: preflight from an allowed origin
 # Expected: 200 with access-control-allow-origin, access-control-allow-methods
@@ -47,9 +53,13 @@ Origin: http://localhost:3000
 Access-Control-Request-Method: POST
 Access-Control-Request-Headers: content-type
 
+?? status == 200
+
 ### CORS: preflight for a header that is not allowed
 # Expected: 200 without access-control-allow-origin.
 OPTIONS {{baseUrl}}/api/health
 Origin: http://localhost:3000
 Access-Control-Request-Method: GET
 Access-Control-Request-Headers: authorization
+
+?? status == 200
