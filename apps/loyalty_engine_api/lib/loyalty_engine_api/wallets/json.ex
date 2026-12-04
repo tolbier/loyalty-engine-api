@@ -34,7 +34,7 @@ defmodule LoyaltyEngineApi.Wallets.JSON do
     %{
       data: Enum.map(wallets, &resource/1),
       included: included(wallets),
-      links: Pagination.links(~p"/api/members/#{member_public_id}/wallets", page, total),
+      links: Pagination.links(~p"/api/v1/members/#{member_public_id}/wallets", page, total),
       meta: Pagination.meta(total)
     }
   end
@@ -49,7 +49,7 @@ defmodule LoyaltyEngineApi.Wallets.JSON do
         member: %{data: %{type: "members", id: wallet.member_id}},
         accounts: %{data: Enum.map(wallet.accounts, &Accounts.JSON.identifier/1)}
       },
-      links: %{self: ~p"/api/wallets/#{wallet.public_id}"}
+      links: %{self: ~p"/api/v1/wallets/#{wallet.public_id}"}
     }
   end
 

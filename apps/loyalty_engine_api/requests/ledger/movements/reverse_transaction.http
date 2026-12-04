@@ -1,4 +1,4 @@
-# ReverseTransaction: POST /api/transactions/:transaction_id/reversal, a
+# ReverseTransaction: POST /api/v1/transactions/:transaction_id/reversal, a
 # compensating transaction with a reason from the catalog (D32, D35).
 # Run with httpyac, in VS Code or from a terminal, from top to bottom: later
 # requests read the responses of earlier ones by name, and the ?? lines check
@@ -6,7 +6,7 @@
 
 ### Setup: create a member with their wallet
 # @name createMember
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
@@ -16,7 +16,7 @@ Content-Type: application/vnd.api+json
 
 ### Setup: earn 100 points
 # @name earn
-POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-earn-{{walletId}}
 
@@ -26,7 +26,7 @@ Idempotency-Key: reverse-earn-{{walletId}}
 # @name reversal
 # Expected: 201 with a reversal whose reverses relationship is the earn, and
 # the member account included with balance 0.
-POST {{baseUrl}}/api/transactions/{{earn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{earn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-{{walletId}}
 
@@ -39,7 +39,7 @@ Idempotency-Key: reverse-{{walletId}}
 
 ### Retry the reversal with the same key
 # Expected: the same 201 and Location as the first attempt.
-POST {{baseUrl}}/api/transactions/{{earn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{earn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-{{walletId}}
 
@@ -51,7 +51,7 @@ Idempotency-Key: reverse-{{walletId}}
 
 ### Reverse the earn again with another key
 # Expected: 422 with code already_reversed.
-POST {{baseUrl}}/api/transactions/{{earn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{earn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-again-{{walletId}}
 
@@ -62,7 +62,7 @@ Idempotency-Key: reverse-again-{{walletId}}
 
 ### Reverse the reversal
 # Expected: 422 with code not_reversible.
-POST {{baseUrl}}/api/transactions/{{reversal.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{reversal.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-reversal-{{walletId}}
 
@@ -73,14 +73,14 @@ Idempotency-Key: reverse-reversal-{{walletId}}
 
 ### Setup: earn 50 points
 # @name spentEarn
-POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-spent-earn-{{walletId}}
 
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 50}}}
 
 ### Setup: redeem those 50 points
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-spend-{{walletId}}
 
@@ -88,7 +88,7 @@ Idempotency-Key: reverse-spend-{{walletId}}
 
 ### Reverse an earn whose points were spent
 # Expected: 422 with code insufficient_balance.
-POST {{baseUrl}}/api/transactions/{{spentEarn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{spentEarn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-spent-{{walletId}}
 
@@ -99,7 +99,7 @@ Idempotency-Key: reverse-spent-{{walletId}}
 
 ### Reverse with an unknown reason
 # Expected: 422 with code unknown_reason on /data/attributes/reason.
-POST {{baseUrl}}/api/transactions/{{spentEarn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{spentEarn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-reason-{{walletId}}
 
@@ -110,7 +110,7 @@ Idempotency-Key: reverse-reason-{{walletId}}
 
 ### Reverse with a NUL character in the reason
 # Expected: 422 with code invalid_format on /data/attributes/reason.
-POST {{baseUrl}}/api/transactions/{{spentEarn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{spentEarn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-nul-{{walletId}}
 
@@ -121,7 +121,7 @@ Idempotency-Key: reverse-nul-{{walletId}}
 
 ### Reverse without a reason
 # Expected: 422 with code required on /data/attributes/reason.
-POST {{baseUrl}}/api/transactions/{{spentEarn.data.id}}/reversal
+POST {{baseUrl}}/api/v1/transactions/{{spentEarn.data.id}}/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-missing-{{walletId}}
 
@@ -132,7 +132,7 @@ Idempotency-Key: reverse-missing-{{walletId}}
 
 ### Reverse an unknown transaction
 # Expected: 404 with code not_found.
-POST {{baseUrl}}/api/transactions/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/reversal
+POST {{baseUrl}}/api/v1/transactions/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/reversal
 Content-Type: application/vnd.api+json
 Idempotency-Key: reverse-unknown-{{walletId}}
 

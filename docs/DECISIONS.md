@@ -2028,3 +2028,36 @@ secret against every stored hash.
   account blocks it.
 - Passwords, social sign-in, and two-factor authentication can be added
   later without changing users, roles, or sessions.
+
+## D43. Serve /api next to /api/v1 until the web client moves
+
+**Status.** Accepted in step 7.3; step 7.4 removes the unversioned routes.
+
+**Context.** D42 moves the resources under `/api/v1`. The deployed web client
+calls `/api/members` and the other unversioned paths, and moves only in its
+step 4.1; a router that served only `/api/v1` would break it in production
+until then.
+
+**Decision.**
+
+- The router serves every resource route under `/api/v1` and, during the
+  transition, the same routes under `/api`, with the same controllers. A test
+  checks that every `/api/v1` route has its unversioned twin.
+- Links and `Location` headers point to `/api/v1` whichever path was asked,
+  so clients learn the new paths from the responses.
+- The OpenAPI document, the request files, and the HTTP tests describe and
+  use only `/api/v1`. `ApiSpec.documented_route?/1` decides what the document
+  describes, and the test that every route has a request file uses it too.
+- The health check stays at `/api/health`, and the OpenAPI document and its
+  reference page at `/api/openapi` and `/api/docs`, all unversioned.
+- Step 7.4 removes the unversioned resource routes once the web client's
+  step 4.1 is deployed, and checks the deployed client still works.
+
+**Reason.** Neither repository has to deploy at the same moment as the other,
+and production never breaks; the duplicated routes live only a few steps.
+
+**Consequences.**
+
+- Until step 7.4, the router lists the resource routes twice.
+- The HTTP tests moved to `/api/v1` took the prefix `[RM_7_3]`, as the test
+  naming rule asks.

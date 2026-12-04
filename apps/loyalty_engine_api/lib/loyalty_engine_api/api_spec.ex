@@ -27,8 +27,23 @@ defmodule LoyaltyEngineApi.ApiSpec do
         returns the same transaction.
         """
       },
-      paths: Paths.from_router(LoyaltyEngineApi.Router)
+      paths: documented_paths()
     }
     |> OpenApiSpex.resolve_schema_modules()
+  end
+
+  @doc """
+  Whether the document describes a route of the router: the versioned
+  resources and the unversioned health check. The routes without a version,
+  kept until step 7.4, are not documented.
+  """
+  @spec documented_route?(%{path: String.t()}) :: boolean()
+  def documented_route?(%{path: path}),
+    do: path == "/api/health" or String.starts_with?(path, "/api/v1/")
+
+  defp documented_paths do
+    LoyaltyEngineApi.Router.__routes__()
+    |> Enum.filter(&documented_route?/1)
+    |> Paths.from_routes()
   end
 end

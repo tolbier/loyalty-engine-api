@@ -147,7 +147,7 @@ the `mad` region.
 
    ```bash
    curl -i https://loyalty-engine-api.fly.dev/api/health
-   curl -i https://loyalty-engine-api.fly.dev/api/members
+   curl -i https://loyalty-engine-api.fly.dev/api/v1/members
    ```
 
    The health check returns `200` when the database answers. Logs are shown by

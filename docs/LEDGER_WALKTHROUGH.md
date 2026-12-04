@@ -255,8 +255,8 @@ the reversal would be rejected.
 
 ## Step 7. Query balances and history
 
-Implemented since steps 6.13 and 6.14, in `GET /api/wallets/:id` and
-`GET /api/wallets/:id/transactions`. A client reads Ada's wallet.
+Implemented since steps 6.13 and 6.14, in `GET /api/v1/wallets/:id` and
+`GET /api/v1/wallets/:id/transactions`. A client reads Ada's wallet.
 
 - **Balances:** the wallet's accounts, one per program, each with its stored
   balance: DEMO 100.

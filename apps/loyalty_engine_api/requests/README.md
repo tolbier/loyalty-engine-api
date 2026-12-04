@@ -46,16 +46,16 @@ The local server listens on `http://localhost:4000`, started with
 | --- | --- | --- |
 | `api_docs/` | Describe the API (D40) | `GET /api/openapi`, `GET /api/docs` |
 | `health/` | `CheckReadiness` | `GET /api/health` |
-| `members/` | `RegisterMember` | `POST /api/members` |
-| `members/` | `ListMembers` | `GET /api/members` |
-| `members/` | `FetchMember` | `GET /api/members/:id` |
-| `ledger/wallets/` | `ListWallets` | `GET /api/members/:member_id/wallets` |
-| `ledger/wallets/` | `FetchWallet` | `GET /api/wallets/:id` |
-| `ledger/movements/` | `EarnPoints` | `POST /api/wallets/:wallet_id/earn` |
-| `ledger/movements/` | `RedeemPoints` | `POST /api/wallets/:wallet_id/redeem` |
-| `ledger/movements/` | `ReverseTransaction` | `POST /api/transactions/:id/reversal` |
-| `ledger/transactions/` | `FetchTransaction` | `GET /api/transactions/:id` |
-| `ledger/transactions/` | `ListTransactions` | `GET /api/wallets/:wallet_id/transactions` |
+| `members/` | `RegisterMember` | `POST /api/v1/members` |
+| `members/` | `ListMembers` | `GET /api/v1/members` |
+| `members/` | `FetchMember` | `GET /api/v1/members/:id` |
+| `ledger/wallets/` | `ListWallets` | `GET /api/v1/members/:member_id/wallets` |
+| `ledger/wallets/` | `FetchWallet` | `GET /api/v1/wallets/:id` |
+| `ledger/movements/` | `EarnPoints` | `POST /api/v1/wallets/:wallet_id/earn` |
+| `ledger/movements/` | `RedeemPoints` | `POST /api/v1/wallets/:wallet_id/redeem` |
+| `ledger/movements/` | `ReverseTransaction` | `POST /api/v1/transactions/:id/reversal` |
+| `ledger/transactions/` | `FetchTransaction` | `GET /api/v1/transactions/:id` |
+| `ledger/transactions/` | `ListTransactions` | `GET /api/v1/wallets/:wallet_id/transactions` |
 
 Three use cases have no file. `OpenWallet` runs inside `RegisterMember`,
 `ListWalletsByMembers` loads the wallets of a members page, and
