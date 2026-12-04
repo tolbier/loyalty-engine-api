@@ -982,7 +982,7 @@
         ]
       }
     },
-    "/api/members": {
+    "/api/v1/members": {
       "get": {
         "callbacks": {},
         "operationId": "listMembers",
@@ -1147,7 +1147,7 @@
         ]
       }
     },
-    "/api/members/{id}": {
+    "/api/v1/members/{id}": {
       "get": {
         "callbacks": {},
         "operationId": "fetchMember",
@@ -1210,7 +1210,7 @@
         ]
       }
     },
-    "/api/members/{member_id}/wallets": {
+    "/api/v1/members/{member_id}/wallets": {
       "get": {
         "callbacks": {},
         "operationId": "listWallets",
@@ -1291,7 +1291,7 @@
         ]
       }
     },
-    "/api/transactions/{id}": {
+    "/api/v1/transactions/{id}": {
       "get": {
         "callbacks": {},
         "operationId": "fetchTransaction",
@@ -1354,7 +1354,7 @@
         ]
       }
     },
-    "/api/transactions/{transaction_id}/reversal": {
+    "/api/v1/transactions/{transaction_id}/reversal": {
       "post": {
         "callbacks": {},
         "description": "Posts the opposite entries of an earn or a redemption, once.",
@@ -1478,7 +1478,7 @@
         ]
       }
     },
-    "/api/wallets/{id}": {
+    "/api/v1/wallets/{id}": {
       "get": {
         "callbacks": {},
         "operationId": "fetchWallet",
@@ -1541,7 +1541,7 @@
         ]
       }
     },
-    "/api/wallets/{wallet_id}/earn": {
+    "/api/v1/wallets/{wallet_id}/earn": {
       "post": {
         "callbacks": {},
         "description": "Credits points of a program's currency to a wallet.",
@@ -1665,7 +1665,7 @@
         ]
       }
     },
-    "/api/wallets/{wallet_id}/redeem": {
+    "/api/v1/wallets/{wallet_id}/redeem": {
       "post": {
         "callbacks": {},
         "description": "Debits points of a program's currency from a wallet that holds enough.",
@@ -1789,7 +1789,7 @@
         ]
       }
     },
-    "/api/wallets/{wallet_id}/transactions": {
+    "/api/v1/wallets/{wallet_id}/transactions": {
       "get": {
         "callbacks": {},
         "operationId": "listTransactions",

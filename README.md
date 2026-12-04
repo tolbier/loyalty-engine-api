@@ -160,12 +160,12 @@ It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
 Create a member and read their wallets:
 
 ```bash
-curl -i http://localhost:4000/api/members \
+curl -i http://localhost:4000/api/v1/members \
   -H 'Content-Type: application/vnd.api+json' \
   -d '{"data":{"type":"members","attributes":{"name":"Ada","email":"ada@example.com"}}}'
-curl -i http://localhost:4000/api/members
-curl -i http://localhost:4000/api/members/<id>/wallets
-curl -i http://localhost:4000/api/wallets/<wallet-id>
+curl -i http://localhost:4000/api/v1/members
+curl -i http://localhost:4000/api/v1/members/<id>/wallets
+curl -i http://localhost:4000/api/v1/wallets/<wallet-id>
 ```
 
 The files in `apps/loyalty_engine_api/requests/` have a request for every

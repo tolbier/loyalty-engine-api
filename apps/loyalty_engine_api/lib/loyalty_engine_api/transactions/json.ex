@@ -48,14 +48,14 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
     %{
       data: Enum.map(transactions, &resource/1),
       included: transactions |> Enum.flat_map(&included/1) |> Enum.uniq_by(& &1.id),
-      links: Pagination.links(~p"/api/wallets/#{wallet_id}/transactions", page, total),
+      links: Pagination.links(~p"/api/v1/wallets/#{wallet_id}/transactions", page, total),
       meta: Pagination.meta(total)
     }
   end
 
   @doc "The path of a transaction."
   @spec path(String.t()) :: String.t()
-  def path(public_id), do: ~p"/api/transactions/#{public_id}"
+  def path(public_id), do: ~p"/api/v1/transactions/#{public_id}"
 
   defp resource(transaction) do
     %{

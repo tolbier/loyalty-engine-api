@@ -44,14 +44,14 @@ defmodule LoyaltyEngineApi.Members.JSON do
     %{
       data: Enum.map(members, &resource(&1, wallets.(&1))),
       included: included(Enum.flat_map(members, wallets)),
-      links: Pagination.links(~p"/api/members", page, total),
+      links: Pagination.links(~p"/api/v1/members", page, total),
       meta: Pagination.meta(total)
     }
   end
 
   @doc "The path of a member."
   @spec path(String.t()) :: String.t()
-  def path(public_id), do: ~p"/api/members/#{public_id}"
+  def path(public_id), do: ~p"/api/v1/members/#{public_id}"
 
   defp included(wallets),
     do: Enum.map(wallets, &Wallets.JSON.resource/1) ++ Wallets.JSON.included(wallets)
@@ -64,7 +64,7 @@ defmodule LoyaltyEngineApi.Members.JSON do
       relationships: %{
         wallets: %{
           data: Enum.map(wallets, &%{type: "wallets", id: &1.public_id}),
-          links: %{related: ~p"/api/members/#{member.public_id}/wallets"}
+          links: %{related: ~p"/api/v1/members/#{member.public_id}/wallets"}
         }
       },
       links: %{self: path(member.public_id)}

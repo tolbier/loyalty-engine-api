@@ -1,4 +1,4 @@
-# RedeemPoints: POST /api/wallets/:wallet_id/redeem, a conditional debit (D27,
+# RedeemPoints: POST /api/v1/wallets/:wallet_id/redeem, a conditional debit (D27,
 # D31, D35).
 # Run with httpyac, in VS Code or from a terminal, from top to bottom: later
 # requests read the responses of earlier ones by name, and the ?? lines check
@@ -6,7 +6,7 @@
 
 ### Setup: create a member with their wallet
 # @name createMember
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
@@ -15,7 +15,7 @@ Content-Type: application/vnd.api+json
 @walletId = {{createMember.data.relationships.wallets.data[0].id}}
 
 ### Setup: earn 100 points
-POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-setup-{{walletId}}
 
@@ -25,7 +25,7 @@ Idempotency-Key: redeem-setup-{{walletId}}
 # @name redeem
 # Expected: 201 with the redemption and the member account included with
 # balance 70.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-{{walletId}}
 
@@ -38,7 +38,7 @@ Idempotency-Key: redeem-{{walletId}}
 
 ### Retry the redemption with the same key
 # Expected: the same 201; the balance stays 70.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-{{walletId}}
 
@@ -50,7 +50,7 @@ Idempotency-Key: redeem-{{walletId}}
 
 ### Redeem more than the balance
 # Expected: 422 with code insufficient_balance; nothing is stored.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-more-{{walletId}}
 
@@ -61,7 +61,7 @@ Idempotency-Key: redeem-more-{{walletId}}
 
 ### Redeem in an unknown currency
 # Expected: 422 with code unknown_currency on /data/attributes/currency.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-currency-{{walletId}}
 
@@ -72,7 +72,7 @@ Idempotency-Key: redeem-currency-{{walletId}}
 
 ### Redeem a negative amount
 # Expected: 422 with code not_positive on /data/attributes/amount.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-negative-{{walletId}}
 
@@ -83,7 +83,7 @@ Idempotency-Key: redeem-negative-{{walletId}}
 
 ### Redeem with a NUL character in the currency
 # Expected: 422 with code invalid_format on /data/attributes/currency.
-POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-nul-{{walletId}}
 
@@ -94,7 +94,7 @@ Idempotency-Key: redeem-nul-{{walletId}}
 
 ### Redeem from an unknown wallet
 # Expected: 404 with code not_found.
-POST {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/redeem
+POST {{baseUrl}}/api/v1/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/redeem
 Content-Type: application/vnd.api+json
 Idempotency-Key: redeem-unknown-{{walletId}}
 

@@ -95,8 +95,13 @@ never decoded. It has no sessions and serves no static files. Debug error
 pages are disabled in development, so errors use the same renderer as in the
 other environments.
 
-The router defines an `/api` scope with a pipeline that accepts `json` and
-`jsonapi`, the format registered for `application/vnd.api+json`. An `Accept`
+The router serves the resources under `/api/v1` and the health check at
+`/api/health`, unversioned, where Fly.io probes it (D42). Until step 7.4 the
+same resource routes also answer under `/api`, without a version, so the
+deployed web client keeps working until it moves (D43); their links and
+`Location` headers already point to `/api/v1`. Every scope uses a pipeline
+that accepts `json` and `jsonapi`, the format registered for
+`application/vnd.api+json`. An `Accept`
 header that admits neither gets `406`. Errors raised by the endpoint, such as an
 unknown route or a malformed body, are rendered by
 `LoyaltyEngineApi.JsonApi.ErrorJSON` as a JSON:API error document, with the
@@ -119,7 +124,9 @@ from the code, as decided in
   of `JsonApi.OpenApiSchema`, and their objects reject undocumented members.
   `json_api/open_api.ex` holds the shared ones, such as
   `JsonApi.OpenApi.ErrorDocument`, which describes every error.
-- `LoyaltyEngineApi.ApiSpec` collects the operations from the router. The
+- `LoyaltyEngineApi.ApiSpec` collects the operations from the routes it
+  documents, `/api/v1` and `/api/health`; `documented_route?/1` leaves out
+  the unversioned resource routes of the transition (D43). The
   `api` pipeline puts it in the connection, `GET /api/openapi` renders it as
   JSON, and `GET /api/docs`, outside the pipeline, serves a Scalar page that
   loads it in the browser.
@@ -252,11 +259,11 @@ flowchart LR
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/members` | `Members.register/1` | `201`, `Location`, and the member |
-| `GET /api/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
-| `GET /api/members/:id` | `Members.fetch_member/1` | `200` and the member |
-| `GET /api/members/:id/wallets` | `Ledger.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
-| `GET /api/wallets/:id` | `Ledger.fetch_wallet/1` | `200` and the wallet |
+| `POST /api/v1/members` | `Members.register/1` | `201`, `Location`, and the member |
+| `GET /api/v1/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
+| `GET /api/v1/members/:id` | `Members.fetch_member/1` | `200` and the member |
+| `GET /api/v1/members/:id/wallets` | `Ledger.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
+| `GET /api/v1/wallets/:id` | `Ledger.fetch_wallet/1` | `200` and the wallet |
 
 | Domain result or request problem | Status and `code` |
 | --- | --- |
@@ -271,13 +278,13 @@ flowchart LR
 
 - A `members` resource has `name` and `email`, a `wallets` relationship with
   the identifiers of the member's wallets in `data` and a `related` link to
-  `/api/members/:id/wallets`, and `links.self`. Member documents include those
+  `/api/v1/members/:id/wallets`, and `links.self`. Member documents include those
   wallets in the top-level `included` array, each with its `links.self`
-  `/api/wallets/:id`. The members controller reads the wallets of a whole page
+  `/api/v1/wallets/:id`. The members controller reads the wallets of a whole page
   with one `Ledger.list_wallets_by_members/1` call. A
   `wallets` resource has a `member` relationship with only `data`, the
   member's public id, an `accounts` relationship with its balances, and
-  `links.self` `/api/wallets/:id`. Wallet and member documents include the
+  `links.self` `/api/v1/wallets/:id`. Wallet and member documents include the
   `accounts` resources, one per program, with `currency` and `balance` (D35).
 - Every `id` is a public id; the internal member id never appears in a response.
 - `JsonApi.Query` turns `page[number]` and `page[size]` into integers, and
@@ -301,20 +308,20 @@ sequenceDiagram
   participant P as Partner
   participant C as Transactions.Controller
   participant L as LoyaltyEngine.Ledger
-  P->>C: POST /api/wallets/:id/earn, Idempotency-Key
+  P->>C: POST /api/v1/wallets/:id/earn, Idempotency-Key
   C->>C: Params: document of type transactions and the key
   C->>L: earn_points(attrs)
   L-->>C: {:ok, transaction}, new or replayed
-  C-->>P: 201, Location /api/transactions/:id, accounts included
+  C-->>P: 201, Location /api/v1/transactions/:id, accounts included
 ```
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/wallets/:id/earn` | `Ledger.earn_points/1` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/wallets/:id/redeem` | `Ledger.redeem_points/1` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/transactions/:id/reversal` | `Ledger.reverse_transaction/1` | `201`, `Location`, the reversal, and the member accounts |
-| `GET /api/transactions/:id` | `Ledger.fetch_transaction/1` | `200` and the transaction |
-| `GET /api/wallets/:id/transactions` | `Ledger.list_transactions/2`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
+| `POST /api/v1/wallets/:id/earn` | `Ledger.earn_points/1` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/wallets/:id/redeem` | `Ledger.redeem_points/1` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/1` | `201`, `Location`, the reversal, and the member accounts |
+| `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/1` | `200` and the transaction |
+| `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/2`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
 
 D35 lists how each domain error maps to a status and a code. A missing
 `Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
@@ -836,8 +843,8 @@ flowchart LR
 - Section 7 adds identity and access (D42): users with roles, sign-in with
   magic links, a session cookie on `tolbier.com` with CSRF protection,
   personal bearer tokens for tools, partner API keys, every operation scoped
-  to a partner, and resource endpoints under `/api/v1`. Until then every
-  endpoint is public.
+  to a partner. Resources are already under `/api/v1` (step 7.3); until
+  section 7 ends, every endpoint is public.
 
 ```mermaid
 flowchart LR

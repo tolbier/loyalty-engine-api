@@ -1,4 +1,4 @@
-# RegisterMember: POST /api/members creates a member with their wallet (D17,
+# RegisterMember: POST /api/v1/members creates a member with their wallet (D17,
 # D18). OpenWallet runs inside it and has no endpoint of its own.
 # Run with httpyac, in VS Code or from a terminal, from top to bottom: later
 # requests read the responses of earlier ones by name, and the ?? lines check
@@ -7,8 +7,8 @@
 ### Create a member with their wallet
 # @name createMember
 # Expected: 201 with the member document, its wallet included, and
-# Location: /api/members/<id>.
-POST {{baseUrl}}/api/members
+# Location: /api/v1/members/<id>.
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
@@ -18,7 +18,7 @@ Content-Type: application/vnd.api+json
 ### Create a member with an email already used
 # Expected: 422 with code taken on /data/attributes/email; the email is unique
 # without regard to case.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "Another Ada", "email": "{{createMember.data.attributes.email}}"}}}
@@ -29,7 +29,7 @@ Content-Type: application/vnd.api+json
 ### Create a member with invalid attributes
 # Expected: 422 with required on /data/attributes/name and invalid_format on
 # /data/attributes/email.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "", "email": "ada"}}}
@@ -40,7 +40,7 @@ Content-Type: application/vnd.api+json
 
 ### Create a member without attributes
 # Expected: 422 with required on the name and the email.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members"}}
@@ -50,7 +50,7 @@ Content-Type: application/vnd.api+json
 
 ### Create a member with a name of 101 characters
 # Expected: 422 with code too_long on /data/attributes/name.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "email": "long-{{$guid}}@example.com"}}}
@@ -60,7 +60,7 @@ Content-Type: application/vnd.api+json
 
 ### Create a member with a NUL character in the name
 # Expected: 422 with code invalid_format on /data/attributes/name, not 500.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"name": "Ada\u0000", "email": "nul-{{$guid}}@example.com"}}}
@@ -70,7 +70,7 @@ Content-Type: application/vnd.api+json
 
 ### Create a resource of another type
 # Expected: 409 with code conflict.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "wallets", "attributes": {}}}
@@ -80,7 +80,7 @@ Content-Type: application/vnd.api+json
 
 ### Create a member with a client-generated id
 # Expected: 403 with code client_generated_id.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "id": "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f", "attributes": {"name": "Ada", "email": "id-{{$guid}}@example.com"}}}
@@ -92,7 +92,7 @@ Content-Type: application/vnd.api+json
 # Expected: 400 with code bad_request. The server closes the connection after
 # a body it cannot parse, so the request asks for that and the next request
 # opens a new one.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 Connection: close
 
@@ -103,7 +103,7 @@ Connection: close
 
 ### Create a member as plain JSON
 # Expected: 415 with code unsupported_media_type.
-POST {{baseUrl}}/api/members
+POST {{baseUrl}}/api/v1/members
 Content-Type: application/json
 
 {"data": {"type": "members", "attributes": {"name": "Ada", "email": "json-{{$guid}}@example.com"}}}

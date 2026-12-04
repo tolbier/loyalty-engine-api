@@ -7,7 +7,7 @@ defmodule LoyaltyEngineApi.ConventionsTest do
     assert LoyaltyEngine.TestTypes.files_without_one_type(Path.expand(".", __DIR__)) == []
   end
 
-  test "[RM_6_24] every route is requested by a file of requests/" do
+  test "[RM_7_3] every documented route is requested by a file of requests/" do
     requests =
       Path.expand("../requests", __DIR__)
       |> Path.join("**/*.http")
@@ -15,7 +15,8 @@ defmodule LoyaltyEngineApi.ConventionsTest do
       |> Enum.map_join("\n", &File.read!/1)
 
     unrequested =
-      for %{verb: verb, path: path} <- LoyaltyEngineApi.Router.__routes__(),
+      for %{verb: verb, path: path} = route <- LoyaltyEngineApi.Router.__routes__(),
+          LoyaltyEngineApi.ApiSpec.documented_route?(route),
           not Regex.match?(request_line(verb, path), requests),
           do: "#{verb |> Atom.to_string() |> String.upcase()} #{path}"
 

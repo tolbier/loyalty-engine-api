@@ -231,7 +231,7 @@ separate sign-in of each client planned in step 6.1.
   partner enrols its customers as global members by customer reference and
   verified email; the visibility of member emails; API versioning; and the
   email provider.
-- [ ] **7.3** Version the API under `/api/v1`, updating the requests files
+- [x] **7.3** Version the API under `/api/v1`, updating the requests files
   and the OpenAPI document. The unversioned `/api` routes keep answering
   during the transition, so the deployed web client works until its step 4.1
   moves to `/api/v1`.
