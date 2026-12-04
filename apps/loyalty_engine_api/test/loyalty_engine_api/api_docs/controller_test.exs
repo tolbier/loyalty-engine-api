@@ -19,10 +19,11 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
     assert Enum.sort(documented) == Enum.sort(routes)
   end
 
-  test "[RM_6_25] GET /api/docs serves the Scalar page of the OpenAPI document", %{conn: conn} do
+  test "[RM_6_27] GET /api/docs serves Scalar with the OpenAPI document as a named source",
+       %{conn: conn} do
     page = conn |> get(~p"/api/docs") |> html_response(200)
 
     assert page =~ "@scalar/api-reference"
-    assert page =~ ~s(url: "/api/openapi")
+    assert page =~ ~s(sources: [{url: "/api/openapi", slug: "loyalty-engine-api"}])
   end
 end
