@@ -243,7 +243,9 @@ separate sign-in of each client planned in step 6.1.
   personal tokens for tools, an endpoint with the current user and roles, and
   email delivery with a local mailbox in development.
 - [ ] **7.6** Add partners, their programs, and their users, scoping every
-  query and operation to the user's partner.
+  query and operation to the user's partner, and list the partner's programs
+  with their currency at `GET /api/v1/programs`, so clients choose a currency
+  instead of typing it.
 - [ ] **7.7** Let a partner enrol a customer by customer reference and
   verified email, linked to a global member, and list only its customers and
   the accounts of its programs.
