@@ -30,11 +30,12 @@ API clients
 
 ## Roadmap
 
-Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5,
-sections 10 to 12 the product expansion of Sprint 6, and section 13 opens the
-public demo. Each section is refined before it starts, following the use cases
-and their order decided in step 6.1. The GitHub Project's backlog orders the
-tickets of this repository and of the web client together.
+Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5, sections
+10 to 12 the product expansion of Sprint 6, section 13 opens the public demo,
+and section 14 absorbs load with asynchronous batch earning. Each section is
+refined before it starts, following the use cases and their order decided in
+step 6.1. The GitHub Project's backlog orders the tickets of this repository and
+of the web client together.
 
 The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
 `[BE_7_3]`. Commits before 2026-12-04 used `[RM_X_Y]`, and test names keep
@@ -320,6 +321,26 @@ operation publishes nothing.
 
 Acceptance: the demo can be public without visitors altering each other's
 data or exhausting the API.
+
+### 14. Absorb load with asynchronous batch earning
+
+- [ ] **14.1** Decide asynchronous batch earning for campaigns, such as 50
+  points to 100,000 members: the batch resource and its states, the `202`
+  answer, how partners learn the outcome (status polling or the webhooks of
+  section 9), the idempotency key of a batch and its items, and the queue,
+  such as Oban. Redemptions stay synchronous, since they need the balance
+  check at once.
+- [ ] **14.2** Accept a batch, store it with its items, and answer `202`
+  without applying any movement.
+- [ ] **14.3** Apply the items with supervised workers in bounded database
+  transactions, at a controlled rate, retrying failures without applying an
+  item twice.
+- [ ] **14.4** Expose the batch status and each item's outcome, and verify
+  retries, duplicates, and a load test against the synchronous endpoints.
+
+Acceptance: a large earn campaign is accepted at once, every item is applied
+exactly once, the synchronous endpoints stay responsive while it runs, and the
+ledger reconciles.
 
 ## Acceptance checklist
 
