@@ -96,16 +96,14 @@ pages are disabled in development, so errors use the same renderer as in the
 other environments.
 
 The router serves the resources under `/api/v1` and the health check at
-`/api/health`, unversioned, where Fly.io probes it (D42). Until step 7.4 the
-same resource routes also answer under `/api`, without a version, so the
-deployed web client keeps working until it moves (D43); their links and
-`Location` headers already point to `/api/v1`. Every scope uses a pipeline
-that accepts `json` and `jsonapi`, the format registered for
-`application/vnd.api+json`. An `Accept`
-header that admits neither gets `406`. Errors raised by the endpoint, such as an
-unknown route or a malformed body, are rendered by
-`LoyaltyEngineApi.JsonApi.ErrorJSON` as a JSON:API error document, with the
-`errors` array of
+`/api/health`, unversioned, where Fly.io probes it (D42). The unversioned
+resource routes of the transition (D43) were removed in step 7.4, once the web
+client moved to `/api/v1`, so `/api/members` answers `404`. Every scope uses a
+pipeline that accepts `json` and `jsonapi`, the format registered for
+`application/vnd.api+json`. An `Accept` header that admits neither gets `406`.
+Errors raised by the endpoint, such as an unknown route or a malformed body, are
+rendered by `LoyaltyEngineApi.JsonApi.ErrorJSON` as a JSON:API error document,
+with the `errors` array of
 [D17](DECISIONS.md#d17-define-the-jsonapi-documents-errors-and-content-negotiation)
 and a code taken from the status, such as `not_found` or `bad_request`.
 
@@ -126,7 +124,7 @@ from the code, as decided in
   `JsonApi.OpenApi.ErrorDocument`, which describes every error.
 - `LoyaltyEngineApi.ApiSpec` collects the operations from the routes it
   documents, `/api/v1` and `/api/health`; `documented_route?/1` leaves out
-  the unversioned resource routes of the transition (D43). The
+  the document and its reference page. The
   `api` pipeline puts it in the connection, `GET /api/openapi` renders it as
   JSON, and `GET /api/docs`, outside the pipeline, serves a Scalar page that
   loads it in the browser.
@@ -571,7 +569,9 @@ flowchart LR
 - Origins come from `CORS_ALLOWED_ORIGINS` and are checked on each request. No
   origin is allowed unless it is configured.
 - Allowed origins may use `GET` and `POST`, send `Accept`, `Content-Type`, and
-  `Idempotency-Key`, and make preflight requests. Browser credentials are not allowed.
+  `Idempotency-Key`, make preflight requests, and send credentials, which
+  the session cookie of step 7.5 needs. An allowed origin is always exact, so
+  credentials never reach a wildcard.
 - An origin that is not allowed, or a preflight for another method or header,
   gets no CORS headers.
 - CORS belongs to the HTTP adapter and needs no domain port.
@@ -641,7 +641,8 @@ flowchart LR
 
 - One release holds both applications. The `Dockerfile` builds it with the
   versions of `.tool-versions` and runs it on Debian slim as `nobody`.
-- `fly.toml` sets the app, the region, `PHX_HOST`, the internal port `8080`,
+- `fly.toml` sets the app, the region, `PHX_HOST`
+  (`api.loyalty-engine.tolbier.com`), the internal port `8080`,
   `CORS_ALLOWED_ORIGINS` with the deployed web client's origin, the release
   command, and the readiness health check, which sends
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
