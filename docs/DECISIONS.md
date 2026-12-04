@@ -2031,7 +2031,8 @@ secret against every stored hash.
 
 ## D43. Serve /api next to /api/v1 until the web client moves
 
-**Status.** Accepted in step 7.3; step 7.4 removes the unversioned routes.
+**Status.** Accepted in step 7.3; step 7.4 removed the unversioned routes
+after the web client's step 4.1 was deployed.
 
 **Context.** D42 moves the resources under `/api/v1`. The deployed web client
 calls `/api/members` and the other unversioned paths, and moves only in its

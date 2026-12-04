@@ -236,7 +236,7 @@ separate sign-in of each client planned in step 6.1.
   and the OpenAPI document. The unversioned `/api` routes keep answering
   during the transition, so the deployed web client works until its step 4.1
   moves to `/api/v1`.
-- [ ] **7.4** Serve the API at `api.` of the domain on Fly.io with its
+- [x] **7.4** Serve the API at `api.` of the domain on Fly.io with its
   certificate, and allow the web client's origin with credentials. Retire the
   unversioned `/api` routes once the web client's step 4.1 is deployed.
 - [ ] **7.5** Add users and sign-in with magic links: the session cookie,

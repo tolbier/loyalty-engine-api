@@ -34,8 +34,8 @@ defmodule LoyaltyEngineApi.ApiSpec do
 
   @doc """
   Whether the document describes a route of the router: the versioned
-  resources and the unversioned health check. The routes without a version,
-  kept until step 7.4, are not documented.
+  resources and the unversioned health check, but not the document itself
+  nor its reference page.
   """
   @spec documented_route?(%{path: String.t()}) :: boolean()
   def documented_route?(%{path: path}),

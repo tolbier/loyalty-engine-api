@@ -2,7 +2,8 @@
 
 This document records the demo deployment of the API on Fly.io, tracked outside
 the roadmap in issue #46. Since 2026-12-01 the API answers at
-<https://loyalty-engine-api.fly.dev>, with fictitious data only.
+<https://loyalty-engine-api.fly.dev>, and since step 7.4 also at
+<https://api.loyalty-engine.tolbier.com>, with fictitious data only.
 
 ## Plan
 
@@ -30,16 +31,21 @@ cookie (section 7 of the roadmap).
 - Registrar: cdmon, registered on 2026-10-21 for one year, so it expires on
   2027-10-21. Automatic renewal is on; losing the domain would break the app,
   the API, and the sign-in emails.
-- Planned hosts: `app.loyalty-engine.tolbier.com` for the web client's Worker
-  and `api.loyalty-engine.tolbier.com` for the API on Fly.io. Neither exists
-  yet: roadmap step 7.4 and the web client's step 5.1 create them.
+- Hosts: `api.loyalty-engine.tolbier.com` serves the API on Fly.io since
+  step 7.4, and `app.loyalty-engine.tolbier.com` is planned for the web
+  client's Worker in its step 5.1. `loyalty-engine-api.fly.dev` keeps
+  answering, and the deployed web client still calls it until it moves.
 - DNS: Cloudflare's free plan hosts the zone, with the nameservers
   `karl.ns.cloudflare.com` and `nicole.ns.cloudflare.com` set at cdmon on
   2026-12-04; cdmon stays the registrar and DNSSEC is off. The zone held no
   records when it moved, so no email or website was in use. A Worker can
   serve a custom domain only from an active Cloudflare zone, which this is.
-- The API's record is a `CNAME` to `loyalty-engine-api.fly.dev` with
-  Cloudflare's proxy off, so Fly.io issues its Let's Encrypt certificate.
+- The API's record is a `CNAME` from `api.loyalty-engine` to the target that
+  `fly certs add api.loyalty-engine.tolbier.com` gave,
+  `ldxyqx3.loyalty-engine-api.fly.dev`, with Cloudflare's proxy off and an
+  automatic TTL, so Fly.io serves the host and issues its Let's Encrypt
+  certificate, renewed automatically. `fly certs show
+  api.loyalty-engine.tolbier.com` reports its state.
 - Cloudflare's free certificate covers `tolbier.com` and `*.tolbier.com`, not
   a second-level name such as `app.loyalty-engine.tolbier.com`. A Worker's
   custom domain should get a certificate for its exact name; step 5.1 checks
@@ -146,8 +152,8 @@ the `mad` region.
 4. Check the API:
 
    ```bash
-   curl -i https://loyalty-engine-api.fly.dev/api/health
-   curl -i https://loyalty-engine-api.fly.dev/api/v1/members
+   curl -i https://api.loyalty-engine.tolbier.com/api/health
+   curl -i https://api.loyalty-engine.tolbier.com/api/v1/members
    ```
 
    The health check returns `200` when the database answers. Logs are shown by

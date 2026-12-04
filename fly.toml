@@ -11,7 +11,9 @@ primary_region = "cdg"
   release_command = '/app/bin/loyalty_engine_api eval "LoyaltyEngine.Release.migrate()"'
 
 [env]
-  PHX_HOST = "loyalty-engine-api.fly.dev"
+  # The API's host on the project's domain; loyalty-engine-api.fly.dev keeps
+  # answering too, since the endpoint does not check the request's host.
+  PHX_HOST = "api.loyalty-engine.tolbier.com"
   PORT = "8080"
   # The deployed web client, the only browser origin allowed; comma-separated.
   CORS_ALLOWED_ORIGINS = "https://loyalty-engine-web.ltoyos.workers.dev"
