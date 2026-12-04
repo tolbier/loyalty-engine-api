@@ -98,6 +98,12 @@ if config_env() in [:dev, :test] do
     password: System.get_env("PGPASSWORD", "postgres")
 end
 
+# bin/requests runs the development server against a throwaway database (D41).
+if config_env() == :dev do
+  config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
+    database: System.get_env("DEV_DATABASE", "loyalty_engine_dev")
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

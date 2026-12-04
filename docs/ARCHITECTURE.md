@@ -184,6 +184,8 @@ apps/loyalty_engine_api/requests/          manual requests, one file per use cas
   that follow the domain's contexts and capabilities, with every scenario of
   the use case, as decided in
   [D39](DECISIONS.md#d39-keep-a-requests-file-for-every-use-case).
+  `mix requests` runs them all against a throwaway server and database, and
+  CI runs it on every pull request (D41).
 
 ### Health check
 
@@ -578,7 +580,7 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
   Fly[Fly.io env and secrets] -. production .-> Env
-  Env -->|PG*, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
+  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
@@ -589,7 +591,9 @@ flowchart LR
 ```
 
 - Development and test read `PGHOST`, `PGPORT`, `PGUSER`, and `PGPASSWORD`.
-  Defaults apply only when a variable is unset.
+  Defaults apply only when a variable is unset. Development also reads
+  `DEV_DATABASE`, `loyalty_engine_dev` when unset, which `mix requests` sets
+  to its throwaway database.
 - Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
   `POOL_SIZE`, `10` when unset, and `PHX_HOST`, the public host of generated
   URLs behind the platform's HTTPS proxy. It connects to the database with TLS
@@ -616,7 +620,9 @@ guide](DEPLOYMENT.md) has the setup and the commands.
 ```mermaid
 flowchart LR
   Main[push to main] --> Quality[quality job]
+  Main --> Requests[requests job: mix requests]
   Quality -->|passes| Deploy[deploy job: flyctl deploy]
+  Requests -->|passes| Deploy
   Deploy --> Builder[Fly remote builder: Dockerfile]
   Builder --> Release[release loyalty_engine_api]
   Release -->|release_command| Migrate[LoyaltyEngine.Release.migrate]
@@ -634,6 +640,28 @@ flowchart LR
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
 - Secrets, `DATABASE_URL` and `SECRET_KEY_BASE`, are set with `fly secrets`,
   never in the repository.
+- The `requests` job runs `mix requests` on every pull request and push to
+  `main`, next to `quality`, and both must pass to merge and to deploy
+  ([D41](DECISIONS.md#d41-run-the-request-files-against-a-throwaway-server)).
+
+```mermaid
+sequenceDiagram
+  participant Script as mix requests
+  participant DB as PostgreSQL
+  participant Server as mix phx.server :4100
+  participant Httpyac as httpyac
+  Script->>DB: drop, create, and migrate loyalty_engine_requests
+  Script->>Server: start with DEV_DATABASE and PORT
+  Script->>Server: poll GET /api/health until 200
+  Script->>Httpyac: send --env requests --all
+  Httpyac->>Server: every request file, top to bottom
+  Script->>Server: stop, on success or failure
+  Script->>DB: drop loyalty_engine_requests
+```
+
+`mix requests` runs the script `bin/requests` with its arguments. The script
+never touches the development server on port 4000 or its
+database, and it stops when its port is already in use.
 
 ### Hexagonal structure
 

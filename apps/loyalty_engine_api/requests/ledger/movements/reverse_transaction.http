@@ -33,6 +33,9 @@ Idempotency-Key: reverse-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"reason": "refund", "externalReference": "credit-note-3"}}}
 
 ?? status == 201
+?? js response.headers.location.endsWith(response.parsedBody.data.id) == true
+?? js response.parsedBody.data.relationships.reverses.data.id == {{earn.data.id}}
+?? js response.parsedBody.included[0].attributes.balance == 0
 
 ### Retry the reversal with the same key
 # Expected: the same 201 and Location as the first attempt.
@@ -43,6 +46,8 @@ Idempotency-Key: reverse-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"reason": "refund", "externalReference": "credit-note-3"}}}
 
 ?? status == 201
+?? js response.parsedBody.data.id == {{reversal.data.id}}
+?? js response.parsedBody.included[0].attributes.balance == 0
 
 ### Reverse the earn again with another key
 # Expected: 422 with code already_reversed.

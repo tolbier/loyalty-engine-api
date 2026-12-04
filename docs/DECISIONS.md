@@ -1890,3 +1890,46 @@ code with `open_api_spex`:
 - The web client can generate its types from `openapi.json` in a later step.
 - `/api/docs` is a browser page outside the `api` pipeline, so it accepts any
   `Accept` header and answers HTML.
+
+## D41. Run the request files against a throwaway server
+
+**Status.** Accepted in step 6.26.
+
+**Context.** The request files of D39 check every use case with httpyac
+assertions, but only when someone runs them against a running server. Run
+against the developer's server on port 4000, they leave members and ledger
+movements in the development database, which the append-only ledger cannot
+clean up. A change could also break a scenario that ExUnit does not see, such
+as the real HTTP stack, and still merge.
+
+**Decision.**
+
+- `mix requests` is the single way to run them all. The alias runs the
+  script `bin/requests`, which manages the server process better than Mix,
+  passes it its arguments, and keeps its exit status. The script drops,
+  creates, and migrates a database of its own, `loyalty_engine_requests`,
+  starts the development server on port 4100 against it through
+  `DEV_DATABASE` and `PORT`, waits for `GET /api/health`, runs httpyac with
+  the `requests` environment, and then stops the server and drops the
+  database, whether the requests pass or fail. It refuses to start when its
+  port is in use.
+- httpyac is pinned in the script, so a new release cannot change the results.
+- The `requests` job of CI runs the same script on every pull request and push
+  to `main`. It is required to merge, next to `quality`, and the deployment
+  waits for both.
+- The key scenarios assert their bodies too: the balances after an earn, a
+  redemption, and a reversal, the same transaction for a retry with the same
+  key, and the `Location` header.
+- The requests do not run against production after a deployment, because
+  their `POST` requests write to the demo database. The `prod` environment is
+  for manual checks.
+
+**Consequences.**
+
+- Assistants and developers run the requests with `mix requests`, never
+  against the development server, whose database stays as the developer left
+  it. The `local` environment remains for manual requests from the editor.
+- Each pull request spends about a minute more in CI, in parallel with
+  `quality`.
+- The unavailable database scenario of `check_readiness.http` still needs
+  PostgreSQL stopped by hand, and has no assertion.

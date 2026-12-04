@@ -22,6 +22,7 @@ Idempotency-Key: redeem-setup-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
 
 ### Redeem points
+# @name redeem
 # Expected: 201 with the redemption and the member account included with
 # balance 70.
 POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
@@ -31,6 +32,9 @@ Idempotency-Key: redeem-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
 
 ?? status == 201
+?? js response.headers.location.endsWith(response.parsedBody.data.id) == true
+?? js response.parsedBody.data.attributes.kind == redeem
+?? js response.parsedBody.included[0].attributes.balance == 70
 
 ### Retry the redemption with the same key
 # Expected: the same 201; the balance stays 70.
@@ -41,6 +45,8 @@ Idempotency-Key: redeem-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
 
 ?? status == 201
+?? js response.parsedBody.data.id == {{redeem.data.id}}
+?? js response.parsedBody.included[0].attributes.balance == 70
 
 ### Redeem more than the balance
 # Expected: 422 with code insufficient_balance; nothing is stored.

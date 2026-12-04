@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Runs every request file of apps/loyalty_engine_api/requests/ with httpyac
+# against a throwaway server and database (D41): it creates and migrates the
+# database, starts the server on its own port, runs the requests, and then
+# stops the server and drops the database, whether they pass or fail. The
+# development server on port 4000 and its database are never touched.
+#
+# Usage: mix requests [extra httpyac options], or bin/requests directly.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+export MIX_ENV=dev
+export DEV_DATABASE="${REQUESTS_DATABASE:-loyalty_engine_requests}"
+export PORT="${REQUESTS_PORT:-4100}"
+
+HTTPYAC_VERSION=6.16.7
+log="$(mktemp)"
+server_pid=""
+
+cleanup() {
+  if [[ -n "$server_pid" ]]; then
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+  fi
+  mix ecto.drop --force-drop --quiet >/dev/null
+  rm -f "$log"
+}
+trap cleanup EXIT
+
+if curl --silent --output /dev/null "http://localhost:$PORT/api/health"; then
+  echo "Port $PORT is already in use; set REQUESTS_PORT to another port." >&2
+  exit 1
+fi
+
+mix ecto.drop --force-drop --quiet >/dev/null
+mix ecto.create --quiet
+mix ecto.migrate --quiet
+
+mix phx.server >"$log" 2>&1 &
+server_pid=$!
+
+for _ in $(seq 1 120); do
+  if curl --silent --fail --output /dev/null "http://localhost:$PORT/api/health"; then
+    break
+  fi
+  if ! kill -0 "$server_pid" 2>/dev/null; then
+    echo "The server stopped before it was ready:" >&2
+    cat "$log" >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+npx --yes "httpyac@$HTTPYAC_VERSION" send --env requests --all \
+  'apps/loyalty_engine_api/requests/**/*.http' --output short "$@"

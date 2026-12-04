@@ -50,6 +50,8 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
     [
       setup: ["cmd mix setup"],
       "openapi.export": [@openapi_export],
+      # Runs every request file against a throwaway server and database (D41).
+      requests: &run_requests/1,
       # The single quality command of D6, used locally and in CI. Forcing the
       # compilation shows every warning, including Boundary violations.
       quality: [
@@ -62,5 +64,10 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
         "test --cover"
       ]
     ]
+  end
+
+  defp run_requests(args) do
+    {_output, status} = System.cmd(Path.expand("bin/requests", __DIR__), args, into: IO.stream())
+    if status != 0, do: exit({:shutdown, status})
   end
 end
