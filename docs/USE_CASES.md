@@ -72,9 +72,9 @@ system are not. One person can play several roles.
 
 | Actor | Who | Reaches the platform through |
 | --- | --- | --- |
-| Partner | A company that runs loyalty programs, through its systems and its staff | Its systems use the API with an API key from section 7; its staff use the partner app |
-| Member | A person who earns and spends points | Usually the partner's own app, which calls the API on the member's behalf; the wallet app from section 10 |
-| Operator | Platform staff: support and finance | The operator app |
+| Partner | A company that runs loyalty programs, through its systems and its staff | Its systems use the API with an API key from section 7; its staff use the partner section of the web app |
+| Member | A person who earns and spends points | Usually the partner's own app, which calls the API on the member's behalf; the wallet section of the web app from section 8 |
+| Operator | Platform staff: support and finance | The operator section of the web app |
 | System | Scheduled and background jobs | Supervised processes |
 
 The diagram shows which actor starts each use case of section 6 and the
@@ -103,22 +103,22 @@ flowchart LR
 ```
 
 When a member redeems through a partner's app, the member decides and the
-partner calls the API. Members do not sign in to the platform before section
-10 decides whether the wallet app needs it.
+partner calls the API. Members sign in to the platform from section 8.
 
 ## Clients
 
-The web clients live in [the client repository](https://github.com/tolbier/loyalty-engine-web)
-and serve one audience each. They are deployed separately, so each has its own
-sign-in and its own browser origin in `CORS_ALLOWED_ORIGINS`.
+The web client lives in [the client repository](https://github.com/tolbier/loyalty-engine-web).
+As planned in section 7, it is one app with a section per role, behind one
+sign-in: a user sees the sections their roles allow. This replaces the
+separate app and sign-in per audience planned in step 6.1.
 
-| Client | Serves | Use cases | Starts with |
+| Section | Serves | Use cases | Starts with |
 | --- | --- | --- | --- |
-| Partner app | Partner staff | 1 to 4, 6, 7 | Section 6, as the demo partner without sign-in; sign-in from section 7 |
-| Operator app | Operators | 5, 6, 10 | Section 7, when there are partners and programs to manage |
-| Wallet app | Members | 2, 9, 11 | Section 10, if the exchange needs a wallet of the platform |
+| Partner | Partner staff | 1 to 4, 6, 7 | Section 6, as the demo partner without sign-in; sign-in from section 7 |
+| Operator | Operators | 5, 6, 10 | Section 7, when there are partners and programs to manage |
+| Wallet | Members | 2, 9, 11 | Section 8 |
 
-The current client of members and wallets grows into the partner app.
+The current client of members and wallets grows into the partner section.
 
 Until section 7 adds partners and authentication, the API acts on behalf of a
 single demo partner with one demo program, and its endpoints are public.
@@ -137,11 +137,11 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; implemented |
 | 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12; domain implemented |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
-| 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
-| 8 | Expire points | System | Time-based rules, scheduled jobs | Section 9 |
-| 9 | Exchange points between programs | Member | Several currencies in one transaction, rates | 10.1, 10.2 |
-| 10 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 10.3 |
-| 11 | Follow movements in real time | Member client | Events published after commit | Section 11 |
+| 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 9 |
+| 8 | Expire points | System | Time-based rules, scheduled jobs | Section 10 |
+| 9 | Exchange points between programs | Member | Several currencies in one transaction, rates | 11.1, 11.2 |
+| 10 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 11.3 |
+| 11 | Follow movements in real time | Member client | Events published after commit | Section 12 |
 
 ### 0. Register a member
 
