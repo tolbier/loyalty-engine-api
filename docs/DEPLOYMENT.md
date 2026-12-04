@@ -46,6 +46,13 @@ cookie (section 7 of the roadmap).
   automatic TTL, so Fly.io serves the host and issues its Let's Encrypt
   certificate, renewed automatically. `fly certs show
   api.loyalty-engine.tolbier.com` reports its state.
+- Keep that record DNS only, whatever Cloudflare's banner suggests about
+  proxying. Proxied, browsers would get Cloudflare's free certificate, which
+  covers only one level below `tolbier.com`, so this second-level host would
+  fail TLS; Fly.io's edge already terminates TLS in front of the API; and an
+  API answering `no-store` gains nothing from caching. DDoS protection and
+  security rules belong to step 13.1, which may proxy a first-level host or
+  buy Cloudflare's Advanced Certificate Manager instead.
 - Cloudflare's free certificate covers `tolbier.com` and `*.tolbier.com`, not
   a second-level name such as `app.loyalty-engine.tolbier.com`. A Worker's
   custom domain should get a certificate for its exact name; step 5.1 checks
