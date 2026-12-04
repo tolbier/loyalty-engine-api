@@ -55,5 +55,6 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
   defp assert_json_api_headers(conn) do
     assert get_resp_header(conn, "content-type") == ["application/vnd.api+json"]
     assert get_resp_header(conn, "cache-control") == ["no-store"]
+    assert_documented(conn)
   end
 end

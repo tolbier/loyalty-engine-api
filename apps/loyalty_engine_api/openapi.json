@@ -1,0 +1,1877 @@
+{
+  "components": {
+    "responses": {},
+    "schemas": {
+      "Account": {
+        "additionalProperties": false,
+        "description": "The balance of a wallet in one program",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "balance": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "currency": {
+                "description": "Currency of the program",
+                "type": "string"
+              }
+            },
+            "required": [
+              "balance",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "wallet": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "wallets"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wallet"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "accounts"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "relationships",
+          "type"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "ErrorDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "Stable error code",
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "source": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "header": {
+                      "type": "string"
+                    },
+                    "pointer": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "title": "ErrorDocument",
+        "type": "object"
+      },
+      "Member": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "name"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "wallets": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "wallets"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "links": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "related": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "related"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data",
+                  "links"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wallets"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "members"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
+      "MemberCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/MemberIncluded"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "MemberCollection",
+        "type": "object"
+      },
+      "MemberDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Member"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/MemberIncluded"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "MemberDocument",
+        "type": "object"
+      },
+      "MemberIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Account"
+          }
+        ],
+        "title": "MemberIncluded"
+      },
+      "MemberRegistration": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "email": {
+                    "example": "ada@example.com",
+                    "format": "email",
+                    "type": "string"
+                  },
+                  "name": {
+                    "example": "Ada Lovelace",
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "members"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberRegistration",
+        "type": "object"
+      },
+      "Movement": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "amount": {
+                    "example": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "description": "Currency of the program",
+                    "example": "DEMO",
+                    "type": "string"
+                  },
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "transactions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Movement",
+        "type": "object"
+      },
+      "Readiness": {
+        "additionalProperties": false,
+        "properties": {
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "ok"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "meta"
+        ],
+        "title": "Readiness",
+        "type": "object"
+      },
+      "Reversal": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "Reversal reason code",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "transactions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Reversal",
+        "type": "object"
+      },
+      "Transaction": {
+        "additionalProperties": false,
+        "description": "A ledger transaction: an earn, a redemption, or a reversal",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "entries": {
+                "description": "Double-entry postings; their amounts add up to zero",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "account": {
+                      "description": "Public id of the account",
+                      "type": "string"
+                    },
+                    "amount": {
+                      "description": "Signed amount",
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "amount",
+                    "currency"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "externalReference": {
+                "nullable": true,
+                "type": "string"
+              },
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "earn",
+                  "redeem",
+                  "reversal"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "Reversal reason code",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "entries",
+              "externalReference",
+              "insertedAt",
+              "kind",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "accounts": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "accounts"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "reverses": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "transactions"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accounts",
+              "reverses"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "transactions"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Transaction",
+        "type": "object"
+      },
+      "TransactionCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "TransactionCollection",
+        "type": "object"
+      },
+      "TransactionDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "TransactionDocument",
+        "type": "object"
+      },
+      "Wallet": {
+        "additionalProperties": false,
+        "description": "A member's wallet, with one account per program it holds points of",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "accounts": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "accounts"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "member": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "members"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accounts",
+              "member"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "wallets"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Wallet",
+        "type": "object"
+      },
+      "WalletCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Wallet"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "WalletCollection",
+        "type": "object"
+      },
+      "WalletDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "WalletDocument",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Members, wallets, and a double-entry points ledger, as a JSON:API\n(`application/vnd.api+json`). Actions that move points require an\n`Idempotency-Key` header, and a retry with the same key and request\nreturns the same transaction.\n",
+    "title": "Loyalty Engine API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "callbacks": {},
+        "description": "Answers `200` when the database answers, and `503` otherwise.",
+        "operationId": "checkReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "The service is ready"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "503": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Check readiness",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/members": {
+      "get": {
+        "callbacks": {},
+        "operationId": "listMembers",
+        "parameters": [
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberCollection"
+                }
+              }
+            },
+            "description": "A page of members"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "List members",
+        "tags": [
+          "Members"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "description": "Registers a member and opens their wallet. `Location` has the member's path.",
+        "operationId": "registerMember",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRegistration"
+              }
+            }
+          },
+          "description": "A members document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDocument"
+                }
+              }
+            },
+            "description": "The member and their new wallet"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Register a member",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
+    "/api/members/{id}": {
+      "get": {
+        "callbacks": {},
+        "operationId": "fetchMember",
+        "parameters": [
+          {
+            "description": "Public id of the member",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDocument"
+                }
+              }
+            },
+            "description": "The member, their wallets, and accounts"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "Fetch a member",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
+    "/api/members/{member_id}/wallets": {
+      "get": {
+        "callbacks": {},
+        "operationId": "listWallets",
+        "parameters": [
+          {
+            "description": "Public id of the member",
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletCollection"
+                }
+              }
+            },
+            "description": "A page of the member's wallets"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "List a member's wallets",
+        "tags": [
+          "Wallets"
+        ]
+      }
+    },
+    "/api/transactions/{id}": {
+      "get": {
+        "callbacks": {},
+        "operationId": "fetchTransaction",
+        "parameters": [
+          {
+            "description": "Public id of the transaction",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDocument"
+                }
+              }
+            },
+            "description": "The transaction and its member accounts"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "Fetch a transaction",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/transactions/{transaction_id}/reversal": {
+      "post": {
+        "callbacks": {},
+        "description": "Posts the opposite entries of an earn or a redemption, once.",
+        "operationId": "reverseTransaction",
+        "parameters": [
+          {
+            "description": "Public id of the transaction to reverse",
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifies the action, so a retry returns the same transaction",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reversal"
+              }
+            }
+          },
+          "description": "A transactions document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDocument"
+                }
+              }
+            },
+            "description": "The reversal transaction"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Reverse a transaction",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/wallets/{id}": {
+      "get": {
+        "callbacks": {},
+        "operationId": "fetchWallet",
+        "parameters": [
+          {
+            "description": "Public id of the wallet",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletDocument"
+                }
+              }
+            },
+            "description": "The wallet and its accounts"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "Fetch a wallet",
+        "tags": [
+          "Wallets"
+        ]
+      }
+    },
+    "/api/wallets/{wallet_id}/earn": {
+      "post": {
+        "callbacks": {},
+        "description": "Credits points of a program's currency to a wallet.",
+        "operationId": "earnPoints",
+        "parameters": [
+          {
+            "description": "Public id of the wallet",
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifies the action, so a retry returns the same transaction",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Movement"
+              }
+            }
+          },
+          "description": "A transactions document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDocument"
+                }
+              }
+            },
+            "description": "The earn transaction"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Earn points",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/wallets/{wallet_id}/redeem": {
+      "post": {
+        "callbacks": {},
+        "description": "Debits points of a program's currency from a wallet that holds enough.",
+        "operationId": "redeemPoints",
+        "parameters": [
+          {
+            "description": "Public id of the wallet",
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifies the action, so a retry returns the same transaction",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Movement"
+              }
+            }
+          },
+          "description": "A transactions document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDocument"
+                }
+              }
+            },
+            "description": "The redemption transaction"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Redeem points",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/wallets/{wallet_id}/transactions": {
+      "get": {
+        "callbacks": {},
+        "operationId": "listTransactions",
+        "parameters": [
+          {
+            "description": "Public id of the wallet",
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionCollection"
+                }
+              }
+            },
+            "description": "A page of transactions, newest first"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "summary": "List a wallet's transactions",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    }
+  },
+  "security": [],
+  "servers": [],
+  "tags": []
+}

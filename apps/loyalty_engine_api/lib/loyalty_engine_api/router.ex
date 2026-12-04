@@ -3,6 +3,17 @@ defmodule LoyaltyEngineApi.Router do
 
   pipeline :api do
     plug :accepts, ["json", "jsonapi"]
+    plug OpenApiSpex.Plug.PutApiSpec, module: LoyaltyEngineApi.ApiSpec
+  end
+
+  scope "/api" do
+    pipe_through :api
+
+    get "/openapi", OpenApiSpex.Plug.RenderSpec, []
+  end
+
+  scope "/api", LoyaltyEngineApi do
+    get "/docs", ApiDocs.Controller, :show
   end
 
   scope "/api", LoyaltyEngineApi do

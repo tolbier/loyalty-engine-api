@@ -1845,3 +1845,45 @@ hand; httpyac checks them in one command.
   files that chain requests; the workspace recommends the httpyac extension.
 - `OpenWallet`, `ListWalletsByMembers`, and `ReconcileLedger` have no file:
   the first two run inside other use cases, and the last has no endpoint (D34).
+
+## D40. Describe the API with a generated OpenAPI document
+
+**Status.** Accepted in step 6.25.
+
+**Context.** The contract of the API lived only in the code, the tests, and
+the request files. The web client had no formal description to read or to
+generate types from, and the wallet change of step 6.13 reached production
+without it noticing.
+
+**Decision.** Describe the API with an OpenAPI 3 document generated from the
+code with `open_api_spex`:
+
+- Each controller declares its operations with `OpenApiSpex.ControllerSpecs`,
+  and each capability keeps its schemas in `open_api.ex`, so the file name
+  says what they describe. `JsonApi.OpenApiSchema` builds the JSON:API
+  envelopes, so the schemas only state attributes and relationships. Objects
+  set `additionalProperties: false`, so a response with an undocumented
+  member fails its schema.
+- The HTTP tests check every controller response against the schema of its
+  operation and status with `assert_operation_response`, so the document is
+  tested, not only written.
+- `GET /api/openapi` serves the document and `GET /api/docs` a Scalar page,
+  also in production, since the demo API is public. Scalar was chosen over
+  Swagger UI and Redoc for its reference layout with a request client. The
+  page loads Scalar from a CDN pinned to its major version, so the
+  application serves no assets.
+- `mix openapi.export` writes the document to
+  `apps/loyalty_engine_api/openapi.json`, which is committed so clients can
+  read it without the server, and `mix quality` fails when it is out of date,
+  with the library's own `--check` option.
+
+**Consequences.**
+
+- Request validation stays in `Params` and the domain's requests.
+  `OpenApiSpex.Plug.CastAndValidate` is not used, because it would duplicate
+  their rules and answer with other error codes.
+- Every new endpoint or status needs its operation and schema, or its HTTP
+  tests fail, and a regenerated `openapi.json`, or `mix quality` fails.
+- The web client can generate its types from `openapi.json` in a later step.
+- `/api/docs` is a browser page outside the `api` pipeline, so it accepts any
+  `Accept` header and answers HTML.

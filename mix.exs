@@ -41,9 +41,15 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
     ]
   end
 
+  # Exports the OpenAPI document of the API, committed so clients can read it
+  # without running the server (D40).
+  @openapi_export "openapi.spec.json --spec LoyaltyEngineApi.ApiSpec --pretty=true " <>
+                    "--start-app=false --vendor-extensions=false apps/loyalty_engine_api/openapi.json"
+
   defp aliases do
     [
       setup: ["cmd mix setup"],
+      "openapi.export": [@openapi_export],
       # The single quality command of D6, used locally and in CI. Forcing the
       # compilation shows every warning, including Boundary violations.
       quality: [
@@ -51,6 +57,7 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
         "format --check-formatted",
         "deps.unlock --check-unused",
         "credo --strict",
+        @openapi_export <> " --check=true",
         "dialyzer",
         "test --cover"
       ]

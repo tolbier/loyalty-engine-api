@@ -1,0 +1,17 @@
+# Describe the API: the OpenAPI document and the Scalar page that renders it.
+#
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### OpenAPI document
+GET {{baseUrl}}/api/openapi
+
+?? status == 200
+?? js response.parsedBody.openapi startsWith 3
+
+### Scalar page
+GET {{baseUrl}}/api/docs
+
+?? status == 200
+?? body includes @scalar/api-reference

@@ -36,6 +36,7 @@ The local server listens on `http://localhost:4000`, started with
 
 | Folder | Use case | Endpoint |
 | --- | --- | --- |
+| `api_docs/` | Describe the API (D40) | `GET /api/openapi`, `GET /api/docs` |
 | `health/` | `CheckReadiness` | `GET /api/health` |
 | `members/` | `RegisterMember` | `POST /api/members` |
 | `members/` | `ListMembers` | `GET /api/members` |

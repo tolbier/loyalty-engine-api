@@ -5,10 +5,24 @@ defmodule LoyaltyEngineApi.Health.Controller do
   """
 
   use LoyaltyEngineApi, :controller
+  use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Health
+  alias LoyaltyEngineApi.Health.OpenApi
   alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Response
+
+  tags(["Health"])
+
+  operation(:show,
+    operation_id: "checkReadiness",
+    summary: "Check readiness",
+    description: "Answers `200` when the database answers, and `503` otherwise.",
+    responses:
+      [{200, OpenApiSchema.response("The service is ready", OpenApi.Readiness)}] ++
+        OpenApiSchema.errors([406, 503])
+  )
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, _params) do

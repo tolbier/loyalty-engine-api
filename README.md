@@ -68,7 +68,11 @@ or `:http`. To run one type:
 mix test --only unit
 ```
 
-The server listens on `http://localhost:4000`.
+The server listens on `http://localhost:4000`. Its API reference, generated
+from the code, is at <http://localhost:4000/api/docs>, and its OpenAPI document
+at `/api/openapi` and in
+[`apps/loyalty_engine_api/openapi.json`](apps/loyalty_engine_api/openapi.json).
+After changing an endpoint, regenerate that file with `mix openapi.export`.
 
 ## Quality checks
 
@@ -87,9 +91,10 @@ failure:
 2. A format check that does not rewrite files. Fix formatting with `mix format`.
 3. A check that the lockfile has no unused dependencies.
 4. Credo in strict mode.
-5. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
+5. A check that `apps/loyalty_engine_api/openapi.json` matches the code.
+6. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
    minutes.
-6. All tests with coverage, which fails below 90% line coverage of the domain
+7. All tests with coverage, which fails below 90% line coverage of the domain
    application. The HTML reports are written to each application's `cover/`.
 
 `main` only accepts changes through pull requests whose `quality` check passes.

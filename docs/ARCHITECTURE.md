@@ -104,25 +104,66 @@ unknown route or a malformed body, are rendered by
 [D17](DECISIONS.md#d17-define-the-jsonapi-documents-errors-and-content-negotiation)
 and a code taken from the status, such as `not_found` or `bad_request`.
 
+### API description
+
+The API describes itself with an OpenAPI 3 document built by `open_api_spex`
+from the code, as decided in
+[D40](DECISIONS.md#d40-describe-the-api-with-a-generated-openapi-document):
+
+- Each controller declares an operation per action, with its parameters,
+  request document, and one response per status it answers. The operation ids
+  are the use case names, such as `earnPoints`.
+- Each capability's `open_api.ex` defines its `OpenApi` module, which nests
+  one schema module per resource or document, such as
+  `Members.OpenApi.MemberDocument`. They are built with the JSON:API helpers
+  of `JsonApi.OpenApiSchema`, and their objects reject undocumented members.
+  `json_api/open_api.ex` holds the shared ones, such as
+  `JsonApi.OpenApi.ErrorDocument`, which describes every error.
+- `LoyaltyEngineApi.ApiSpec` collects the operations from the router. The
+  `api` pipeline puts it in the connection, `GET /api/openapi` renders it as
+  JSON, and `GET /api/docs`, outside the pipeline, serves a Scalar page that
+  loads it in the browser.
+- `mix openapi.export` writes it to `apps/loyalty_engine_api/openapi.json`,
+  which is committed, and `mix quality` fails when that file differs from the
+  code.
+- The specification documents; it does not validate requests. `Params` and
+  the domain's requests keep validating them, with their own error codes.
+
+```mermaid
+flowchart LR
+  Controllers[Controllers: operations] --> ApiSpec[LoyaltyEngineApi.ApiSpec]
+  Schemas[Capability open_api.ex and JsonApi.OpenApiSchema] --> Controllers
+  Router[Router] --> ApiSpec
+  ApiSpec -->|GET /api/openapi| Json[OpenAPI JSON]
+  Json -->|loaded by| Scalar[GET /api/docs: Scalar page]
+  ApiSpec -->|mix openapi.export| File[openapi.json, checked by mix quality]
+  ApiSpec -->|assert_documented| Tests[HTTP tests]
+```
+
 The HTTP application follows the same layout rules as the domain:
 
 ```text
 apps/loyalty_engine_api/lib/loyalty_engine_api/
   application.ex, endpoint.ex, router.ex   OTP and Phoenix entry points
   cors.ex                                  CORS policy of the endpoint
-  health/controller.ex                     one folder per capability
+  api_spec.ex                              OpenAPI document of the API (D40)
+  api_docs/controller.ex                   Scalar page of the API reference
+  health/controller.ex, open_api.ex        one folder per capability
   members/
     controller.ex                          calls Members, chooses the status
     params.ex                              parses the creation document
     json.ex                                builds the members documents
+    open_api.ex                            OpenAPI schemas of its documents
   wallets/
     controller.ex                          calls Ledger and Members
     json.ex                                builds the wallets documents
+    open_api.ex                            OpenAPI schemas of its documents
   transactions/                            ledger actions (D35)
     controller.ex                          earn, redeem, reverse, show, index
     params.ex                              documents and Idempotency-Key
     json.ex                                builds the transactions documents
-  accounts/json.ex                         account resources, included only
+    open_api.ex                            OpenAPI schemas of its documents
+  accounts/json.ex, open_api.ex            account resources, included only
   json_api/                                shared JSON:API code (D18)
     document.ex                            reads a request document's data
     response.ex                            media type, documents, and errors
@@ -130,8 +171,10 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     content_type.ex                        endpoint plug: 415 before parsing
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
+    open_api.ex, open_api_schema.ex        error schema and OpenAPI helpers
+apps/loyalty_engine_api/openapi.json       exported OpenAPI document
 apps/loyalty_engine_api/requests/          manual requests, one file per use case
-  health/, members/, ledger/{wallets,movements,transactions}/
+  api_docs/, health/, members/, ledger/{wallets,movements,transactions}/
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -684,13 +727,15 @@ declares one type with `@moduletag`, as decided in
 A conventions test in each application enforces it for every test module,
 parsing each file so text inside strings does not count. The HTTP application's
 conventions test also checks that every route of the router is requested by
-a file of `requests/` (D39).
+a file of `requests/` (D39). Every HTTP test that reads a controller's
+response also checks it with `ConnCase.assert_documented/1` against the schema
+its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
 | `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, and wallets controllers, error rendering, CORS |
+| `:http` | Health, members, wallets, transactions, and API description controllers, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit

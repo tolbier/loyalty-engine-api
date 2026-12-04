@@ -197,7 +197,7 @@ listed. Invalid input gets a predictable error.
   Ledger and Members, so each use case depends only on its port (D38).
 - [x] **6.24** Organize the HTTP request files by use case: one folder per
   context and capability and one file per use case with all its scenarios.
-- [ ] **6.25** Describe the API with an OpenAPI document generated from the
+- [x] **6.25** Describe the API with an OpenAPI document generated from the
   code, served with a Scalar UI, and checked against the HTTP responses.
 - [ ] **6.26** Run the request files in CI against a fresh server, with body
   assertions on balances and replays.
@@ -292,7 +292,9 @@ justify them.
 Every step that adds or changes an endpoint also adds or updates the requests
 file of its use case in `apps/loyalty_engine_api/requests/`, with one request
 per scenario and its assertions, following decision D39, and runs every file
-against a local server with httpyac before the step is reviewed.
+against a local server with httpyac before the step is reviewed. It also
+declares the endpoint's OpenAPI operation and schemas and regenerates
+`openapi.json` with `mix openapi.export`, following decision D40.
 
 Prefix new test names and roadmap commit subjects with the corresponding
 `[RM_X_Y]` step identifier, following the project instructions in

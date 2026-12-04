@@ -172,6 +172,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   defp json_response(conn, status, media_type) do
     assert conn.status == status
+    assert_documented(conn)
     assert get_resp_header(conn, "content-type") == [media_type]
     Jason.decode!(conn.resp_body)
   end
