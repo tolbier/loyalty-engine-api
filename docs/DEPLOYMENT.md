@@ -11,7 +11,9 @@ the roadmap in issue #46. Since 2026-12-01 the API answers at
   Fly Managed Postgres Developer plan so the free allowance covers the API.
 - The React client lives in its own repository, is served as an assets-only
   Cloudflare Worker at `https://loyalty-engine-web.ltoyos.workers.dev`, and
-  reaches the API through CORS (D9). That origin is the only one allowed.
+  reaches the API through CORS (D9). Since the web client's step 5.1 it also
+  answers at `https://app.loyalty-engine.tolbier.com`; those two origins are
+  the only ones allowed.
 - Fly's Free plan gives a personal organization `$5` of usage a month once a
   card is added. Usage above it bills the whole month, so machines stop when
   idle and a spending alert is set. Check the
