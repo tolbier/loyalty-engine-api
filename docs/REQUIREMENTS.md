@@ -256,6 +256,9 @@ separate sign-in of each client planned in step 6.1.
   with authorization tests per role, security schemes in the OpenAPI
   document, and credentials seeded by `mix requests`.
 - [ ] **7.10** Give operators the global views of partners and members.
+- [ ] **7.11** Summarize a partner's activity for its dashboard: members,
+  points earned, redeemed, and outstanding per program, and the latest
+  transactions, at one endpoint scoped to the partner.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
