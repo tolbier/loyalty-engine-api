@@ -231,10 +231,13 @@ separate sign-in of each client planned in step 6.1.
   partner enrols its customers as global members by customer reference and
   verified email; the visibility of member emails; API versioning; and the
   email provider.
-- [ ] **7.3** Version the API under `/api/v1`, updating the requests files,
-  the OpenAPI document, and the clients.
+- [ ] **7.3** Version the API under `/api/v1`, updating the requests files
+  and the OpenAPI document. The unversioned `/api` routes keep answering
+  during the transition, so the deployed web client works until its step 4.1
+  moves to `/api/v1`.
 - [ ] **7.4** Serve the API at `api.` of the domain on Fly.io with its
-  certificate, and allow the web client's origin with credentials.
+  certificate, and allow the web client's origin with credentials. Retire the
+  unversioned `/api` routes once the web client's step 4.1 is deployed.
 - [ ] **7.5** Add users and sign-in with magic links: the session cookie,
   personal tokens for tools, an endpoint with the current user and roles, and
   email delivery with a local mailbox in development.
