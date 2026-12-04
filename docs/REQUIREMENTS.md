@@ -245,7 +245,9 @@ separate sign-in of each client planned in step 6.1.
 - [ ] **7.6** Add partners, their programs, and their users, scoping every
   query and operation to the user's partner, and list the partner's programs
   with their currency at `GET /api/v1/programs`, so clients choose a currency
-  instead of typing it.
+  instead of typing it. An operator creates a partner and its first partner
+  user, who gets an invitation email with a magic link, and partner users
+  invite their colleagues.
 - [ ] **7.7** Let a partner enrol a customer by customer reference and
   verified email, linked to a global member, and list only its customers and
   the accounts of its programs.

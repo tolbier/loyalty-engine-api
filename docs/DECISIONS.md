@@ -1985,6 +1985,12 @@ session can live in an `HttpOnly` cookie.
   the key: its programs, their system accounts, and the accounts of its
   customers. A program of another partner answers as not found. Operators
   reach every partner through their own endpoints (step 7.10).
+- **Onboarding.** Users are not created by signing up. The first operator is
+  created with a Mix task (step 7.5). An operator creates a partner and its
+  first partner user, who receives an invitation email with a magic link; a
+  partner user then invites colleagues, creates the partner's programs and
+  keys, and enrols its customers (steps 7.6 to 7.8). Whether enrolling a
+  customer also emails them is decided in step 7.7.
 - **Customers and members.** A member is global to the platform. A partner
   enrols a customer with its own customer reference, unique per partner, and
   an email. The enrolment links to the global member whose verified email
