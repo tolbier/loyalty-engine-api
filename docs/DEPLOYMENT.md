@@ -34,9 +34,9 @@ cookie (section 7 of the roadmap).
   2027-10-21. Automatic renewal is on; losing the domain would break the app,
   the API, and the sign-in emails.
 - Hosts: `api.loyalty-engine.tolbier.com` serves the API on Fly.io since
-  step 7.4, and `app.loyalty-engine.tolbier.com` is planned for the web
-  client's Worker in its step 5.1. `loyalty-engine-api.fly.dev` keeps
-  answering, and the deployed web client still calls it until it moves.
+  step 7.4, and `app.loyalty-engine.tolbier.com` the web client's Worker
+  since its step 5.1, which calls the API at `api.`.
+  `loyalty-engine-api.fly.dev` keeps answering.
 - DNS: Cloudflare's free plan hosts the zone, with the nameservers
   `karl.ns.cloudflare.com` and `nicole.ns.cloudflare.com` set at cdmon on
   2026-12-04; cdmon stays the registrar and DNSSEC is off. The zone held no
@@ -55,11 +55,11 @@ cookie (section 7 of the roadmap).
   API answering `no-store` gains nothing from caching. DDoS protection and
   security rules belong to step 13.1, which may proxy a first-level host or
   buy Cloudflare's Advanced Certificate Manager instead.
-- Cloudflare's free certificate covers `tolbier.com` and `*.tolbier.com`, not
-  a second-level name such as `app.loyalty-engine.tolbier.com`. A Worker's
-  custom domain should get a certificate for its exact name; step 5.1 checks
-  it, and falls back to first-level names such as `loyalty.tolbier.com` if it
-  does not.
+- Cloudflare's free Universal certificate covers `tolbier.com` and
+  `*.tolbier.com`, not a second-level name. A Worker's custom domain gets its
+  own certificate instead: `app.loyalty-engine.tolbier.com` has one from
+  Google Trust Services naming it, checked in the web client's step 5.1, so
+  the second-level names work and the first-level fallback was not needed.
 
 ## Local tooling
 
