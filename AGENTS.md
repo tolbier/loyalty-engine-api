@@ -69,8 +69,9 @@ implemented.
 ## Roadmap commit messages
 
 For commits related to a numbered step in `docs/REQUIREMENTS.md`, prefix the
-commit subject with `[RM_X_Y]`, where `X.Y` is the step number. For example,
-changes for step 1.1 use `[RM_1_1]`.
+commit subject with the roadmap's key prefix and the step number, as
+`[PREFIX_X_Y]`. The roadmap names its prefix; without one, use `RM`. For
+example, changes for step 1.1 use `[RM_1_1]`.
 
 ## Roadmap test names
 

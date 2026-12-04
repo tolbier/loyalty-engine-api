@@ -36,6 +36,10 @@ public demo. Each section is refined before it starts, following the use cases
 and their order decided in step 6.1. The GitHub Project's backlog orders the
 tickets of this repository and of the web client together.
 
+The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
+`[BE_7_3]`. Commits before 2026-12-04 used `[RM_X_Y]`, and test names keep
+`[RM_X_Y]`.
+
 ### 1. Define the foundation contract
 
 - [x] **1.1** Create `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`. Review the
