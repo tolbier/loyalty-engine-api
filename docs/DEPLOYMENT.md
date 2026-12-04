@@ -153,7 +153,7 @@ fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Le
 
 `{:ok, []}` means the ledger reconciles. Otherwise each `Discrepancy` names the
 transaction or member account by public id, with the expected and actual
-values. A scheduled job replaces this manual run in section 9.
+values. A scheduled job replaces this manual run in section 10.
 
 ## Automatic deployments
 

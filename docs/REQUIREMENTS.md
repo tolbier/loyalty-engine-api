@@ -30,9 +30,11 @@ API clients
 
 ## Roadmap
 
-Sections 1 to 4 cover Sprint 1. Sections 5 to 8 cover Sprints 2 to 5, and
-sections 9 to 11 the product expansion of Sprint 6. Each section is refined
-before it starts, following the use cases and their order decided in step 6.1.
+Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5,
+sections 10 to 12 the product expansion of Sprint 6, and section 13 opens the
+public demo. Each section is refined before it starts, following the use cases
+and their order decided in step 6.1. The GitHub Project's backlog orders the
+tickets of this repository and of the web client together.
 
 ### 1. Define the foundation contract
 
@@ -208,64 +210,108 @@ listed. Invalid input gets a predictable error.
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
 
-### 7. Serve partners
+### 7. Identity and access
 
-- [ ] **7.1** Decide how partners and their programs own their accounts and
-  refer to global members by customer reference, how a partner authenticates
-  with API keys, how the API is versioned, and the
-  visibility of member emails.
-- [ ] **7.2** Add partners and programs, scoping every query and operation to
-  the authenticated partner.
-- [ ] **7.3** Require an API key for every endpoint except the health check,
-  closing the public write access of the demo.
-- [ ] **7.4** Version the API under `/api/v1`, updating the requests files and
-  the clients.
+One identity for people, with roles, and API keys for partner systems. The web
+client is one app with a section per role, on a domain of its own shared with
+the API, so the session lives in an `HttpOnly` cookie. This replaces the
+separate sign-in of each client planned in step 6.1.
 
-Acceptance: a partner reaches only its own programs, members, and ledger, and
-an unauthenticated request is rejected.
+- [ ] **7.1** Buy the project's domain, check its registrar's pricing and
+  renewal, and record it in `docs/DEPLOYMENT.md`.
+- [ ] **7.2** Decide identity and access: the actors, which are operators,
+  partner users, members, and partner systems; users and their roles;
+  sign-in with magic links; the session cookie on the shared domain, bearer
+  tokens for tools, and CSRF protection; API keys for partner systems; how a
+  partner enrols its customers as global members by customer reference and
+  verified email; the visibility of member emails; API versioning; and the
+  email provider.
+- [ ] **7.3** Version the API under `/api/v1`, updating the requests files,
+  the OpenAPI document, and the clients.
+- [ ] **7.4** Serve the API at `api.` of the domain on Fly.io with its
+  certificate, and allow the web client's origin with credentials.
+- [ ] **7.5** Add users and sign-in with magic links: the session cookie,
+  personal tokens for tools, an endpoint with the current user and roles, and
+  email delivery with a local mailbox in development.
+- [ ] **7.6** Add partners, their programs, and their users, scoping every
+  query and operation to the user's partner.
+- [ ] **7.7** Let a partner enrol a customer by customer reference and
+  verified email, linked to a global member, and list only its customers and
+  the accounts of its programs.
+- [ ] **7.8** Let a partner user create and revoke API keys for the partner's
+  systems, stored as hashes.
+- [ ] **7.9** Require authentication on every endpoint except the health
+  check and the API reference, closing the public write access of the demo,
+  with authorization tests per role, security schemes in the OpenAPI
+  document, and credentials seeded by `mix requests`.
+- [ ] **7.10** Give operators the global views of partners and members.
 
-### 8. Notify partners with webhooks
+Acceptance: a partner reaches only its own programs, customers, and ledger,
+through a signed-in user or an API key; an operator sees every partner; and an
+unauthenticated request is rejected.
 
-- [ ] **8.1** Decide the webhook events, payloads, signing, delivery
+### 8. Serve members
+
+- [ ] **8.1** Decide what a signed-in member can do on their own: their
+  balances in every program, their history, and whether they link the
+  memberships that partners enrolled with another email.
+- [ ] **8.2** Add the member's own wallet and history endpoints.
+
+Acceptance: a signed-in member sees their balances and history in every
+program, and nothing of other members.
+
+### 9. Notify partners with webhooks
+
+- [ ] **9.1** Decide the webhook events, payloads, signing, delivery
   guarantees, and retry policy, and whether durable jobs such as Oban are
   warranted.
-- [ ] **8.2** Enqueue the deliveries in the same database transaction as the
+- [ ] **9.2** Enqueue the deliveries in the same database transaction as the
   movement, and deliver them under supervision.
-- [ ] **8.3** Verify retries, failures, duplicates, and signature checks.
+- [ ] **9.3** Verify retries, failures, duplicates, and signature checks.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing.
 
-### 9. Expire points
+### 10. Expire points
 
-- [ ] **9.1** Decide the expiration rule, per earned lot or global, and its
+- [ ] **10.1** Decide the expiration rule, per earned lot or global, and its
   ledger entries.
-- [ ] **9.2** Expire the points with a scheduled job and verify it.
+- [ ] **10.2** Expire the points with a scheduled job and verify it.
 
 Acceptance: expired points leave the balance through ledger entries, and the
 ledger reconciles.
 
-### 10. Exchange points between programs
+### 11. Exchange points between programs
 
-- [ ] **10.1** Decide exchange rates, their source, and the entries of an
+- [ ] **11.1** Decide exchange rates, their source, and the entries of an
   exchange across two currencies.
-- [ ] **10.2** Implement atomic, idempotent exchanges and their endpoint.
-- [ ] **10.3** Record the settlement between programs and reconcile it,
+- [ ] **11.2** Implement atomic, idempotent exchanges and their endpoint.
+- [ ] **11.3** Record the settlement between programs and reconcile it,
   without real payments.
 
 Acceptance: an exchange moves the points of both programs in one transaction,
 each currency sums to zero, and the settlement reconciles.
 
-### 11. Add real-time updates
+### 12. Add real-time updates
 
-- [ ] **11.1** Decide topics, event payloads, subscription access, and how a
+- [ ] **12.1** Decide topics, event payloads, subscription access, and how a
   client recovers state after reconnecting.
-- [ ] **11.2** Publish events only after successful database commits.
-- [ ] **11.3** Expose the events through Phoenix Channels, testing subscription,
+- [ ] **12.2** Publish events only after successful database commits.
+- [ ] **12.3** Expose the events through Phoenix Channels, testing subscription,
   payloads, and disconnect and reconnect behavior.
 
 Acceptance: a subscribed client receives a confirmed movement, and a failed
 operation publishes nothing.
+
+### 13. Open the public demo
+
+- [ ] **13.1** Decide rate limits and abuse prevention, and whether the demo
+  data is reset periodically or isolated per visitor, together with the web
+  client's public demo.
+- [ ] **13.2** Implement them and verify them against the deployed API.
+
+Acceptance: the demo can be public without visitors altering each other's
+data or exhausting the API.
 
 ## Acceptance checklist
 
@@ -305,10 +351,10 @@ Prefix new test names and roadmap commit subjects with the corresponding
 
 ## Scope and limitations
 
-The product expansion of sections 9 to 11 is refined once the ledger is
+The product expansion of sections 10 to 12 is refined once the ledger is
 stable, checking current provider pricing and limits. The demo API already
-accepts public writes: section 7 adds authentication, and rate limiting and
-abuse prevention remain to be planned. Section 7 also decides the visibility of
+accepts public writes: section 7 adds authentication, and section 13 rate
+limiting and abuse prevention. Section 7 also decides the visibility of
 member emails, which `GET /api/members` and `GET /api/members/:id` show to any
 client until then.
 
