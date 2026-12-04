@@ -2,8 +2,9 @@ defmodule LoyaltyEngineApi.ApiDocs.Controller do
   @moduledoc """
   Serves the API reference: a Scalar page that renders the OpenAPI document of
   `/api/openapi` (D40). Scalar loads from a CDN, pinned to its major version.
-  The document is a source with an explicit slug: without one, Scalar's hash
-  routing looks up an empty document slug and the page never loads.
+  The page mounts it on `#scalar`: the Scalar script also mounts itself,
+  without configuration, on any element with the id `api-reference`, which
+  would show a second, empty reference.
   """
 
   use LoyaltyEngineApi, :controller
@@ -17,13 +18,9 @@ defmodule LoyaltyEngineApi.ApiDocs.Controller do
       <title>Loyalty Engine API</title>
     </head>
     <body>
-      <div id="api-reference"></div>
+      <div id="scalar"></div>
       <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1"></script>
-      <script>
-        Scalar.createApiReference("#api-reference", {
-          sources: [{url: "/api/openapi", slug: "loyalty-engine-api"}]
-        })
-      </script>
+      <script>Scalar.createApiReference("#scalar", {url: "/api/openapi"})</script>
     </body>
   </html>
   """
