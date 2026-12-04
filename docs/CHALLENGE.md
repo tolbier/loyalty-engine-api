@@ -92,19 +92,13 @@ itself does not erase earlier Git history; if a clean public history is
 required, establish the new backend repository history separately before
 publishing it.
 
-## 2.1 Architectural decisions and project guidance
+## 2.1 Architectural decisions
 
-The backend should follow the architectural decisions and
-engineering principles documented in the existing project at
-`/home/toyos/Projects/Elixir/ctv_os_phoenix_challenge`. In particular, consult
-its `docs/project_guide/` materials for architecture, boundaries, domain
-modeling, interfaces, persistence, testing and quality, clean code, and
-operations; also consult `docs/BOUNDARIES.md` and the relevant domain and
-requirements documents for the project-specific decisions. Apply the decisions
-that fit this project, adapting examples to the loyalty domain and the
-API boundaries defined above. If a decision conflicts with this brief or a
-later approved requirement, record and resolve the conflict explicitly
-before implementation.
+Each repository records its own architecture and decisions in its `docs/`
+directory: `ARCHITECTURE.md` for the current structure and `DECISIONS.md` for
+the reasons. Those documents are the source of truth. If a decision conflicts
+with this brief or a later approved requirement, record and resolve the
+conflict explicitly before implementation.
 
 ## 3. Learning objectives
 
