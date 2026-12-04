@@ -1871,7 +1871,10 @@ code with `open_api_spex`:
   also in production, since the demo API is public. Scalar was chosen over
   Swagger UI and Redoc for its reference layout with a request client. The
   page loads Scalar from a CDN pinned to its major version, so the
-  application serves no assets.
+  application serves no assets. Since step 6.27 the page names the document
+  as a source with an explicit slug: opened without a hash, Scalar's hash
+  routing looked up an empty document slug and never left its loading
+  skeleton.
 - `mix openapi.export` writes the document to
   `apps/loyalty_engine_api/openapi.json`, which is committed so clients can
   read it without the server, and `mix quality` fails when it is out of date,

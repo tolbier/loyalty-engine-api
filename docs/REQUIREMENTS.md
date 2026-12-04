@@ -201,6 +201,8 @@ listed. Invalid input gets a predictable error.
   code, served with a Scalar UI, and checked against the HTTP responses.
 - [ ] **6.26** Run the request files in CI against a fresh server, with body
   assertions on balances and replays.
+- [x] **6.27** Load the API reference at `/api/docs` without a hash, by naming
+  the OpenAPI document as a Scalar source with an explicit slug.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
