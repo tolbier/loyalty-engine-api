@@ -217,8 +217,9 @@ client is one app with a section per role, on a domain of its own shared with
 the API, so the session lives in an `HttpOnly` cookie. This replaces the
 separate sign-in of each client planned in step 6.1.
 
-- [ ] **7.1** Buy the project's domain, check its registrar's pricing and
-  renewal, and record it in `docs/DEPLOYMENT.md`.
+- [x] **7.1** Use the user's domain, `tolbier.com` at cdmon, for the project,
+  and record its registrar, renewal, planned hosts, and DNS in
+  `docs/DEPLOYMENT.md`.
 - [ ] **7.2** Decide identity and access: the actors, which are operators,
   partner users, members, and partner systems; users and their roles;
   sign-in with magic links; the session cookie on the shared domain, bearer
