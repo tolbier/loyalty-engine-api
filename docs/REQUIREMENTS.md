@@ -197,6 +197,10 @@ listed. Invalid input gets a predictable error.
   Ledger and Members, so each use case depends only on its port (D38).
 - [x] **6.24** Organize the HTTP request files by use case: one folder per
   context and capability and one file per use case with all its scenarios.
+- [ ] **6.25** Describe the API with an OpenAPI document generated from the
+  code, served with a Scalar UI, and checked against the HTTP responses.
+- [ ] **6.26** Run the request files in CI against a fresh server, with body
+  assertions on balances and replays.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
 through the domain and the API, and the ledger reconciles.
