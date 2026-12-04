@@ -1,0 +1,169 @@
+# EarnPoints: POST /api/wallets/:wallet_id/earn (D27, D28, D30, D35, D36).
+# Every intent needs its own Idempotency-Key; the keys here derive from the new
+# wallet's id, so each run uses new ones.
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+
+@walletId = {{createMember.data.relationships.wallets.data[0].id}}
+
+### Earn points
+# Expected: 201 with the transaction, Location: /api/transactions/<id>, and the
+# member account included with balance 100.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
+
+?? status == 201
+
+### Retry the earn with the same key
+# Expected: the same 201 and Location as the first attempt; nothing is earned.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
+
+?? status == 201
+
+### Reuse the key for another amount
+# Expected: 422 with code idempotency_key_reused.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 50}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == idempotency_key_reused
+
+### Earn without an Idempotency-Key
+# Expected: 400 with code idempotency_key_missing and source.header.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == idempotency_key_missing
+
+### Earn with an invalid Idempotency-Key
+# Expected: 400 with code invalid_idempotency_key and source.header.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: not ascii é
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == invalid_idempotency_key
+
+### Earn in an unknown currency
+# Expected: 422 with code unknown_currency on /data/attributes/currency.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-currency-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "NOPE", "amount": 100}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == unknown_currency
+
+### Earn a zero amount
+# Expected: 422 with code not_positive on /data/attributes/amount.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-zero-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 0}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == not_positive
+
+### Earn more than the cap of one movement
+# Expected: 422 with code too_large on /data/attributes/amount (D36).
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-cap-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 1000000001}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == too_large
+
+### Earn without an amount
+# Expected: 422 with code required on /data/attributes/amount.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-missing-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == required
+
+### Earn with an external reference of 256 characters
+# Expected: 422 with code too_long on /data/attributes/externalReference.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-long-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10, "externalReference": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == too_long
+
+### Earn with a NUL character in the external reference
+# Expected: 422 with code invalid_format on
+# /data/attributes/externalReference, not 500.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-nul-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10, "externalReference": "receipt\u0000"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_format
+
+### Earn in an unknown wallet
+# Expected: 404 with code not_found.
+POST {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-unknown-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10}}}
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found
+
+### Earn in a wallet whose id is not a UUID
+# Expected: 404 with code not_found.
+POST {{baseUrl}}/api/wallets/42/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: earn-malformed-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10}}}
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found
+
+### Earn as plain JSON
+# Expected: 415 with code unsupported_media_type.
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/json
+Idempotency-Key: earn-json-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 10}}}
+
+?? status == 415
+?? js response.parsedBody.errors[0].code == unsupported_media_type

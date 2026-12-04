@@ -195,7 +195,7 @@ listed. Invalid input gets a predictable error.
   member registration never fails on insert.
 - [x] **6.23** Configure one adapter key and one Mox double per port in
   Ledger and Members, so each use case depends only on its port (D38).
-- [ ] **6.24** Organize the HTTP request files by use case: one folder per
+- [x] **6.24** Organize the HTTP request files by use case: one folder per
   context and capability and one file per use case with all its scenarios.
 
 Acceptance: all initial business rules in section 4 of the brief are verified
@@ -285,9 +285,10 @@ rules in the domain, persistence and concurrency against PostgreSQL, and HTTP
 contracts through the API. End-to-end tests are optional until the user journeys
 justify them.
 
-Every step that adds or changes an endpoint also adds or updates its requests
-file in `apps/loyalty_engine_api/requests/`, with one request per use case,
-following decision D14.
+Every step that adds or changes an endpoint also adds or updates the requests
+file of its use case in `apps/loyalty_engine_api/requests/`, with one request
+per scenario and its assertions, following decision D39, and runs every file
+against a local server with httpyac before the step is reviewed.
 
 Prefix new test names and roadmap commit subjects with the corresponding
 `[RM_X_Y]` step identifier, following the project instructions in

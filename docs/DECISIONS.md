@@ -625,6 +625,8 @@ type changes. Directories by type were the alternative.
 
 ## D14. Keep a requests file for every controller
 
+Superseded by D39 in step 6.24.
+
 **Context.** The HTTP tests use `Phoenix.ConnTest`, which calls the endpoint
 inside the test process. The project owner wants a way to try every use case of
 the endpoints against a running server.
@@ -1007,7 +1009,8 @@ with the first persisted contexts.
 - Kept: every operation of a context or capability is a use case behind its
   facade, even when it only calls a port (D19); removing `OpenWallet` was
   proposed and rejected.
-- Kept: one `.http` file per controller with one request per use case,
+- Kept, and replaced by D39 in step 6.24: one `.http` file per controller with
+  one request per use case,
   including failures (D14), although HTTP tests cover the same cases.
 - Kept: Ecto schemas as context entities with their changesets (D20).
 - Simplified in step 5.8, and reverted by step 6.23 (D38): one configuration
@@ -1801,3 +1804,44 @@ the double of its port.
   `config/test.exs` 12 doubles; Health already had one port and one key.
 - The tests only renamed their doubles, so they keep their prefixes (D25).
 - The coverage gate ignores the doubles by name instead of listing them.
+
+## D39. Keep a requests file for every use case
+
+**Context.** D14 kept one `.http` file per controller. As the ledger grew,
+`transactions.http` mixed earn, redeem, reversal, and two reads, some
+scenarios were missing, and every file needed ids copied by hand from another
+one before it ran.
+
+**Decision.**
+
+- `apps/loyalty_engine_api/requests/` has one `.http` file per use case with
+  an endpoint, named after the use case, in folders that follow the domain
+  (D37): `health/`, `members/`, and `ledger/{wallets,movements,transactions}/`.
+- Each file holds every scenario of its use case, with the expected result in
+  a comment. It starts by creating what it needs, such as a member and an
+  earn, and later requests read those responses by name, so it runs from top
+  to bottom on its own. Emails and idempotency keys derive from new ids, so a
+  file can run again against the same database.
+- The files are written for httpyac, which runs them in VS Code and from a
+  terminal. Its `??` assertions check the status and the error codes that each
+  comment expects, so a terminal run checks a local server or the deployed
+  API. `requests/README.md` lists the files and the use cases without an
+  endpoint.
+- The API's conventions test checks that every route of the router is
+  requested by some file, so a new endpoint cannot miss its requests.
+- `http-client.env.json`, at the repository root, holds the `local` and
+  `prod` environments, which httpyac lists in VS Code and takes with `--env`.
+
+**Reason.** One file per scenario would repeat the setup in every file,
+because a request can only read the responses of its own file. One file per
+use case keeps the scenarios of an operation together, and the folders find
+them as the domain does. The VS Code REST Client reads responses with another
+syntax and has no terminal runner, so its files could only be checked by
+hand; httpyac checks them in one command.
+
+**Consequences.**
+
+- The VS Code REST Client and the JetBrains HTTP client no longer run the
+  files that chain requests; the workspace recommends the httpyac extension.
+- `OpenWallet`, `ListWalletsByMembers`, and `ReconcileLedger` have no file:
+  the first two run inside other use cases, and the last has no endpoint (D34).

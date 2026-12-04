@@ -1,0 +1,31 @@
+# FetchMember: GET /api/members/:id (D17, D18).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+### Fetch the member
+# Expected: 200 with the member document and their wallet included.
+GET {{baseUrl}}/api/members/{{createMember.data.id}}
+
+?? status == 200
+
+### Fetch an unknown member
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/members/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found
+
+### Fetch a member by an id that is not a UUID
+# Expected: 404 with code not_found, without a database lookup.
+GET {{baseUrl}}/api/members/42
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found

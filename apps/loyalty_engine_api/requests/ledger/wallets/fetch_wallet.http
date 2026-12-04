@@ -1,0 +1,48 @@
+# FetchWallet: GET /api/wallets/:id, with its accounts (D17, D24, D35).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+
+@walletId = {{createMember.data.relationships.wallets.data[0].id}}
+
+### Fetch the new wallet
+# Expected: 200 with the member relationship and no accounts yet.
+GET {{baseUrl}}/api/wallets/{{walletId}}
+
+?? status == 200
+
+### Setup: earn points in the demo program
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: fetch-wallet-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+### Fetch the wallet with its account
+# Expected: 200 with the accounts relationship and the DEMO account included
+# with balance 100.
+GET {{baseUrl}}/api/wallets/{{walletId}}
+
+?? status == 200
+
+### Fetch an unknown wallet
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found
+
+### Fetch a wallet by an id that is not a UUID
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/wallets/42
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found

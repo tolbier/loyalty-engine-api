@@ -132,10 +132,10 @@ the `mad` region.
 
 ## Requests against the demo
 
-The requests files of D14 run against the demo by choosing their `prod`
+The requests files of D39 run against the demo by choosing their `prod`
 environment, which sets `baseUrl` to `https://loyalty-engine-api.fly.dev`: in
-VS Code, with `Rest Client: Switch Environment`, and in JetBrains, with the
-environment selector of each file. The first request after an idle period waits
+VS Code, with httpYac's environment selector, and from a terminal, with
+`npx httpyac send --env prod`. The first request after an idle period waits
 for the machine to start, and the successful `POST` requests create members in
 the demo database, so use fictitious data.
 

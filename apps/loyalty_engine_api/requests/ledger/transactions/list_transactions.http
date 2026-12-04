@@ -1,0 +1,56 @@
+# ListTransactions: GET /api/wallets/:wallet_id/transactions, the history of a
+# wallet, newest first (D35).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/members
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+
+@walletId = {{createMember.data.relationships.wallets.data[0].id}}
+
+### Setup: earn 100 points
+POST {{baseUrl}}/api/wallets/{{walletId}}/earn
+Content-Type: application/vnd.api+json
+Idempotency-Key: history-earn-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+
+### Setup: redeem 30 points
+POST {{baseUrl}}/api/wallets/{{walletId}}/redeem
+Content-Type: application/vnd.api+json
+Idempotency-Key: history-redeem-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 30}}}
+
+### List the history of the wallet
+# Expected: 200 with the redemption, then the earn, their member account
+# included once, links first/prev/next/last, and meta.total 2.
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions
+
+?? status == 200
+
+### List the history a transaction at a time
+# Expected: 200 with the redemption only and a next link.
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions?page[size]=1
+
+?? status == 200
+
+### List the history with an invalid page
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions?page[number]=0
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request
+
+### List the history of an unknown wallet
+# Expected: 404 with code not_found.
+GET {{baseUrl}}/api/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f/transactions
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == not_found
