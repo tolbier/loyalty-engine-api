@@ -249,7 +249,8 @@ API keys, and every operation is scoped to the partner's own programs.
 - **Rules:** a partner reaches only its programs, their system accounts, and
   the member accounts of those programs. A partner links its customer reference
   to a global member, so two partners can award points to the same wallet.
-  Section 7 decides which member data each partner sees, such as the email.
+  A partner sees only the customer reference and the email it gave, never the
+  member's global email or other partners' data (D42).
 - **Errors:** missing or invalid API key, and a program of another partner.
 - **Entries:** those of use cases 1 to 4, in the partner's programs.
 
