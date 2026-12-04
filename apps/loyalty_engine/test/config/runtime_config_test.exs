@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -175,6 +175,22 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
                    "environment variable PAGE_DEFAULT_SIZE must be an integer between 1 and PAGE_MAX_SIZE",
                    fn -> page_config(:dev) end
     end
+  end
+
+  test "[RM_6_26] uses the development database when DEV_DATABASE is unset" do
+    assert repo_config(:dev)[:database] == "loyalty_engine_dev"
+  end
+
+  test "[RM_6_26] reads the development database name from DEV_DATABASE" do
+    System.put_env("DEV_DATABASE", "loyalty_engine_requests")
+
+    assert repo_config(:dev)[:database] == "loyalty_engine_requests"
+  end
+
+  test "[RM_6_26] ignores DEV_DATABASE in test" do
+    System.put_env("DEV_DATABASE", "loyalty_engine_requests")
+
+    refute Keyword.has_key?(repo_config(:test), :database)
   end
 
   defp page_config(env) do

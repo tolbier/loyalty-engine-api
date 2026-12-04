@@ -59,7 +59,10 @@ To try the endpoints by hand, open the `.http` files in
 `apps/loyalty_engine_api/requests/` with httpyac, in VS Code or from a
 terminal. There is one file per use case, which creates what it needs, runs
 from top to bottom, and checks each response; [the requests README](apps/loyalty_engine_api/requests/README.md)
-lists them and shows how to run them.
+lists them and shows how to run them. To run them all without touching your
+development database, use `mix requests`, which starts a throwaway server on
+port 4100 against a throwaway database and removes both afterwards; CI runs it
+on every pull request.
 
 Every test file declares its type with `@moduletag`: `:unit`, `:integration`,
 or `:http`. To run one type:

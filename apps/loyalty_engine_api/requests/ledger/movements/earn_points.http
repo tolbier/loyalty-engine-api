@@ -16,6 +16,7 @@ Content-Type: application/vnd.api+json
 @walletId = {{createMember.data.relationships.wallets.data[0].id}}
 
 ### Earn points
+# @name earn
 # Expected: 201 with the transaction, Location: /api/transactions/<id>, and the
 # member account included with balance 100.
 POST {{baseUrl}}/api/wallets/{{walletId}}/earn
@@ -25,6 +26,9 @@ Idempotency-Key: earn-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
 
 ?? status == 201
+?? js response.headers.location.endsWith(response.parsedBody.data.id) == true
+?? js response.parsedBody.data.attributes.kind == earn
+?? js response.parsedBody.included[0].attributes.balance == 100
 
 ### Retry the earn with the same key
 # Expected: the same 201 and Location as the first attempt; nothing is earned.
@@ -35,6 +39,9 @@ Idempotency-Key: earn-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100, "externalReference": "receipt-7"}}}
 
 ?? status == 201
+?? js response.headers.location.endsWith(response.parsedBody.data.id) == true
+?? js response.parsedBody.data.id == {{earn.data.id}}
+?? js response.parsedBody.included[0].attributes.balance == 100
 
 ### Reuse the key for another amount
 # Expected: 422 with code idempotency_key_reused.

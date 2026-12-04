@@ -8,11 +8,19 @@ and its `??` assertions check the status and the error codes.
 
 Run them with httpyac: in VS Code with its extension, which the workspace
 recommends, or from a terminal. Both read the environments of
-`http-client.env.json` at the repository root: `local`, the local server, and
-`prod`, the Fly.io demo. Choose one before sending a request.
+`http-client.env.json` at the repository root: `local`, the local server,
+`requests`, the throwaway server of `mix requests`, and `prod`, the Fly.io
+demo. Choose one before sending a request.
+
+To check every file, run `mix requests` from the repository root (D41). It
+starts a server on port 4100 against a throwaway database, runs every file, and
+removes both, so your development database on port 4000 stays as it was. CI
+runs it on every pull request. Options after the command go to httpyac.
 
 ```sh
-# The local server
+# Every file, against a throwaway server and database
+mix requests
+# The local server, which keeps what the requests create
 npx httpyac send --env local --all 'apps/loyalty_engine_api/requests/**/*.http'
 # The Fly.io demo
 npx httpyac send --env prod --all 'apps/loyalty_engine_api/requests/**/*.http'

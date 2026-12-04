@@ -1,5 +1,6 @@
-# Runs the single quality command of D6 on every push to main and pull request,
-# and deploys main to Fly.io once it passes (docs/DEPLOYMENT.md).
+# Runs the single quality command of D6 and the request files of D39 (D41) on
+# every push to main and pull request, and deploys main to Fly.io once both
+# pass (docs/DEPLOYMENT.md).
 name: Quality
 
 on:
@@ -60,8 +61,54 @@ jobs:
 
       - run: mix quality
 
+  # Runs every request file against a throwaway server and database (D41).
+  requests:
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:18.1
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: beam
+        uses: erlef/setup-beam@v1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-requests-otp-${{ steps.beam.outputs.otp-version }}-elixir-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-requests-otp-${{ steps.beam.outputs.otp-version }}-elixir-${{ steps.beam.outputs.elixir-version }}-
+
+      - run: mix deps.get
+
+      - run: mix requests
+
   deploy:
-    needs: quality
+    needs: [quality, requests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # One deployment at a time; a newer push waits instead of cancelling one

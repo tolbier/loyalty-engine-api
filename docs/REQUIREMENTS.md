@@ -199,8 +199,9 @@ listed. Invalid input gets a predictable error.
   context and capability and one file per use case with all its scenarios.
 - [x] **6.25** Describe the API with an OpenAPI document generated from the
   code, served with a Scalar UI, and checked against the HTTP responses.
-- [ ] **6.26** Run the request files in CI against a fresh server, with body
-  assertions on balances and replays.
+- [x] **6.26** Run the request files with `mix requests` against a throwaway
+  server and database, locally and in CI, with body assertions on balances and
+  replays.
 - [x] **6.27** Show the API reference at `/api/docs` once, by mounting Scalar
   on an element that its script does not mount itself on.
 
@@ -294,7 +295,7 @@ justify them.
 Every step that adds or changes an endpoint also adds or updates the requests
 file of its use case in `apps/loyalty_engine_api/requests/`, with one request
 per scenario and its assertions, following decision D39, and runs every file
-against a local server with httpyac before the step is reviewed. It also
+with `mix requests` before the step is reviewed, following decision D41. It also
 declares the endpoint's OpenAPI operation and schemas and regenerates
 `openapi.json` with `mix openapi.export`, following decision D40.
 

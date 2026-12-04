@@ -137,7 +137,9 @@ environment, which sets `baseUrl` to `https://loyalty-engine-api.fly.dev`: in
 VS Code, with httpYac's environment selector, and from a terminal, with
 `npx httpyac send --env prod`. The first request after an idle period waits
 for the machine to start, and the successful `POST` requests create members in
-the demo database, so use fictitious data.
+the demo database, so use fictitious data. That is why the requests do not run
+against the demo after each deployment; CI runs them against a throwaway
+server instead (D41).
 
 ## Reconcile the ledger
 
@@ -156,7 +158,8 @@ values. A scheduled job replaces this manual run in section 9.
 ## Automatic deployments
 
 The `deploy` job of `.github/workflows/quality.yml` runs `flyctl deploy` on
-each push to `main` after the `quality` job passes, one deployment at a time.
+each push to `main` after the `quality` and `requests` jobs pass, one
+deployment at a time.
 It needs a deploy token scoped to the app, stored as the repository secret
 `FLY_API_TOKEN`:
 
