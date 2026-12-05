@@ -5,12 +5,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   `{:error, :wallet_exists}` and lists wallets in the order of insertion. A
   wallet is global, as its member is; every wallet it returns for a partner
   has loaded only the accounts of that partner's programs, with their program
-  (D45).
+  (D45); for the operator, it implements `WalletOverview` with the accounts of
+  every program (D49).
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener
   @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher
   @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
+  @behaviour LoyaltyEngine.Ledger.Ports.Overview.WalletOverview
 
   import Ecto.Query, only: [from: 2]
 
@@ -61,17 +63,28 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
     |> Enum.group_by(& &1.member_id)
   end
 
+  @impl true
+  @spec list_by_members_in_every_program([Wallet.member_id()]) ::
+          %{Wallet.member_id() => [Wallet.t()]}
+  def list_by_members_in_every_program(member_ids) do
+    from(w in Wallet, where: w.member_id in ^member_ids, order_by: w.id)
+    |> Repo.all()
+    |> Repo.preload(accounts: every_account())
+    |> Enum.group_by(& &1.member_id)
+  end
+
   # The accounts of the partner's programs, in the order of their id, each
   # with its program.
   defp accounts(partner_id) do
-    query =
-      from a in Account,
-        join: p in Program,
-        on: p.id == a.program_id,
-        where: p.partner_id == ^partner_id,
-        order_by: a.id,
-        preload: [program: p]
-
+    query = from [a, p] in every_account(), where: p.partner_id == ^partner_id
     [accounts: query]
+  end
+
+  defp every_account do
+    from a in Account,
+      join: p in Program,
+      on: p.id == a.program_id,
+      order_by: a.id,
+      preload: [program: p]
   end
 end

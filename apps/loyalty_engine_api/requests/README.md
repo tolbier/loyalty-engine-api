@@ -49,16 +49,16 @@ file. New
 environments, such as a local server on another port, go in
 `http-client.env.json`.
 
-The files of `identity/` sign in as `requests@example.com`, which `mix requests`
-creates as an operator, or, for the API keys, as `partner@example.com`, a user
-of the partner `Requests Partner` with its `REQ` program, and read the emailed
-token from the development mailbox at `/dev/mailbox`. Against the local server,
-create those users once with `mix loyalty_engine.create_user
-requests@example.com --operator`, `mix loyalty_engine.create_partner "Requests
-Partner" --currency REQ`, and `mix loyalty_engine.create_user
-partner@example.com --partner PARTNER_ID`. They do not run against `prod`, which
-has no mailbox, and at most 5 links per hour go to one email, so restart the
-local server to run them more often.
+The files of `identity/` and `operator/` sign in as `requests@example.com`,
+which `mix requests` creates as an operator, or, for the API keys, as
+`partner@example.com`, a user of the partner `Requests Partner` with its `REQ`
+program, and read the emailed token from the development mailbox at
+`/dev/mailbox`. Against the local server, create those users once with `mix
+loyalty_engine.create_user requests@example.com --operator`, `mix
+loyalty_engine.create_partner "Requests Partner" --currency REQ`, and `mix
+loyalty_engine.create_user partner@example.com --partner PARTNER_ID`. They do
+not run against `prod`, which has no mailbox, and at most 5 links per hour go to
+one email, so restart the local server to run them more often.
 
 The terminal run reports every failed assertion, so it checks the deployed API
 too, with `--env prod`. The unavailable database case of `check_readiness.http`
@@ -76,6 +76,7 @@ The local server listens on `http://localhost:4000`, started with
 | `members/` | `ListMembers` | `GET /api/v1/members` |
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |
 | `identity/` | `ManageApiKeys`, `AuthenticateApiKey` | `GET`, `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` |
+| `operator/` | `BrowsePartners`, `BrowseMembers` | `GET /api/v1/operator/partners`, `/members`, and `/:id` of each |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
 | `ledger/wallets/` | `ListWallets` | `GET /api/v1/members/:member_id/wallets` |
 | `ledger/wallets/` | `FetchWallet` | `GET /api/v1/wallets/:id` |

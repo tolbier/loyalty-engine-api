@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ProgramCreatorMock
   alias LoyaltyEngine.Ledger.ProgramListerMock
+  alias LoyaltyEngine.Ledger.ProgramOverviewMock
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.TransactionFetcherMock
@@ -27,6 +28,7 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger.WalletFetcherMock
   alias LoyaltyEngine.Ledger.WalletListerMock
   alias LoyaltyEngine.Ledger.WalletOpenerMock
+  alias LoyaltyEngine.Ledger.WalletOverviewMock
 
   setup :verify_on_exit!
 
@@ -301,6 +303,33 @@ defmodule LoyaltyEngine.LedgerTest do
                {:ok, %{entries: [program], total: 6, page: %Page{number: 2, size: 5}}}
 
       assert Ledger.list_programs(@partner, %{number: 0}) == {:error, :invalid_page}
+    end
+  end
+
+  describe "the operator's views of the ledger" do
+    test "[RM_7_10] lists the programs of partners, [] for one without any" do
+      [acme, empty] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+      program = %Program{currency: "ACME"}
+
+      expect(ProgramOverviewMock, :list_by_partners, fn [^acme, ^empty] ->
+        %{acme => [program]}
+      end)
+
+      assert Ledger.list_programs_by_partners([acme, empty]) == %{acme => [program], empty => []}
+    end
+
+    test "[RM_7_10] lists the wallets of members in every program, [] for one without any" do
+      [ada, lin] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+      wallet = %Wallet{member_id: ada, accounts: []}
+
+      expect(WalletOverviewMock, :list_by_members_in_every_program, fn [
+                                                                         ^ada,
+                                                                         ^lin
+                                                                       ] ->
+        %{ada => [wallet]}
+      end)
+
+      assert Ledger.list_wallets_in_every_program([ada, lin]) == %{ada => [wallet], lin => []}
     end
   end
 end

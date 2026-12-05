@@ -1,9 +1,10 @@
 defmodule LoyaltyEngine.Members do
   @moduledoc """
   Public facade of the members context, which owns the global members and the
-  partners' enrolments of them (D46). Every operation acts for one partner,
-  which sees its members only through its enrolments. Enrolling a new member
-  also opens their wallet in the `Ledger` context.
+  partners' enrolments of them (D46). Every operation of a partner acts for
+  it, which sees its members only through its enrolments; the operator's
+  views read every member with all their enrolments (D49). Enrolling a new
+  member also opens their wallet in the `Ledger` context.
   """
 
   # Members opens wallets through the Ledger facade and reads the partner's
@@ -13,6 +14,8 @@ defmodule LoyaltyEngine.Members do
     exports: [Member, Enrolment]
 
   alias LoyaltyEngine.Members.Enrolment
+  alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.UseCases.BrowseMembers
   alias LoyaltyEngine.Members.UseCases.EnrolMember
   alias LoyaltyEngine.Members.UseCases.FetchMember
   alias LoyaltyEngine.Members.UseCases.ListMembers
@@ -49,4 +52,20 @@ defmodule LoyaltyEngine.Members do
   """
   @spec fetch_member(partner_id(), term()) :: {:ok, Enrolment.t()} | {:error, :not_found}
   defdelegate fetch_member(partner_id, member_id), to: FetchMember, as: :call
+
+  @doc """
+  Lists every member one page at a time, across partners, each with all their
+  enrolments, for the operator (D49). The page has optional `:number` and
+  `:size` values (D18); invalid ones return `{:error, :invalid_page}`.
+  """
+  @spec list_all_members(term()) :: {:ok, BrowseMembers.listing()} | {:error, :invalid_page}
+  defdelegate list_all_members(page_attrs), to: BrowseMembers, as: :list
+
+  @doc "Fetches any member with all their enrolments, for the operator (D49)."
+  @spec fetch_any_member(term()) :: {:ok, Member.t()} | {:error, :not_found}
+  defdelegate fetch_any_member(member_id), to: BrowseMembers, as: :fetch
+
+  @doc "The number of members each given partner enrolled, `0` for none."
+  @spec count_enrolments_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => non_neg_integer()}
+  defdelegate count_enrolments_by_partners(partner_ids), to: BrowseMembers, as: :count_by_partners
 end

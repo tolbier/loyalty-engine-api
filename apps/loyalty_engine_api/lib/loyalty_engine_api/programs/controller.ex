@@ -21,7 +21,7 @@ defmodule LoyaltyEngineApi.Programs.Controller do
     summary: "List the partner's programs",
     description:
       "The programs of the partner of the API key or the partner user, or of the demo " <>
-        "partner for a user of no partner until operators get their own views.",
+        "partner for a user of no partner, such as an operator.",
     parameters: OpenApiSchema.page_parameters(),
     security: OpenApiSchema.security(),
     responses:

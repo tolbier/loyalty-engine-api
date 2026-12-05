@@ -124,4 +124,17 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     assert %{^member_id => [%Wallet{accounts: [^theirs]}]} =
              WalletStore.list_by_members(other, [member_id])
   end
+
+  test "[RM_7_10] lists the wallets of members with the accounts of every partner's programs" do
+    other = insert_partner!("Overview Globex")
+    member_id = insert_member!("overview@example.com")
+    wallet_id = insert_wallet!(member_id)
+    insert_member_account!(insert_program!("OVDEMO"), wallet_id, 5)
+    insert_member_account!(insert_program!("OVGLOB", other), wallet_id, 7)
+
+    assert %{^member_id => [wallet]} = WalletStore.list_by_members_in_every_program([member_id])
+
+    assert wallet.accounts |> Enum.map(&{&1.program.currency, &1.balance}) ==
+             [{"OVDEMO", 5}, {"OVGLOB", 7}]
+  end
 end

@@ -379,7 +379,8 @@ A partner is a company that runs loyalty programs on the platform (D42, D45).
 
 The migration that creates the table inserts the demo partner, with the fixed
 public id that `Partners.demo_partner_id/0` returns. It owns the demo program
-and serves the users of no partner, such as operators, until step 7.10.
+and serves the users of no partner, such as operators, on the partner routes;
+the operator's views read every partner (D49).
 
 ## Across contexts
 

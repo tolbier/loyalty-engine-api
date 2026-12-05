@@ -258,7 +258,10 @@ separate sign-in of each client planned in step 6.1.
   check and the API reference, closing the public write access of the demo,
   with authorization tests per role, security schemes in the OpenAPI
   document, and credentials seeded by `mix requests`.
-- [ ] **7.10** Give operators the global views of partners and members.
+- [x] **7.10** Give operators the global views of partners and members at
+  `/api/v1/operator/partners` and `/api/v1/operator/members`, with their
+  detail: each partner's programs and number of members, and each member's
+  enrolments and balances in every program, for operators only (D49).
 - [ ] **7.11** Summarize a partner's activity for its dashboard: members,
   points earned, redeemed, and outstanding per program, and the latest
   transactions, at one endpoint scoped to the partner.

@@ -1,13 +1,17 @@
 defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore do
   @moduledoc """
-  Ecto store of partners, which implements the `PartnerRegistrar` and
-  `PartnerFetcher` ports. It translates the unique name index into
+  Ecto store of partners, which implements the `PartnerRegistrar`,
+  `PartnerFetcher`, and `PartnerCatalog` ports. It translates the unique name index into
   `{:error, :name_taken}`.
   """
 
   @behaviour LoyaltyEngine.Partners.Ports.PartnerRegistrar
   @behaviour LoyaltyEngine.Partners.Ports.PartnerFetcher
+  @behaviour LoyaltyEngine.Partners.Ports.PartnerCatalog
 
+  import Ecto.Query, only: [from: 2]
+
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Partners.Partner
 
@@ -28,4 +32,18 @@ defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore do
       nil -> {:error, :not_found}
     end
   end
+
+  @impl true
+  @spec list(Page.t()) :: Page.result(Partner.t())
+  def list(page) do
+    entries =
+      Repo.all(from p in Partner, order_by: p.id, limit: ^page.size, offset: ^Page.offset(page))
+
+    %{entries: entries, total: Repo.aggregate(Partner, :count)}
+  end
+
+  @impl true
+  @spec list_by_ids([Ecto.UUID.t()]) :: [Partner.t()]
+  def list_by_ids(ids),
+    do: Repo.all(from p in Partner, where: p.public_id in ^ids, order_by: p.id)
 end

@@ -9,6 +9,7 @@ defmodule LoyaltyEngine.Partners do
 
   alias LoyaltyEngine.Partners.Partner
   alias LoyaltyEngine.Partners.UseCases.FetchPartner
+  alias LoyaltyEngine.Partners.UseCases.ListPartners
   alias LoyaltyEngine.Partners.UseCases.RegisterPartner
 
   # Created by the migration that adds partners; it owns the demo program.
@@ -24,6 +25,18 @@ defmodule LoyaltyEngine.Partners do
   @doc "Fetches a partner by public id, or returns `{:error, :not_found}`."
   @spec fetch_partner(term()) :: {:ok, Partner.t()} | {:error, :not_found}
   defdelegate fetch_partner(public_id), to: FetchPartner, as: :call
+
+  @doc """
+  Lists every partner one page at a time, in the order of registration, for
+  the operator (D49). The page has optional `:number` and `:size` values
+  (D18); invalid ones return `{:error, :invalid_page}`.
+  """
+  @spec list_partners(term()) :: {:ok, ListPartners.listing()} | {:error, :invalid_page}
+  defdelegate list_partners(page_attrs), to: ListPartners, as: :call
+
+  @doc "The partners of the given public ids, by id; unknown ids are left out."
+  @spec list_partners_by_ids([term()]) :: %{Ecto.UUID.t() => Partner.t()}
+  defdelegate list_partners_by_ids(ids), to: ListPartners, as: :by_ids
 
   @doc """
   The public id of the demo partner, which owns the demo program and acts for

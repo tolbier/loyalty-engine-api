@@ -17,6 +17,7 @@ defmodule LoyaltyEngine.Members.Member do
           id: pos_integer() | nil,
           public_id: Ecto.UUID.t() | nil,
           email: String.t() | nil,
+          enrolments: [LoyaltyEngine.Members.Enrolment.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -26,6 +27,7 @@ defmodule LoyaltyEngine.Members.Member do
   schema "members" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :email, :string
+    has_many :enrolments, LoyaltyEngine.Members.Enrolment
 
     timestamps()
   end
