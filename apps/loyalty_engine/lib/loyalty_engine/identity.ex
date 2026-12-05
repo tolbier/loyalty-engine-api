@@ -1,15 +1,19 @@
 defmodule LoyaltyEngine.Identity do
   @moduledoc """
   Public facade of the identity context, which owns the users, their sign-in
-  links, sessions, and personal tokens (D42). People sign in with magic links:
-  a user asks for a link by email, and the token of that link becomes a
-  session. Tools authenticate with personal tokens. Only hashes of the tokens
-  are stored.
+  links, sessions, and personal tokens, and the partners' API keys (D42,
+  D47). People sign in with magic links: a user asks for a link by email, and
+  the token of that link becomes a session. Tools authenticate with personal
+  tokens, and partner systems with their partner's API keys. Only hashes of
+  the secrets are stored.
   """
 
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [User, UserToken]
+  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [ApiKey, User, UserToken]
 
+  alias LoyaltyEngine.Identity.ApiKey
   alias LoyaltyEngine.Identity.UseCases.Authenticate
+  alias LoyaltyEngine.Identity.UseCases.AuthenticateApiKey
+  alias LoyaltyEngine.Identity.UseCases.ManageApiKeys
   alias LoyaltyEngine.Identity.UseCases.ManagePersonalTokens
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
   alias LoyaltyEngine.Identity.UseCases.RequestSignInLink
@@ -72,4 +76,36 @@ defmodule LoyaltyEngine.Identity do
   @doc "Revokes one of a user's personal tokens by public id."
   @spec revoke_personal_token(User.t(), term()) :: :ok | {:error, :not_found}
   defdelegate revoke_personal_token(user, public_id), to: ManagePersonalTokens, as: :revoke
+
+  @doc """
+  Creates an API key with a `:name` for the partner of a partner user. Its
+  secret, `le_live_<id>_<secret>`, is returned only here. A user of no partner
+  gets `{:error, :no_partner}`.
+  """
+  @spec create_api_key(User.t(), term()) ::
+          {:ok, ManageApiKeys.created()} | {:error, {:invalid, ApiKey.errors()} | :no_partner}
+  defdelegate create_api_key(user, attrs), to: ManageApiKeys, as: :create
+
+  @doc "Lists the API keys of a partner user's partner, revoked ones included, oldest first."
+  @spec list_api_keys(User.t()) :: {:ok, [ApiKey.t()]} | {:error, :no_partner}
+  defdelegate list_api_keys(user), to: ManageApiKeys, as: :list
+
+  @doc """
+  Revokes an API key of a partner user's partner by public id. Revoking a
+  revoked key keeps its first revocation.
+  """
+  @spec revoke_api_key(User.t(), term()) ::
+          {:ok, ApiKey.t()} | {:error, :not_found | :no_partner}
+  defdelegate revoke_api_key(user, public_id), to: ManageApiKeys, as: :revoke
+
+  @doc "Whether a bearer token is an API key's secret, by its `le_live_` prefix."
+  @spec api_key?(term()) :: boolean()
+  defdelegate api_key?(token), to: ApiKey
+
+  @doc """
+  Finds the active API key of a secret and records its use. A revoked or
+  unknown key returns `{:error, :unauthenticated}`.
+  """
+  @spec authenticate_api_key(term()) :: {:ok, ApiKey.t()} | {:error, :unauthenticated}
+  defdelegate authenticate_api_key(secret), to: AuthenticateApiKey, as: :call
 end

@@ -40,6 +40,8 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   sign_in_link_storer: LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore,
   session_storer: LoyaltyEngine.Identity.Adapters.Ecto.SessionStore,
   personal_token_storer: LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore,
+  api_key_manager: LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore,
+  api_key_verifier: LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore,
   sign_in_link_sender: LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer
 
 # Sign-in and enrolment emails (D42, D46): the local mailbox in development, the test adapter in

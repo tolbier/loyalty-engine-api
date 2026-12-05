@@ -1,0 +1,121 @@
+# ManageApiKeys: GET, POST /api/v1/api-keys and DELETE /api/v1/api-keys/:id,
+# and AuthenticateApiKey on a partner's route (D42, D47).
+# Run with httpyac from top to bottom against the local or requests
+# environment, which sign_in.http describes: it signs in through the
+# development mailbox as partner@example.com, a user of a partner that
+# `mix requests` creates with its REQ program.
+
+### Setup: request a link for the partner user
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "partner@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("partner@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: sign in
+# @name signIn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### Create an API key with the session cookie
+# Expected: 201 with the key's secret, shown only now, and its Location.
+# @name createKey
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "attributes": {"name": "httpyac"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.key startsWith le_live_
+
+### Create an API key without a name
+# Expected: 422 with code required on /data/attributes/name.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "attributes": {"name": ""}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == required
+
+### List the partner's programs with the API key
+# Expected: 200 with only the partner's REQ program: the key acts as its partner.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer {{createKey.data.attributes.key}}
+
+?? status == 200
+?? js response.parsedBody.data.map((p) => p.attributes.currency).join() == REQ
+
+### List the partner's keys
+# Expected: 200 with the keys, their last use, and no secrets.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/api-keys
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.length >= 1
+?? js response.parsedBody.data.every((k) => k.attributes.key === undefined) == true
+
+### List the keys with an API key
+# Expected: 403 with code api_key_not_allowed: keys do not manage keys.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/api-keys
+Authorization: Bearer {{createKey.data.attributes.key}}
+
+?? status == 403
+?? js response.parsedBody.errors[0].code == api_key_not_allowed
+
+### Revoke the key
+# Expected: 200 with the key and its revokedAt.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.revokedAt != null
+
+### Use the revoked key
+# Expected: 401 with code unauthenticated.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer {{createKey.data.attributes.key}}
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == unauthenticated
+
+### Revoke an unknown key
+# Expected: 404 with code not_found.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/api-keys/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 404

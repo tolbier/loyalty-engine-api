@@ -48,6 +48,8 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   sign_in_link_storer: LoyaltyEngine.Identity.SignInLinkStorerMock,
   session_storer: LoyaltyEngine.Identity.SessionStorerMock,
   personal_token_storer: LoyaltyEngine.Identity.PersonalTokenStorerMock,
+  api_key_manager: LoyaltyEngine.Identity.ApiKeyManagerMock,
+  api_key_verifier: LoyaltyEngine.Identity.ApiKeyVerifierMock,
   sign_in_link_sender: LoyaltyEngine.Identity.SignInLinkSenderMock
 
 config :loyalty_engine, LoyaltyEngine.Infrastructure.Mailer, adapter: Swoosh.Adapters.Test

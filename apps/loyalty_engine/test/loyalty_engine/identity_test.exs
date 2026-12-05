@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.IdentityTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore
@@ -20,6 +21,7 @@ defmodule LoyaltyEngine.IdentityTest do
     stub_with_adapter(SignInLinkStore)
     stub_with_adapter(SessionStore)
     stub_with_adapter(PersonalTokenStore)
+    stub_with_adapter(ApiKeyStore)
     :ok
   end
 
@@ -126,5 +128,66 @@ defmodule LoyaltyEngine.IdentityTest do
 
     assert Identity.create_personal_token(user, %{name: String.duplicate("a", 101)}) ==
              {:error, {:invalid, %{name: :too_long}}}
+  end
+
+  describe "API keys" do
+    setup do
+      partner_id = LoyaltyEngine.SqlConstraints.insert_partner!("Identity Keys")
+      {:ok, user} = Identity.register_user(%{email: "ada@acme.com", partner_id: partner_id})
+      %{user: user, partner_id: partner_id}
+    end
+
+    test "[RM_7_8] a partner user creates, lists, uses, and revokes the partner's keys",
+         %{user: user, partner_id: partner_id} do
+      assert {:ok, %{api_key: api_key, secret: "le_live_" <> _ = secret}} =
+               Identity.create_api_key(user, %{name: " Shop "})
+
+      assert %{name: "Shop", partner_id: ^partner_id, last_used_at: nil} = api_key
+
+      assert {:ok, %{public_id: public_id, partner_id: ^partner_id} = used} =
+               Identity.authenticate_api_key(secret)
+
+      assert public_id == api_key.public_id
+      assert %DateTime{} = used.last_used_at
+
+      assert {:ok, [%{public_id: ^public_id, last_used_at: %DateTime{}}]} =
+               Identity.list_api_keys(user)
+
+      assert {:ok, %{revoked_at: %DateTime{}}} = Identity.revoke_api_key(user, public_id)
+      assert Identity.authenticate_api_key(secret) == {:error, :unauthenticated}
+      assert {:ok, [%{revoked_at: %DateTime{}}]} = Identity.list_api_keys(user)
+    end
+
+    test "[RM_7_8] rejects a secret that is not an active key's", %{user: user} do
+      {:ok, %{secret: secret}} = Identity.create_api_key(user, %{name: "Shop"})
+
+      for invalid <- [secret <> "x", "le_live_unknown_secret", "le_pat_x", nil] do
+        assert Identity.authenticate_api_key(invalid) == {:error, :unauthenticated}
+      end
+    end
+
+    test "[RM_7_8] a user of no partner manages no keys, and a key of another partner is not found",
+         %{user: user} do
+      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+
+      assert Identity.create_api_key(operator, %{name: "Shop"}) == {:error, :no_partner}
+      assert Identity.list_api_keys(operator) == {:error, :no_partner}
+      assert Identity.revoke_api_key(operator, Ecto.UUID.generate()) == {:error, :no_partner}
+
+      other_partner = LoyaltyEngine.SqlConstraints.insert_partner!("Identity Other")
+
+      {:ok, other} =
+        Identity.register_user(%{email: "grace@other.com", partner_id: other_partner})
+
+      {:ok, %{api_key: api_key}} = Identity.create_api_key(other, %{name: "Shop"})
+
+      assert Identity.revoke_api_key(user, api_key.public_id) == {:error, :not_found}
+      assert Identity.revoke_api_key(user, "42") == {:error, :not_found}
+      assert Identity.list_api_keys(user) == {:ok, []}
+    end
+
+    test "[RM_7_8] a key needs a name", %{user: user} do
+      assert Identity.create_api_key(user, %{}) == {:error, {:invalid, %{name: :required}}}
+    end
   end
 end

@@ -41,7 +41,8 @@ defmodule LoyaltyEngineApi.ApiSpec do
           "bearerToken" => %SecurityScheme{
             type: "http",
             scheme: "bearer",
-            description: "A personal token, created by createPersonalToken"
+            description:
+              "A personal token, created by createPersonalToken, or a partner's API key, created by createApiKey"
           }
         }
       }

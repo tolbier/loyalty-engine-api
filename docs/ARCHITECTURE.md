@@ -685,6 +685,19 @@ with the choices of
 | `GET /api/v1/me/tokens` | `listPersonalTokens` | Cookie or bearer token | `200`, without secrets |
 | `POST /api/v1/me/tokens` | `createPersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `201`, the secret shown once |
 | `DELETE /api/v1/me/tokens/:id` | `revokePersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `204`, or `404` for a token of someone else |
+| `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included, without secrets |
+| `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
+| `DELETE /api/v1/api-keys/:id` | `revokeApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with `revokedAt`, or `404` for a key of another partner |
+
+Since step 7.8 a partner's systems send its API keys (D47). A key is a bearer
+token recognized by its `le_live_` prefix: on the partner's routes, the
+`partner_scoped` pipeline runs `Auth` with `api_keys: true`, which finds the
+active key by its lookup id, compares the hash of the secret in constant
+time, records its use, and assigns `:current_api_key`; `PartnerScope` then
+acts for the key's partner. On the user's routes, a key answers `403`
+`api_key_not_allowed`, so keys never manage keys or users. A user of no
+partner answers `403` `partner_user_required` on the key routes, and a
+revoked or unknown key `401`.
 
 ```mermaid
 sequenceDiagram
@@ -717,7 +730,10 @@ sequenceDiagram
   `ManagePersonalTokens` and `Authenticate`, implemented by the Ecto
   `SignInLinkStore`, `SessionStore`, and `PersonalTokenStore`, which share
   their queries in `Adapters.Ecto.Tokens`; and `SignInLinkSender`,
-  implemented by `Adapters.Swoosh.SignInMailer`.
+  implemented by `Adapters.Swoosh.SignInMailer`. Since step 7.8 it owns the
+  partners' `ApiKey`s too, with one port per client (D46, D47):
+  `ApiKeyManager` for `ManageApiKeys` and `ApiKeyVerifier` for
+  `AuthenticateApiKey`, both implemented by `Adapters.Ecto.ApiKeyStore`.
 - **Roles.** `Identity.roles/1` returns `operator` for an operator and
   `partner_user` for a user linked to a partner by `partner_id`, both when
   both apply; the member role comes from section 8.
@@ -972,9 +988,9 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, programs, transactions, sessions, users, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:unit` | The `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
+| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit
