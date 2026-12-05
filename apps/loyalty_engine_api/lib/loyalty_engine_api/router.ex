@@ -6,6 +6,10 @@ defmodule LoyaltyEngineApi.Router do
     plug OpenApiSpex.Plug.PutApiSpec, module: LoyaltyEngineApi.ApiSpec
   end
 
+  pipeline :authenticated do
+    plug LoyaltyEngineApi.Auth
+  end
+
   scope "/api" do
     pipe_through :api
 
@@ -34,5 +38,29 @@ defmodule LoyaltyEngineApi.Router do
     get "/wallets/:wallet_id/transactions", Transactions.Controller, :index
     get "/transactions/:id", Transactions.Controller, :show
     post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
+  end
+
+  scope "/api/v1", LoyaltyEngineApi do
+    pipe_through :api
+
+    post "/sign-in-links", Sessions.Controller, :request_link
+    post "/sessions", Sessions.Controller, :create
+  end
+
+  scope "/api/v1", LoyaltyEngineApi do
+    pipe_through [:api, :authenticated]
+
+    delete "/sessions/current", Sessions.Controller, :delete
+    get "/me", Users.Controller, :show
+    get "/me/tokens", Users.Controller, :list_tokens
+    post "/me/tokens", Users.Controller, :create_token
+    delete "/me/tokens/:id", Users.Controller, :revoke_token
+  end
+
+  # The local mailbox of the sign-in emails, in development only (D42).
+  if Application.compile_env(:loyalty_engine_api, :dev_routes, false) do
+    scope "/dev" do
+      forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
   end
 end

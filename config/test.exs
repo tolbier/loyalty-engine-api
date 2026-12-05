@@ -36,6 +36,20 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   transaction_lister: LoyaltyEngine.Ledger.TransactionListerMock,
   ledger_reconciler: LoyaltyEngine.Ledger.LedgerReconcilerMock
 
+config :loyalty_engine, LoyaltyEngine.Identity,
+  user_registrar: LoyaltyEngine.Identity.UserRegistrarMock,
+  user_finder: LoyaltyEngine.Identity.UserFinderMock,
+  sign_in_link_storer: LoyaltyEngine.Identity.SignInLinkStorerMock,
+  session_storer: LoyaltyEngine.Identity.SessionStorerMock,
+  personal_token_storer: LoyaltyEngine.Identity.PersonalTokenStorerMock,
+  sign_in_link_sender: LoyaltyEngine.Identity.SignInLinkSenderMock
+
+config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
+  adapter: Swoosh.Adapters.Test
+
+# The tests send no email over HTTP and keep no local mailbox.
+config :swoosh, api_client: false, local: false
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

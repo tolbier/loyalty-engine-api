@@ -40,7 +40,9 @@ defmodule LoyaltyEngineApi.MixProject do
       {:loyalty_engine, in_umbrella: true},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
-      {:open_api_spex, "~> 3.21"}
+      {:open_api_spex, "~> 3.21"},
+      {:hammer, "~> 7.6"},
+      {:swoosh, "~> 1.30"}
     ]
   end
 

@@ -17,3 +17,8 @@ export PGPASSWORD=postgres
 
 # Exact browser origins allowed by CORS, comma-separated. None when unset.
 # export CORS_ALLOWED_ORIGINS=http://localhost:3000
+
+# The web client's page that receives sign-in links, and the address that
+# sends them to the local mailbox at http://localhost:4000/dev/mailbox.
+# export SIGN_IN_URL=http://localhost:5173/sign-in
+# export MAIL_FROM=sign-in@localhost

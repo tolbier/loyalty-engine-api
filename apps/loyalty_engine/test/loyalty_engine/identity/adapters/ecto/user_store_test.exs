@@ -1,0 +1,40 @@
+defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  @moduletag :integration
+
+  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Identity.User
+  alias LoyaltyEngine.Identity.UserToken
+
+  defp register!(email) do
+    {:ok, user} = UserStore.register(User.registration_changeset(%{email: email}))
+    user
+  end
+
+  test "[RM_7_5] registers a user with a public id and rejects an email taken in any case" do
+    user = register!("ada@example.com")
+
+    assert {:ok, _uuid} = Ecto.UUID.cast(user.public_id)
+
+    assert UserStore.register(User.registration_changeset(%{email: "ADA@example.com"})) ==
+             {:error, :email_taken}
+  end
+
+  test "[RM_7_5] finds a user by email without regard to case" do
+    user = register!("ada@example.com")
+
+    assert UserStore.fetch_by_email("Ada@Example.com") == {:ok, user}
+    assert UserStore.fetch_by_email("grace@example.com") == {:error, :not_found}
+  end
+
+  test "[RM_7_5] deleting a user deletes their tokens" do
+    user = register!("ada@example.com")
+    :ok = SessionStore.insert(user, :crypto.strong_rand_bytes(32))
+
+    Repo.delete!(user)
+
+    assert Repo.aggregate(UserToken, :count) == 0
+  end
+end

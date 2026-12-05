@@ -89,6 +89,22 @@ config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
   default_size: page_default_size,
   max_size: page_max_size
 
+# The page of the web client that signs in with the token of an emailed link,
+# which follows it in the fragment (D42), and the address that sends them.
+{sign_in_url, mail_from} =
+  case config_env() do
+    :test ->
+      {"https://app.test/sign-in", "sign-in@mail.test"}
+
+    env ->
+      default_url = if env == :prod, do: "", else: "http://localhost:5173/sign-in"
+
+      {System.get_env("SIGN_IN_URL", default_url),
+       System.get_env("MAIL_FROM", "sign-in@localhost")}
+  end
+
+config :loyalty_engine, LoyaltyEngine.Identity, sign_in_url: sign_in_url, mail_from: mail_from
+
 # Local database connection. Production uses DATABASE_URL instead.
 if config_env() in [:dev, :test] do
   config :loyalty_engine, LoyaltyEngine.Infrastructure.Repo,
@@ -129,6 +145,19 @@ if config_env() == :prod do
       environment variable SECRET_KEY_BASE is missing.
       You can generate one by calling: mix phx.gen.secret
       """
+
+  if sign_in_url == "" do
+    raise "environment variable SIGN_IN_URL is missing, such as https://app.example.com/sign-in"
+  end
+
+  # Resend sends the sign-in emails; its key is a Fly.io secret.
+  config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
+    adapter: Swoosh.Adapters.Resend,
+    api_key:
+      System.get_env("RESEND_API_KEY") ||
+        raise("environment variable RESEND_API_KEY is missing")
+
+  config :swoosh, local: false
 
   # The public host behind the platform's HTTPS proxy, used in generated URLs.
   host = System.get_env("PHX_HOST", "example.com")

@@ -48,7 +48,9 @@ defmodule LoyaltyEngine.MixProject do
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
-      {:jason, "~> 1.2"}
+      {:jason, "~> 1.2"},
+      {:swoosh, "~> 1.30"},
+      {:req, "~> 0.5"}
     ]
   end
 

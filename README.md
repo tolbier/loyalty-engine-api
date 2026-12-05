@@ -127,11 +127,14 @@ is set:
 | `CORS_ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma-separated | None |
 | `PAGE_DEFAULT_SIZE` | Items per page of a collection when not requested | `20` |
 | `PAGE_MAX_SIZE` | Largest page size a client can request | `100` |
+| `SIGN_IN_URL` | Web client page that receives sign-in links | `http://localhost:5173/sign-in` |
+| `MAIL_FROM` | Address that sends the sign-in emails | `sign-in@localhost` |
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
-`DATABASE_URL` and `SECRET_KEY_BASE`, connects to the database with TLS, and
+`DATABASE_URL`, `SECRET_KEY_BASE`, `SIGN_IN_URL`, and `RESEND_API_KEY`,
+connects to the database with TLS, and
 reads `POOL_SIZE` (`10` when unset) and `PHX_HOST`, the public host of
 generated URLs. [The deployment](docs/DEPLOYMENT.md) describes the Fly.io
 demo.
@@ -166,6 +169,17 @@ curl -i http://localhost:4000/api/v1/members \
 curl -i http://localhost:4000/api/v1/members
 curl -i http://localhost:4000/api/v1/members/<id>/wallets
 curl -i http://localhost:4000/api/v1/wallets/<wallet-id>
+```
+
+Sign in with a magic link. Create a user, ask for a link, and open the email in
+the local mailbox at <http://localhost:4000/dev/mailbox>; the web client's
+sign-in page exchanges its token for the session cookie:
+
+```bash
+mix loyalty_engine.create_user ada@example.com --operator
+curl -i http://localhost:4000/api/v1/sign-in-links \
+  -H 'Content-Type: application/vnd.api+json' \
+  -d '{"data":{"type":"signInLinks","attributes":{"email":"ada@example.com"}}}'
 ```
 
 The files in `apps/loyalty_engine_api/requests/` have a request for every

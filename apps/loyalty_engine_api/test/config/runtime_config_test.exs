@@ -7,7 +7,7 @@ defmodule LoyaltyEngineApi.RuntimeConfigTest do
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
 
-  @variables ~w(PORT CORS_ALLOWED_ORIGINS DATABASE_URL SECRET_KEY_BASE)
+  @variables ~w(PORT CORS_ALLOWED_ORIGINS DATABASE_URL SECRET_KEY_BASE SIGN_IN_URL RESEND_API_KEY)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -108,7 +108,9 @@ defmodule LoyaltyEngineApi.RuntimeConfigTest do
   defp put_production_env do
     System.put_env(%{
       "DATABASE_URL" => "ecto://user:pass@db.test/loyalty_engine",
-      "SECRET_KEY_BASE" => String.duplicate("a", 64)
+      "SECRET_KEY_BASE" => String.duplicate("a", 64),
+      "SIGN_IN_URL" => "https://app.example.com/sign-in",
+      "RESEND_API_KEY" => "re_test"
     })
   end
 

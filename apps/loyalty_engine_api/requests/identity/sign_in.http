@@ -1,0 +1,99 @@
+# SignIn, FetchCurrentUser, and SignOut: POST /api/v1/sessions, GET
+# /api/v1/me, and DELETE /api/v1/sessions/current (D42).
+# Run with httpyac from top to bottom against the local or requests
+# environment: it reads the emailed token from the development mailbox, so it
+# cannot run against prod. mix requests creates the user requests@example.com;
+# for the local server, create it once with
+# mix loyalty_engine.create_user requests@example.com --operator. Requests send
+# the session cookie themselves, without httpyac's cookie jar, so sessions of
+# other files never mix in.
+
+### Setup: request a link for the user
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "requests@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("requests@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Sign in with the token
+# Expected: 201 with the user and their roles, the HttpOnly cookie le_session,
+# and meta.csrfToken.
+# @name signIn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.roles includes operator
+?? header set-cookie includes HttpOnly
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### Sign in again with the same token
+# Expected: 401 with code invalid_sign_in_link, since a link works once.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == invalid_sign_in_link
+
+### Fetch the current user with the session cookie
+# Expected: 200 with the user, their roles, and meta.csrfToken.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/me
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.email == requests@example.com
+
+### Fetch the current user without credentials
+# Expected: 401 with code unauthenticated.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/me
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == unauthenticated
+
+### Sign out without the CSRF token
+# Expected: 403 with code invalid_csrf_token, and the session goes on.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/sessions/current
+Cookie: le_session={{session}}
+
+?? status == 403
+?? js response.parsedBody.errors[0].code == invalid_csrf_token
+
+### Sign out with the CSRF token
+# Expected: 204, and the session ends.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/sessions/current
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 204
+
+### Fetch the current user with the ended session
+# Expected: 401 with code unauthenticated.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/me
+Cookie: le_session={{session}}
+
+?? status == 401

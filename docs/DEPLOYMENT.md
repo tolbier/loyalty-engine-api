@@ -170,16 +170,49 @@ the `mad` region.
 
 5. Set a spending alert in the Fly dashboard, under the organization's billing.
 
+## Sign-in emails
+
+Since step 7.5 the API emails sign-in links through Resend (D42, D44), from
+`sign-in@mail.tolbier.com`, a sending subdomain that keeps the reputation of
+`tolbier.com` apart. `fly.toml` sets `MAIL_FROM` and `SIGN_IN_URL`, the web
+client's page that receives the link. The release does not start without
+`RESEND_API_KEY`, so store it before the first deployment that needs it.
+
+1. Create a free account at Resend and add the domain `mail.tolbier.com`,
+   in the region closest to the API, Ireland (`eu-west-1`).
+2. Add the records Resend lists, its DKIM `TXT`, and the `MX` and SPF `TXT`
+   of its bounce subdomain, in Cloudflare's DNS for `tolbier.com`, all DNS
+   only, and wait until Resend shows the domain as verified.
+3. Create an API key with sending access to `mail.tolbier.com` only, and
+   store it as a secret from your own terminal, so it is pasted nowhere
+   else. `--stage` stores it without restarting the machine; the next
+   deployment uses it:
+
+   ```bash
+   fly secrets set --stage RESEND_API_KEY='re_...'
+   ```
+
+4. After the deployment, create the first operator, who signs in with a link
+   sent to that email:
+
+   ```bash
+   fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@example.com\", operator: true)'"
+   ```
+
+Resend's free plan sends 3,000 emails a month and 100 a day, far above what
+the rate limits of D44 let one address or email request.
+
 ## Requests against the demo
 
 The requests files of D39 run against the demo by choosing their `prod`
-environment, which sets `baseUrl` to `https://loyalty-engine-api.fly.dev`: in
+environment, which sets `baseUrl` to `https://api.loyalty-engine.tolbier.com`: in
 VS Code, with httpYac's environment selector, and from a terminal, with
 `npx httpyac send --env prod`. The first request after an idle period waits
 for the machine to start, and the successful `POST` requests create members in
 the demo database, so use fictitious data. That is why the requests do not run
 against the demo after each deployment; CI runs them against a throwaway
-server instead (D41).
+server instead (D41). The files that sign in read the development mailbox,
+so they do not run against the demo.
 
 ## Reconcile the ledger
 

@@ -9,7 +9,7 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
       deps: deps(),
       # Test support uses ExUnit, which comes with Elixir and is not a dependency.
       dialyzer: [
-        plt_add_apps: [:ex_unit],
+        plt_add_apps: [:ex_unit, :mix],
         plt_local_path: "priv/plts",
         plt_core_path: "priv/plts"
       ],

@@ -10,16 +10,17 @@ The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
 The domain has the `Members` context, which owns members, the `Ledger`
-context, which owns wallets, and the operational `Health` capability. The API
-exposes the readiness health endpoint and, since step 5.4, the member and
-wallet endpoints.
+context, which owns wallets, the `Identity` context, which owns users and
+their sign-in since step 7.5, and the operational `Health` capability. The
+API exposes the readiness health endpoint, since step 5.4 the member and
+wallet endpoints, and since step 7.5 sign-in and the current user.
 
 ### Applications
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members` and `Ledger` contexts, and the `Health` capability, each with its ports and Ecto adapters |
-| `loyalty_engine_api` | Endpoint, `/api` router scope, the health, members, and wallets controllers, and the shared JSON:API code |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, and `Identity` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user` Mix task |
+| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, transactions, sessions, and users controllers, the `Auth` plug, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -28,9 +29,11 @@ Only the domain application declares the repository and prepares the database:
 the API application has no direct Ecto dependency or configuration.
 
 The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
-a folder: `accounts`, `loyalty`, and `health`. It also holds `application.ex`,
-the OTP entry point, and `release.ex`, whose `LoyaltyEngine.Release.migrate/0`
-runs the migrations from a release, where Mix is not available. Shared
+a folder: `members`, `ledger`, `identity`, and `health`. It also holds
+`application.ex`, the OTP entry point, and `release.ex`, whose
+`LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where
+Mix is not available, and whose `create_user/2` creates a user there, as the
+`loyalty_engine.create_user` Mix task does in development. Shared
 modules that are not a capability live under `infrastructure/`: the Ecto
 repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
 `LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
@@ -52,8 +55,15 @@ starts `loyalty_engine` before the application that depends on it.
 flowchart TB
   DomainSup[LoyaltyEngine.Supervisor] --> Repo[LoyaltyEngine.Infrastructure.Repo]
   DomainSup --> PubSub[Phoenix.PubSub]
-  ApiSup[LoyaltyEngineApi.Supervisor] --> Endpoint[LoyaltyEngineApi.Endpoint]
+  ApiSup[LoyaltyEngineApi.Supervisor] --> RateLimit[LoyaltyEngineApi.RateLimit, ETS]
+  ApiSup --> Endpoint[LoyaltyEngineApi.Endpoint]
+  SwooshSup[Swoosh.Supervisor] --> Mailbox[local mailbox storage, development]
 ```
+
+`LoyaltyEngineApi.RateLimit` is a Hammer counter in ETS, cleaned every ten
+minutes; it starts before the endpoint that uses it. Swoosh, a dependency of
+the domain, starts its own application, which keeps the local mailbox in
+development and nothing in test and production.
 
 The endpoint is configured to use the PubSub server started by the domain
 application. No application code publishes or subscribes to events.
@@ -72,11 +82,12 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, and `Ledger` facades, so the API may use them, but not internal
-modules such as `Repo`, ports, or adapters. Inside the domain, `Members`,
-`Ledger`, `Health`, and `Infrastructure` are boundaries too: `Members`
-depends on `Ledger` and `Infrastructure`, `Ledger` and `Health` only on
-`Infrastructure`, and
+`Members`, `Ledger`, and `Identity` facades, so the API may use them, but not
+internal modules such as `Repo`, ports, or adapters. Inside the domain,
+`Members`, `Ledger`, `Identity`, `Health`, and `Infrastructure` are
+boundaries too: `Members` depends on `Ledger` and `Infrastructure`,
+`Ledger`, `Identity`, and `Health` only on `Infrastructure`, `Identity`
+exports its `User` and `UserToken` entities, and
 `Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
 boundary checks the API application explicitly, so a domain reference to an API
 module is a `Boundary` violation. Violations are compiler warnings, which fail
@@ -91,7 +102,9 @@ do not name `Repo`.
 The endpoint parses only JSON request bodies. Before parsing,
 `JsonApi.ContentType` answers `415` to any request with a body whose
 `Content-Type` is not exactly `application/vnd.api+json`, so such a body is
-never decoded. It has no sessions and serves no static files. Debug error
+never decoded. It keeps no server-side session state of Plug: sign-in sessions
+are database rows, sent in the `le_session` cookie (D42). It serves no static
+files. Debug error
 pages are disabled in development, so errors use the same renderer as in the
 other environments.
 
@@ -551,6 +564,78 @@ flowchart LR
   public id of its member, and the internal `id` of a member never leaves
   `Members` (D19).
 
+### Identity and sign-in
+
+Step 7.5 implements the sign-in of
+[D42](DECISIONS.md#d42-sign-people-in-with-magic-links-and-partner-systems-with-api-keys),
+with the choices of
+[D44](DECISIONS.md#d44-implement-sign-in-in-an-identity-context). Until step
+7.9 these endpoints only identify people: every other endpoint stays public.
+
+| Method and path | Operation | Credentials | Success |
+| --- | --- | --- | --- |
+| `POST /api/v1/sign-in-links` | `requestSignInLink` | None | `202`, the same for any email |
+| `POST /api/v1/sessions` | `signIn` | The link's token in the body | `201`, the user, a CSRF token, and the `le_session` cookie |
+| `DELETE /api/v1/sessions/current` | `signOut` | Cookie and `X-CSRF-Token` | `204`, the session and cookie deleted |
+| `GET /api/v1/me` | `fetchCurrentUser` | Cookie or bearer token | `200`, the user and roles, and a CSRF token with the cookie |
+| `GET /api/v1/me/tokens` | `listPersonalTokens` | Cookie or bearer token | `200`, without secrets |
+| `POST /api/v1/me/tokens` | `createPersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `201`, the secret shown once |
+| `DELETE /api/v1/me/tokens/:id` | `revokePersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `204`, or `404` for a token of someone else |
+
+```mermaid
+sequenceDiagram
+  participant App as Web client on app.
+  participant API as API on api.
+  participant Mail as Mailer: Resend or local mailbox
+  participant User as User's inbox
+  App->>API: POST /sign-in-links {email}
+  API->>API: Throttle: 20 per hour per address, 5 per email
+  API->>Mail: link to SIGN_IN_URL#token=secret, when the user exists
+  API-->>App: 202, the same answer for any email
+  Mail->>User: email with the link
+  User->>App: opens /sign-in#token=secret
+  App->>API: POST /sessions {token}
+  API->>API: redeem the link token once, store a new session hash
+  API-->>App: 201 user and csrfToken, Set-Cookie le_session
+  App->>API: DELETE /sessions/current, cookie and X-CSRF-Token
+  API-->>App: 204, cookie deleted
+```
+
+- **Domain.** `LoyaltyEngine.Identity` owns `User`, with its email, unique
+  without regard to case, and its `operator` flag, and `UserToken`, which
+  stores the SHA-256 hash of each secret with its context: a sign-in link,
+  valid once for 15 minutes; a session, valid for 60 days; or a named
+  personal token, valid until revoked. Its ports follow their clients
+  (D38): `UserRegistrar` and `UserFinder`, implemented by
+  `Adapters.Ecto.UserStore`; one port per kind of token,
+  `SignInLinkStorer` for `RequestSignInLink` and `SignIn`, `SessionStorer`
+  for `SignIn` and `Authenticate`, and `PersonalTokenStorer` for
+  `ManagePersonalTokens` and `Authenticate`, implemented by the Ecto
+  `SignInLinkStore`, `SessionStore`, and `PersonalTokenStore`, which share
+  their queries in `Adapters.Ecto.Tokens`; and `SignInLinkSender`,
+  implemented by `Adapters.Swoosh.SignInMailer`.
+- **Roles.** `Identity.roles/1` returns `operator` for an operator and no
+  role otherwise; the partner and member roles come from steps 7.6 and 7.7.
+- **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
+  [--operator]` creates a user, and a release runs
+  `LoyaltyEngine.Release.create_user/2`.
+- **`LoyaltyEngineApi.Auth`.** The plug of the `authenticated` pipeline reads
+  `Authorization: Bearer` first and the cookie otherwise, and answers `401`
+  with `WWW-Authenticate: Bearer` when neither authenticates; an invalid
+  bearer token never falls back to the cookie. With the cookie, a `POST` or
+  `DELETE` needs `X-CSRF-Token`, an HMAC of the session token with the
+  endpoint's secret, or answers `403`. Its responses are `no-store`.
+- **Cookie.** `le_session` is `HttpOnly`, `Secure`, `SameSite=Lax`, for the
+  API's host, and lasts 60 days, like its session.
+- **Rate limit.** `Sessions.Throttle` counts requests for links in one-hour
+  windows of `RateLimit`, by client address and by email, and answers `429`
+  with `Retry-After`. On Fly.io the address comes from `Fly-Client-IP`.
+- **Email.** Swoosh sends a plain-text email from "Loyalty Engine" at
+  `MAIL_FROM`: to the local mailbox in development, at `/dev/mailbox`, which
+  `mix requests` reads to sign in, to the test adapter in the tests, and
+  through Resend in production. A failed delivery is logged, and the answer
+  stays `202`.
+
 ### CORS
 
 `LoyaltyEngineApi.Cors` defines the policy of
@@ -568,10 +653,11 @@ flowchart LR
 
 - Origins come from `CORS_ALLOWED_ORIGINS` and are checked on each request. No
   origin is allowed unless it is configured.
-- Allowed origins may use `GET` and `POST`, send `Accept`, `Content-Type`, and
-  `Idempotency-Key`, make preflight requests, and send credentials, which
-  the session cookie of step 7.5 needs. An allowed origin is always exact, so
-  credentials never reach a wildcard.
+- Allowed origins may use `GET`, `POST`, and `DELETE`, send `Accept`,
+  `Content-Type`, `Idempotency-Key`, and `X-CSRF-Token`, make preflight
+  requests, and send credentials, which the session cookie needs. An allowed
+  origin is always exact, so credentials never reach a wildcard. Browsers do
+  not send bearer tokens, so `Authorization` is not allowed.
 - An origin that is not allowed, or a preflight for another method or header,
   gets no CORS headers.
 - CORS belongs to the HTTP adapter and needs no domain port.
@@ -587,12 +673,13 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
   Fly[Fly.io env and secrets] -. production .-> Env
-  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS| Runtime[config/runtime.exs]
+  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
   Runtime --> Page[loyalty_engine: page sizes]
   Runtime --> Endpoint[loyalty_engine_api: endpoint and CORS]
+  Runtime --> Identity[loyalty_engine: sign-in URL and mailer]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
 ```
@@ -616,6 +703,11 @@ flowchart LR
 - An invalid `PORT`, `PGPORT`, `POOL_SIZE`, `HEALTH_CHECK_TIMEOUT_MS`,
   `PAGE_DEFAULT_SIZE`, `PAGE_MAX_SIZE`, or `CORS_ALLOWED_ORIGINS` stops startup
   with an error that names the variable and contains no values.
+- Development and production read `SIGN_IN_URL`, the web client's sign-in
+  page, and `MAIL_FROM`, the sending address. Development defaults to
+  `http://localhost:5173/sign-in` and `sign-in@localhost`; production
+  requires `SIGN_IN_URL` and `RESEND_API_KEY` and sends with Resend. Tests use
+  `https://app.test/sign-in` and `sign-in@mail.test`.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
@@ -646,8 +738,11 @@ flowchart LR
   `CORS_ALLOWED_ORIGINS` with the deployed web client's origins, the release
   command, and the readiness health check, which sends
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
-- Secrets, `DATABASE_URL` and `SECRET_KEY_BASE`, are set with `fly secrets`,
-  never in the repository.
+- `fly.toml` also sets `SIGN_IN_URL` and `MAIL_FROM`, and
+  `config/prod.exs` reads the client address of rate limits from
+  `Fly-Client-IP`, which Fly.io's proxy sets.
+- Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, and `RESEND_API_KEY`, are set
+  with `fly secrets`, never in the repository.
 - The `requests` job runs `mix requests` on every pull request and push to
   `main`, next to `quality`, and both must pass to merge and to deploy
   ([D41](DECISIONS.md#d41-run-the-request-files-against-a-throwaway-server)).
@@ -659,6 +754,7 @@ sequenceDiagram
   participant Server as mix phx.server :4100
   participant Httpyac as httpyac
   Script->>DB: drop, create, and migrate loyalty_engine_requests
+  Script->>DB: create the operator requests@example.com
   Script->>Server: start with DEV_DATABASE and PORT
   Script->>Server: poll GET /api/health until 200
   Script->>Httpyac: send --env requests --all
@@ -769,9 +865,9 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, transactions, and API description controllers, error rendering, CORS |
+| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user` task, and direct checks of the table constraints and the ledger's triggers |
+| `:http` | Health, members, wallets, transactions, sessions, users, and API description controllers, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit
@@ -841,11 +937,11 @@ flowchart LR
   Reconcile[reconciliation, D34] -.->|sum of entries equals balance| Balances
 ```
 
-- Section 7 adds identity and access (D42): users with roles, sign-in with
-  magic links, a session cookie on `tolbier.com` with CSRF protection,
-  personal bearer tokens for tools, partner API keys, every operation scoped
-  to a partner. Resources are already under `/api/v1` (step 7.3); until
-  section 7 ends, every endpoint is public.
+- Section 7 completes identity and access (D42). Sign-in with magic links,
+  the session cookie with CSRF protection, and personal tokens exist since
+  step 7.5; partners and their users, enrolled customers, partner API keys,
+  and the scope of every operation to a partner come next. Until step 7.9,
+  every endpoint except the current user's is public.
 
 ```mermaid
 flowchart LR

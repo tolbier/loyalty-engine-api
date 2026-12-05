@@ -19,7 +19,13 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser,
     LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher,
     LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
-    LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
+    LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler,
+    LoyaltyEngine.Identity.Ports.UserRegistrar,
+    LoyaltyEngine.Identity.Ports.UserFinder,
+    LoyaltyEngine.Identity.Ports.SignInLinkStorer,
+    LoyaltyEngine.Identity.Ports.SessionStorer,
+    LoyaltyEngine.Identity.Ports.PersonalTokenStorer,
+    LoyaltyEngine.Identity.Ports.SignInLinkSender
   ]
 
   @doc "The ports that have a double."

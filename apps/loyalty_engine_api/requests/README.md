@@ -34,6 +34,14 @@ file. New
 environments, such as a local server on another port, go in
 `http-client.env.json`.
 
+The files of `identity/` sign in as `requests@example.com`, which `mix
+requests` creates as an operator, and read the emailed token from the
+development mailbox at `/dev/mailbox`. Against the local server, create that
+user once with `mix loyalty_engine.create_user requests@example.com
+--operator`. They do not run against `prod`, which has no mailbox, and at
+most 5 links per hour go to one email, so restart the local server to run
+them more often.
+
 The terminal run reports every failed assertion, so it checks the deployed API
 too, with `--env prod`. The unavailable database case of `check_readiness.http`
 needs PostgreSQL stopped by hand and has no assertion.

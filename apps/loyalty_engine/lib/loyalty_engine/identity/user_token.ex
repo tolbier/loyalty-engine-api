@@ -1,0 +1,88 @@
+defmodule LoyaltyEngine.Identity.UserToken do
+  @moduledoc """
+  A token of a user, stored as the SHA-256 hash of its secret (D42). Its
+  `context` says what it is for:
+
+  - `:sign_in_link`, the token of an emailed link, used once within 15
+    minutes;
+  - `:session`, a session of the web client, valid for 60 days;
+  - `:personal`, a named token for the user's tools, valid until revoked.
+
+  `generate/1` creates a secret and its hash; the secret is given to the user
+  once and never stored.
+  """
+
+  use Ecto.Schema
+
+  import Ecto.Changeset
+
+  alias LoyaltyEngine.Identity.User
+
+  @type context :: :sign_in_link | :session | :personal
+
+  @type t :: %__MODULE__{
+          id: pos_integer() | nil,
+          public_id: Ecto.UUID.t() | nil,
+          user_id: pos_integer() | nil,
+          context: context() | nil,
+          token_hash: binary() | nil,
+          name: String.t() | nil,
+          inserted_at: DateTime.t() | nil
+        }
+
+  @typedoc "Validation errors of a personal token, at most one per field."
+  @type errors :: %{optional(:name) => :required | :too_long}
+
+  @max_name_length 100
+
+  @timestamps_opts [type: :utc_datetime_usec, updated_at: false]
+
+  schema "users_tokens" do
+    field :public_id, Ecto.UUID, autogenerate: true
+    field :context, Ecto.Enum, values: [:sign_in_link, :session, :personal]
+    field :token_hash, :binary, redact: true
+    field :name, :string
+    belongs_to :user, User
+
+    timestamps()
+  end
+
+  @doc """
+  Generates a random secret, with an optional prefix that makes it
+  recognizable, and its hash.
+  """
+  @spec generate(String.t()) :: {secret :: String.t(), hash :: binary()}
+  def generate(prefix \\ "") do
+    secret = prefix <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+    {secret, hash(secret)}
+  end
+
+  @doc "The hash of a secret, as stored."
+  @spec hash(String.t()) :: binary()
+  def hash(secret), do: :crypto.hash(:sha256, secret)
+
+  @doc "Casts, trims, and validates the attributes of a new personal token."
+  @spec personal_changeset(term()) :: Ecto.Changeset.t()
+  def personal_changeset(attrs) do
+    attrs = if is_map(attrs), do: attrs, else: %{}
+
+    {%{}, %{name: :string}}
+    |> cast(attrs, [:name])
+    |> update_change(:name, &String.trim/1)
+    |> validate_required([:name])
+    |> validate_length(:name, max: @max_name_length, count: :codepoints)
+    |> validate_format(:name, ~r/\A[^\x00]*\z/)
+  end
+
+  @doc "Returns the first error code of each invalid field of a changeset."
+  @spec error_codes(Ecto.Changeset.t()) :: errors()
+  def error_codes(%Ecto.Changeset{errors: errors}) do
+    errors
+    |> Enum.reverse()
+    |> Map.new(fn {field, {_message, opts}} -> {field, error_code(opts[:validation])} end)
+  end
+
+  defp error_code(:required), do: :required
+  defp error_code(:length), do: :too_long
+  defp error_code(_format), do: :required
+end
