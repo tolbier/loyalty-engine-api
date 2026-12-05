@@ -455,6 +455,7 @@ partner-scoped ones.
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
 | `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
 | `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` narrows the list |
+| `GET /operator/reconciliation` | `Ledger` | one `reconciliations` resource, id `ledger`: `reconciled` and each discrepancy's `kind`, `subject`, `currency`, `expected`, and `actual` |
 | `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
 
 ```mermaid
@@ -723,11 +724,13 @@ the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
 the transactions whose entries do not sum to zero per currency and the member
 accounts whose stored balance differs from the sum of their entries. The
 result is `{:ok, discrepancies}`, with one `Ledger.Discrepancy` each, or
-`{:ok, []}`; nothing is ever corrected.
+`{:ok, []}`; nothing is ever corrected. Since step 7.20 an operator also runs
+it with `GET /api/v1/operator/reconciliation` (D55).
 
 ```mermaid
 flowchart LR
   Operator[operator, remote console] --> Reconcile[Ledger.reconcile/0]
+  Api[operator, GET /operator/reconciliation] --> Reconcile
   Reconcile --> Store[LedgerStore.reconcile/0]
   Store --> Q1[entries per transaction and currency, sum != 0]
   Store --> Q2[member balance != sum of its entries]

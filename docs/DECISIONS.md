@@ -2564,3 +2564,33 @@ a name or a domain. Escaping keeps a search for `_` from matching everything.
 - Without an index for substrings, the search scans the members; a trigram
   index can serve it when the platform grows.
 - The web client's step 6.6 adds a search box to the Operator's members.
+
+## D55. Let operators reconcile the ledger with a read-only GET
+
+**Status.** Accepted in step 7.20.
+
+**Context.** `Ledger.reconcile/0` checks the ledger's invariants without
+changing anything (D34), but an operator could only run it from a remote
+console on the release.
+
+**Decision.**
+
+- **A GET.** `GET /api/v1/operator/reconciliation` runs the check on each
+  request and returns one `reconciliations` resource whose id is always
+  `ledger`, for operators only. It is safe and repeatable, so it is a `GET`
+  rather than a `POST` that would suggest a stored run.
+- **Each discrepancy.** `reconciled` says whether the ledger reconciles, and
+  `discrepancies` lists each one with its `kind`, `unbalanced_transaction` or
+  `balance_mismatch`, its `subject`, a `transactions` or `accounts` type and
+  public id, its `currency`, and the `expected` and `actual` amounts.
+- **No history.** Runs are not stored; the remote console stays available.
+
+**Reason.** The check is cheap enough to run on demand at the demo's size,
+and returning it as it is keeps one source of truth. Naming the subject by
+type and public id lets an operator find it through the API.
+
+**Consequences.**
+
+- Each request scans the whole ledger (D34); a stored or scheduled run can
+  replace it when the ledger grows.
+- The web client's step 6.7 runs it from the Operator section.

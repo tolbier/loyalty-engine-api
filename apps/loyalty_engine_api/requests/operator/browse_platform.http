@@ -2,7 +2,8 @@
 # /api/v1/operator/partners/:id, /api/v1/operator/members, and
 # /api/v1/operator/members/:id, the operator's views of every partner and
 # every member with their balances in every program (D49), searched by email
-# with filter[email] (D54), and
+# with filter[email] (D54), ReconcileLedger: GET
+# /api/v1/operator/reconciliation (D55), and
 # SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
 # partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
 # from top to bottom against the local or requests environment, which
@@ -174,3 +175,22 @@ X-Partner-Id: {{partners.data[0].id}}
 
 ?? status == 200
 ?? js response.parsedBody.data.id == {{partners.data[0].id}}
+
+### Reconcile the ledger
+# Expected: 200 with whether the ledger reconciles and its discrepancies; it
+# changes nothing.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/reconciliation
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.reconciled == true
+?? js response.parsedBody.data.attributes.discrepancies.length == 0
+
+### Reconcile the ledger with a query parameter
+# Expected: 400 bad_request.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/reconciliation?page[size]=1
+Cookie: le_session={{session}}
+
+?? status == 400

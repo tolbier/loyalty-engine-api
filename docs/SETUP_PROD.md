@@ -107,7 +107,9 @@ to remove the fake members; resetting the database is the only way.
 
 ## Check the ledger
 
-After any manual change to the database, reconcile the ledger. It only reads:
+After any manual change to the database, reconcile the ledger with `GET
+/api/v1/operator/reconciliation` as an operator, or from the release. It only
+reads:
 
 ```bash
 fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Ledger.reconcile())'"

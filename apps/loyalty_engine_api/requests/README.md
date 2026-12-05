@@ -76,7 +76,7 @@ The local server listens on `http://localhost:4000`, started with
 | `members/` | `ListMembers` | `GET /api/v1/members` |
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |
 | `identity/` | `ManageApiKeys`, `AuthenticateApiKey` | `GET`, `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` |
-| `operator/` | `BrowsePartners`, `BrowseMembers`, `SummarizePlatform` | `GET /api/v1/operator/partners`, `/members`, searchable with `filter[email]`, and `/:id` of each, `/summary`, and `/api/v1/activity` with `X-Partner-Id` |
+| `operator/` | `BrowsePartners`, `BrowseMembers`, `SummarizePlatform`, `ReconcileLedger` | `GET /api/v1/operator/partners`, `/members`, searchable with `filter[email]`, and `/:id` of each, `/summary`, `/reconciliation`, and `/api/v1/activity` with `X-Partner-Id` |
 | `operator/` | `OnboardPartner`, `ActForPartner` | `POST /api/v1/operator/partners`, then the partner routes with `X-Partner-Id` |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
 | `ledger/activity/` | `SummarizeActivity` | `GET /api/v1/activity` |
@@ -88,7 +88,7 @@ The local server listens on `http://localhost:4000`, started with
 | `ledger/transactions/` | `FetchTransaction` | `GET /api/v1/transactions/:id` |
 | `ledger/transactions/` | `ListTransactions` | `GET /api/v1/wallets/:wallet_id/transactions` |
 
-Four use cases have no file. `OpenWallet` runs inside `EnrolMember`,
+Three use cases have no file. `OpenWallet` runs inside `EnrolMember`,
 `ListWalletsByMembers` loads the wallets of a members page, and
-`ReconcileLedger` (D34) and `CreateProgram` have no endpoint yet: a task
-creates programs with their partner (D45).
+`CreateProgram` has no endpoint yet: a task creates programs with their
+partner (D45).

@@ -8,6 +8,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
+  alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Partners
 
@@ -346,6 +347,65 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
         assert %{"errors" => [%{"code" => "bad_request"}]} =
                  conn |> get("/api/v1/operator/members?" <> query) |> json_response(400)
       end
+    end
+  end
+
+  describe "GET /api/v1/operator/reconciliation" do
+    test "[RM_7_20] is for operators only", %{conn: conn} = context do
+      %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
+
+      assert conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(401)
+      assert key_conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(403)
+      assert user_conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(403)
+    end
+
+    test "[RM_7_20] reports a ledger that reconciles", context do
+      %{conn: conn} = sign_in_operator(context)
+
+      assert %{
+               "data" => %{
+                 "type" => "reconciliations",
+                 "id" => "ledger",
+                 "attributes" => %{"reconciled" => true, "discrepancies" => []},
+                 "links" => %{"self" => "/api/v1/operator/reconciliation"}
+               }
+             } =
+               conn
+               |> get(~p"/api/v1/operator/reconciliation")
+               |> json_response(200, @media_type)
+    end
+
+    test "[RM_7_20] reports each discrepancy with its kind, subject, currency, and amounts",
+         context do
+      %{conn: conn} = sign_in_operator(context)
+
+      %{rows: [[account_id]]} =
+        Repo.query!(
+          "UPDATE accounts SET balance = 35 WHERE wallet_id IS NOT NULL AND balance = 30 " <>
+            "RETURNING public_id::text"
+        )
+
+      body =
+        conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(200, @media_type)
+
+      assert body["data"]["attributes"] == %{
+               "reconciled" => false,
+               "discrepancies" => [
+                 %{
+                   "kind" => "balance_mismatch",
+                   "subject" => %{"type" => "accounts", "id" => account_id},
+                   "currency" => "ACME",
+                   "expected" => 30,
+                   "actual" => 35
+                 }
+               ]
+             }
+    end
+
+    test "[RM_7_20] rejects query parameters", context do
+      %{conn: conn} = sign_in_operator(context)
+
+      assert conn |> get(~p"/api/v1/operator/reconciliation?page[size]=1") |> json_response(400)
     end
   end
 

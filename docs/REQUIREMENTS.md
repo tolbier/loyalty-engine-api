@@ -289,8 +289,8 @@ separate sign-in of each client planned in step 6.1.
   with `X-Partner-Id` (D53).
 - [x] **7.19** Let operators search members by a part of their email, in any
   case, with `filter[email]` in their view of every member (D54).
-- [ ] **7.20** Let operators run the ledger reconciliation (D34) and read its
-  discrepancies from the API.
+- [x] **7.20** Let operators run the ledger reconciliation (D34) and read its
+  discrepancies with `GET /api/v1/operator/reconciliation` (D55).
 - [ ] **7.21** Keep an audit log of the operators' and partner users' actions,
   who did what for which partner and when, and let operators read it.
 - [ ] **7.22** Require operators to name the partner they act for: a partner

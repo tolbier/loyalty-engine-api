@@ -365,6 +365,112 @@
         "title": "ApiKeyCreation",
         "type": "object"
       },
+      "Reconciliation": {
+        "additionalProperties": false,
+        "description": "Whether the ledger reconciles, and each unbalanced transaction, whose entries sum to `actual` instead of 0, and each member account whose stored balance `actual` differs from the sum of its entries, `expected`",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "discrepancies": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "actual": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "expected": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "enum": [
+                        "unbalanced_transaction",
+                        "balance_mismatch"
+                      ],
+                      "type": "string"
+                    },
+                    "subject": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "transactions",
+                            "accounts"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "actual",
+                    "currency",
+                    "expected",
+                    "kind",
+                    "subject"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "reconciled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "discrepancies",
+              "reconciled"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "enum": [
+              "ledger"
+            ],
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "reconciliations"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "type"
+        ],
+        "title": "Reconciliation",
+        "type": "object"
+      },
       "Activity": {
         "additionalProperties": false,
         "description": "A partner's members, net points per program, and latest transactions; earned and redeemed are net of reversals",
@@ -1826,6 +1932,19 @@
           "included"
         ],
         "title": "TransactionDocument",
+        "type": "object"
+      },
+      "ReconciliationDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Reconciliation"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ReconciliationDocument",
         "type": "object"
       },
       "Member": {
@@ -4255,6 +4374,78 @@
           }
         ],
         "summary": "Get any partner",
+        "tags": [
+          "Operator"
+        ]
+      }
+    },
+    "/api/v1/operator/reconciliation": {
+      "get": {
+        "callbacks": {},
+        "description": "Checks that every transaction's entries sum to zero per currency and that every member account's balance equals the sum of its entries, and returns each discrepancy. It changes nothing. Operators only.",
+        "operationId": "reconcileLedger",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationDocument"
+                }
+              }
+            },
+            "description": "The reconciliation"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Reconcile the ledger",
         "tags": [
           "Operator"
         ]
