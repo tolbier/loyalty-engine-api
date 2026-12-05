@@ -79,8 +79,8 @@ fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.crea
 ```
 
 A partner user reaches only their partner's programs, and requests without
-credentials answer `401` (D48). Operators act for the demo partner until the
-operator views exist.
+credentials answer `401` (D48). Operators see every partner and member in
+their own views (D49), and act for the demo partner on the partner routes.
 
 ## Fake members
 
