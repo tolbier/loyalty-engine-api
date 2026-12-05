@@ -27,7 +27,8 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
           PartnerStore,
           ProgramStore,
           MemberStore,
-          WalletStore
+          WalletStore,
+          LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
         ],
         do: stub_with_adapter(store)
 
@@ -42,10 +43,9 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
     {secret, hash} = Identity.UserToken.generate()
     :ok = SessionStore.insert(user, hash)
 
-    {:ok, %{wallet: wallet}} =
-      LoyaltyEngine.Members.register(%{name: "Grace", email: "grace@example.com"})
+    %{wallet_id: wallet_id} = enrol_member!(%{name: "Grace", email: "grace@example.com"})
 
-    %{session: secret, wallet_id: wallet.public_id}
+    %{session: secret, wallet_id: wallet_id}
   end
 
   defp signed_in(session), do: put_req_cookie(build_conn(), "le_session", session)

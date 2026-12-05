@@ -7,111 +7,201 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Partners
 
-  @registration %{name: "Ada Lovelace", email: "ada@example.com"}
-  @insert_member "INSERT INTO members (public_id, name, email, inserted_at, updated_at) " <>
-                   "VALUES (gen_random_uuid(), $1, $2, now(), now())"
+  @insert_member "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+                   "VALUES (gen_random_uuid(), $1, now(), now())"
 
-  test "[RM_5_2] creates a member with a public id" do
-    assert {:ok, %Member{} = member} =
-             MemberStore.register(Member.registration_changeset(@registration))
+  defp enrol!(partner_id, reference, email) do
+    {:ok, member, _link} = MemberStore.link_member(email)
 
-    assert member.name == "Ada Lovelace"
-    assert member.email == "ada@example.com"
-    assert is_integer(member.id)
-    assert {:ok, _} = Ecto.UUID.cast(member.public_id)
-    assert count("members") == 1
-  end
+    {:ok, enrolment} =
+      partner_id
+      |> Enrolment.enrolment_changeset(%{
+        customer_reference: reference,
+        name: "Ada",
+        email: email
+      })
+      |> MemberStore.enrol(member)
 
-  test "[RM_5_2] rejects an email already used by another member, without regard to case" do
-    assert {:ok, _member} = MemberStore.register(Member.registration_changeset(@registration))
-
-    assert %{name: "Another Ada", email: "ADA@example.com"}
-           |> Member.registration_changeset()
-           |> MemberStore.register() ==
-             {:error, :email_taken}
-
-    assert count("members") == 1
+    enrolment
   end
 
   describe "members table constraints" do
     setup do
-      {:ok, member} = MemberStore.register(Member.registration_changeset(@registration))
+      {:ok, member, :created} = MemberStore.link_member("ada@example.com")
       %{member: member}
     end
 
-    test "[RM_5_2] reject a name longer than 100 characters" do
-      assert error_code(@insert_member, [String.duplicate("a", 101), "long@example.com"]) ==
-               :check_violation
-    end
-
-    test "[RM_5_2] reject an empty name" do
-      assert error_code(@insert_member, ["", "empty@example.com"]) == :check_violation
-    end
-
     test "[RM_5_2] reject a member without an email" do
-      assert error_code(@insert_member, ["No Email", nil]) == :not_null_violation
+      assert error_code(@insert_member, [nil]) == :not_null_violation
     end
 
     test "[RM_5_2] reject an email that differs only in case" do
-      assert error_code(@insert_member, ["Other", "Ada@Example.com"]) == :unique_violation
+      assert error_code(@insert_member, ["Ada@Example.com"]) == :unique_violation
     end
 
     test "[RM_5_2] reject a repeated public id", %{member: member} do
       assert error_code(
-               "INSERT INTO members (public_id, name, email, inserted_at, updated_at) " <>
-                 "VALUES ($1, 'Copy', 'copy@example.com', now(), now())",
+               "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+                 "VALUES ($1, 'copy@example.com', now(), now())",
                [Ecto.UUID.dump!(member.public_id)]
              ) == :unique_violation
     end
   end
 
-  describe "list/1" do
-    setup do
-      members =
-        for n <- 1..3 do
-          {:ok, member} =
-            %{name: "Member #{n}", email: "member#{n}@example.com"}
-            |> Member.registration_changeset()
-            |> MemberStore.register()
+  describe "link_member/1" do
+    test "[RM_7_7] creates a member with a public id for a new email" do
+      assert {:ok, %Member{} = member, :created} = MemberStore.link_member("ada@example.com")
 
-          member
-        end
-
-      %{members: members}
+      assert member.email == "ada@example.com"
+      assert is_integer(member.id)
+      assert {:ok, _} = Ecto.UUID.cast(member.public_id)
+      assert count("members") == 1
     end
 
-    test "[RM_5_3] lists members in a stable order", %{members: members} do
-      {:ok, page} = Page.new(%{})
+    test "[RM_7_7] links the member with the same email, without regard to case" do
+      {:ok, member, :created} = MemberStore.link_member("ada@example.com")
 
-      assert %{entries: entries, total: 3} = MemberStore.list(page)
-      assert Enum.map(entries, & &1.id) == Enum.map(members, & &1.id)
-    end
-
-    test "[RM_5_3] returns the requested page and the total", %{members: [_, _, third]} do
-      {:ok, page} = Page.new(%{number: 2, size: 2})
-
-      assert %{entries: [%Member{id: id}], total: 3} = MemberStore.list(page)
-      assert id == third.id
-    end
-
-    test "[RM_5_3] returns no entries after the last page" do
-      {:ok, page} = Page.new(%{number: 3, size: 2})
-
-      assert MemberStore.list(page) == %{entries: [], total: 3}
+      assert {:ok, linked, :existing} = MemberStore.link_member("ADA@example.com")
+      assert linked.id == member.id
+      assert linked.email == "ada@example.com"
+      assert count("members") == 1
     end
   end
 
-  describe "fetch/1" do
-    test "[RM_5_3] fetches a member by public id" do
-      {:ok, member} = MemberStore.register(Member.registration_changeset(@registration))
-
-      assert MemberStore.fetch(member.public_id) == {:ok, member}
+  describe "enrol/2" do
+    setup do
+      {:ok, member, :created} = MemberStore.link_member("ada@example.com")
+      %{member: member, other_partner: insert_partner!("Acme Store")}
     end
 
-    test "[RM_5_3] returns not found for an unknown public id" do
-      assert MemberStore.fetch(Ecto.UUID.generate()) == {:error, :not_found}
+    defp changeset(partner_id, reference, email \\ "ada@example.com"),
+      do:
+        Enrolment.enrolment_changeset(partner_id, %{
+          customer_reference: reference,
+          name: "Ada Lovelace",
+          email: email
+        })
+
+    test "[RM_7_7] stores the partner's enrolment of the member", %{member: member} do
+      partner = Partners.demo_partner_id()
+
+      assert {:ok, %Enrolment{} = enrolment} =
+               MemberStore.enrol(changeset(partner, "C-1"), member)
+
+      assert %{partner_id: ^partner, customer_reference: "C-1", name: "Ada Lovelace"} = enrolment
+      assert enrolment.member.public_id == member.public_id
+      assert count("enrolments") == 1
+    end
+
+    test "[RM_7_7] rejects a customer reference the partner already uses", %{member: member} do
+      partner = Partners.demo_partner_id()
+      {:ok, _} = MemberStore.enrol(changeset(partner, "C-1"), member)
+      {:ok, other, :created} = MemberStore.link_member("grace@example.com")
+
+      assert MemberStore.enrol(changeset(partner, "C-1", "grace@example.com"), other) ==
+               {:error, :customer_reference_taken}
+    end
+
+    test "[RM_7_7] rejects a second enrolment of the member by the same partner",
+         %{member: member} do
+      partner = Partners.demo_partner_id()
+      {:ok, _} = MemberStore.enrol(changeset(partner, "C-1"), member)
+
+      assert MemberStore.enrol(changeset(partner, "C-2"), member) == {:error, :already_enrolled}
+    end
+
+    test "[RM_7_7] lets two partners enrol the same member with the same reference",
+         %{member: member, other_partner: other_partner} do
+      assert {:ok, _} = MemberStore.enrol(changeset(Partners.demo_partner_id(), "C-1"), member)
+      assert {:ok, _} = MemberStore.enrol(changeset(other_partner, "C-1"), member)
+
+      assert count("enrolments") == 2
+      assert count("members") == 1
+    end
+  end
+
+  describe "enrolments table constraints" do
+    setup do
+      {:ok, member, :created} = MemberStore.link_member("ada@example.com")
+      %{member_id: member.id}
+    end
+
+    @insert_enrolment "INSERT INTO enrolments " <>
+                        "(partner_id, member_id, customer_reference, name, email, inserted_at, updated_at) " <>
+                        "VALUES ($1, $2, $3, $4, 'ada@example.com', now(), now())"
+
+    defp insert_enrolment(partner_id, member_id, reference, name),
+      do: error_code(@insert_enrolment, [Ecto.UUID.dump!(partner_id), member_id, reference, name])
+
+    test "[RM_7_7] reject an empty or too long customer reference or name", %{member_id: id} do
+      partner = Partners.demo_partner_id()
+      long = String.duplicate("a", 101)
+
+      assert insert_enrolment(partner, id, "", "Ada") == :check_violation
+      assert insert_enrolment(partner, id, long, "Ada") == :check_violation
+      assert insert_enrolment(partner, id, "C-1", "") == :check_violation
+      assert insert_enrolment(partner, id, "C-1", long) == :check_violation
+    end
+
+    test "[RM_7_7] reject an unknown partner", %{member_id: id} do
+      assert insert_enrolment(Ecto.UUID.generate(), id, "C-1", "Ada") == :foreign_key_violation
+    end
+  end
+
+  describe "list/2" do
+    setup do
+      partner = Partners.demo_partner_id()
+      other_partner = insert_partner!("Acme Store")
+      enrolments = for n <- 1..3, do: enrol!(partner, "C-#{n}", "member#{n}@example.com")
+      enrol!(other_partner, "X-1", "member1@example.com")
+
+      %{partner: partner, enrolments: enrolments}
+    end
+
+    test "[RM_7_7] lists only the partner's enrolments, with their members, in a stable order",
+         %{partner: partner, enrolments: enrolments} do
+      {:ok, page} = Page.new(%{})
+
+      assert %{entries: entries, total: 3} = MemberStore.list(partner, page)
+      assert Enum.map(entries, & &1.id) == Enum.map(enrolments, & &1.id)
+      assert Enum.map(entries, & &1.member.email) == Enum.map(enrolments, & &1.member.email)
+    end
+
+    test "[RM_7_7] returns the requested page and the partner's total",
+         %{partner: partner, enrolments: [_, _, third]} do
+      {:ok, page} = Page.new(%{number: 2, size: 2})
+
+      assert %{entries: [%Enrolment{id: id}], total: 3} = MemberStore.list(partner, page)
+      assert id == third.id
+    end
+
+    test "[RM_7_7] returns no entries after the last page", %{partner: partner} do
+      {:ok, page} = Page.new(%{number: 3, size: 2})
+
+      assert MemberStore.list(partner, page) == %{entries: [], total: 3}
+    end
+  end
+
+  describe "fetch/2" do
+    test "[RM_7_7] fetches the partner's enrolment by the member's public id" do
+      partner = Partners.demo_partner_id()
+      enrolment = enrol!(partner, "C-1", "ada@example.com")
+
+      assert MemberStore.fetch(partner, enrolment.member.public_id) == {:ok, enrolment}
+    end
+
+    test "[RM_7_7] returns not found for a member of another partner or an unknown member" do
+      enrolment = enrol!(insert_partner!("Acme Store"), "C-1", "ada@example.com")
+
+      assert MemberStore.fetch(Partners.demo_partner_id(), enrolment.member.public_id) ==
+               {:error, :not_found}
+
+      assert MemberStore.fetch(Partners.demo_partner_id(), Ecto.UUID.generate()) ==
+               {:error, :not_found}
     end
   end
 end

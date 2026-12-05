@@ -16,13 +16,13 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
 
   setup do
     stub_with_adapter(MemberStore)
+    stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer)
     stub_with_adapter(WalletStore)
     stub_with_adapter(LedgerStore)
 
-    {:ok, %{wallet: wallet}} =
-      LoyaltyEngine.Members.register(%{name: "Ada", email: "ada@example.com"})
-
-    %{wallet_id: wallet.public_id}
+    %{wallet_id: wallet_id} = enrol_member!(%{name: "Ada", email: "ada@example.com"})
+    %{wallet_id: wallet_id}
   end
 
   defp movement(attributes) do

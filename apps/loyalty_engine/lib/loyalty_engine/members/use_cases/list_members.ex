@@ -1,28 +1,36 @@
 defmodule LoyaltyEngine.Members.UseCases.ListMembers do
   @moduledoc """
-  Use case that lists members one page at a time, in a stable order by
-  insertion.
+  Use case that lists a partner's enrolled members one page at a time, in a
+  stable order by enrolment.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
-  alias LoyaltyEngine.Members.Member
-  alias LoyaltyEngine.Members.Ports.MemberLister
+  alias LoyaltyEngine.Infrastructure.PublicId
+  alias LoyaltyEngine.Members.Enrolment
+  alias LoyaltyEngine.Members.Ports.MemberDirectory
 
-  @typedoc "The members of a page, the total number of members, and the page."
-  @type listing :: %{entries: [Member.t()], total: non_neg_integer(), page: Page.t()}
+  @typedoc "The enrolments of a page, the partner's total, and the page."
+  @type listing :: %{entries: [Enrolment.t()], total: non_neg_integer(), page: Page.t()}
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `member_lister`
-  configured for `LoyaltyEngine.Members`.
+  Validates the page with `Page.new/1` and lists it through the `member_directory`
+  configured for `LoyaltyEngine.Members`. A partner id that is not a UUID has
+  no members.
   """
-  @spec call(term()) :: {:ok, listing()} | {:error, :invalid_page}
-  def call(page_attrs) do
+  @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page}
+  def call(partner_id, page_attrs) do
     with {:ok, page} <- Page.new(page_attrs) do
-      {:ok, Map.put(member_lister().list(page), :page, page)}
+      listing =
+        case PublicId.cast(partner_id) do
+          {:ok, uuid} -> member_directory().list(uuid, page)
+          {:error, :not_found} -> %{entries: [], total: 0}
+        end
+
+      {:ok, Map.put(listing, :page, page)}
     end
   end
 
-  @spec member_lister() :: MemberLister.t()
-  defp member_lister, do: Config.fetch!(LoyaltyEngine.Members, :member_lister)
+  @spec member_directory() :: MemberDirectory.t()
+  defp member_directory, do: Config.fetch!(LoyaltyEngine.Members, :member_directory)
 end

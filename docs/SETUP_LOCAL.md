@@ -89,17 +89,19 @@ That user reaches only the partner's programs, such as `ACME`, and not `DEMO`.
 
 ## Fake members
 
-The database starts without members. To fill it with fake members and their
-wallets, from `member-001@example.com` upward, run:
+The database starts without members. To fill it with fake customers of the
+demo partner and their wallets, with references from `fake-001` and emails
+from `member-001@example.com` upward, run:
 
 ```bash
 mix loyalty_engine.seed_members             # 100 members
 mix loyalty_engine.seed_members --count 250
 ```
 
-Members that already exist are kept, so running it again creates only the
-missing ones. Their emails are fake: they are members, not users, and cannot
-sign in.
+Customers already enrolled are kept, so running it again creates only the
+missing ones. The seed sends no enrolment notices, which a member created from
+the web client gets in the local mailbox. Their emails are fake: they are
+members, not users, and cannot sign in. Only the demo partner sees them.
 
 ## Reset the database
 

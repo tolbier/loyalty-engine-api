@@ -14,15 +14,15 @@ one changes the tables, [the design decisions](docs/DECISIONS.md) for their
 reasons, [the deployment](docs/DEPLOYMENT.md) for the planned demo on Fly.io,
 [the local setup](docs/SETUP_LOCAL.md) for running the API and the web client
 from scratch and resetting the database, and [the production
-setup](docs/SETUP_PROD.md) for operating the deployed demo. The behavior
-below describes the intended result. Today the API exposes the readiness
-health endpoint, the member and wallet endpoints, and the ledger actions:
-create a member with their wallet, list and fetch members, list a member's
-wallets, fetch a wallet with its balance per program, earn, redeem, and
-reverse points, fetch a transaction, list a wallet's transaction history, and
-list the partner's programs. Every ledger operation acts for one partner: a
-signed-in partner user's, or the demo partner for anonymous callers and
-operators until authentication is required (D45).
+setup](docs/SETUP_PROD.md) for operating the deployed demo. The behavior below
+describes the intended result. Today the API exposes the readiness health
+endpoint, the member and wallet endpoints, and the ledger actions: enrol a
+partner's customer, linked to a global member with their wallet, list and fetch
+the partner's members, list a member's wallets, fetch a wallet with its balance
+per program, earn, redeem, and reverse points, fetch a transaction, list a
+wallet's transaction history, and list the partner's programs. Every ledger
+operation acts for one partner: a signed-in partner user's, or the demo partner
+for anonymous callers and operators until authentication is required (D45).
 
 ## How it works
 
@@ -165,12 +165,13 @@ curl -i http://localhost:4000/api/health
 It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
 `service_unavailable` error when the database is unavailable.
 
-Create a member and read their wallets:
+Enrol a customer of the demo partner, which emails them a notice, and read
+their wallets:
 
 ```bash
 curl -i http://localhost:4000/api/v1/members \
   -H 'Content-Type: application/vnd.api+json' \
-  -d '{"data":{"type":"members","attributes":{"name":"Ada","email":"ada@example.com"}}}'
+  -d '{"data":{"type":"members","attributes":{"customerReference":"C-1","name":"Ada","email":"ada@example.com"}}}'
 curl -i http://localhost:4000/api/v1/members
 curl -i http://localhost:4000/api/v1/members/<id>/wallets
 curl -i http://localhost:4000/api/v1/wallets/<wallet-id>

@@ -103,7 +103,8 @@ config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
        System.get_env("MAIL_FROM", "sign-in@localhost")}
   end
 
-config :loyalty_engine, LoyaltyEngine.Identity, sign_in_url: sign_in_url, mail_from: mail_from
+config :loyalty_engine, LoyaltyEngine.Identity, sign_in_url: sign_in_url
+config :loyalty_engine, LoyaltyEngine.Infrastructure, mail_from: mail_from
 
 # Local database connection. Production uses DATABASE_URL instead.
 if config_env() in [:dev, :test] do
@@ -150,8 +151,8 @@ if config_env() == :prod do
     raise "environment variable SIGN_IN_URL is missing, such as https://app.example.com/sign-in"
   end
 
-  # Resend sends the sign-in emails; its key is a Fly.io secret.
-  config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
+  # Resend sends the emails; its key is a Fly.io secret.
+  config :loyalty_engine, LoyaltyEngine.Infrastructure.Mailer,
     adapter: Swoosh.Adapters.Resend,
     api_key:
       System.get_env("RESEND_API_KEY") ||

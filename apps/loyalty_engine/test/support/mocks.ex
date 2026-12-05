@@ -8,9 +8,9 @@ defmodule LoyaltyEngine.PortDoubles do
 
   @ports [
     LoyaltyEngine.Health.Ports.DatabaseChecker,
-    LoyaltyEngine.Members.Ports.MemberRegistrar,
-    LoyaltyEngine.Members.Ports.MemberLister,
-    LoyaltyEngine.Members.Ports.MemberFetcher,
+    LoyaltyEngine.Members.Ports.MemberEnroller,
+    LoyaltyEngine.Members.Ports.EnrolmentNotifier,
+    LoyaltyEngine.Members.Ports.MemberDirectory,
     LoyaltyEngine.Partners.Ports.PartnerRegistrar,
     LoyaltyEngine.Partners.Ports.PartnerFetcher,
     LoyaltyEngine.Ledger.Ports.Programs.ProgramCreator,

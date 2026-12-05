@@ -9,14 +9,16 @@ backend. It separates what exists today from what is planned. See
 The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
-The domain has the `Members` context, which owns members, the `Ledger`
+The domain has the `Members` context, which owns the global members and,
+since step 7.7, the partners' enrolments of them, the `Ledger`
 context, which owns programs, wallets, and the points ledger, the `Identity`
 context, which owns users and their sign-in since step 7.5, the `Partners`
 context, which owns the partners since step 7.6, and the operational `Health`
 capability. The API exposes the readiness health endpoint, since step 5.4 the
 member and wallet endpoints, since step 7.5 sign-in and the current user, and
 since step 7.6 the partner's programs. Since step 7.6 every ledger operation
-acts for one partner (D45).
+acts for one partner (D45), and since step 7.7 partners enrol their customers
+and reach only those members (D46).
 
 ### Applications
 
@@ -34,18 +36,19 @@ the API application has no direct Ecto dependency or configuration.
 The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
 a folder: `members`, `ledger`, `identity`, `partners`, and `health`. It also holds
 `application.ex`, the OTP entry point, and `release.ex`, whose
-`LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where
-Mix is not available, and whose `create_user/2` creates a user there, as the
-`loyalty_engine.create_user` Mix task does in development, with
-`partner:` for a partner user. Its `create_partner/2` creates a partner and
-its first program together, as `loyalty_engine.create_partner` does. Its
-`seed_members/1` registers fake members with their wallets through the
-`Members` facade, as `loyalty_engine.seed_members` does in development; it
-skips emails that exist, so it can run again. Shared modules that are not a
-capability live under `infrastructure/`: the Ecto
-repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
-`LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
-Ecto derives from the repository name.
+`LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where Mix
+is not available, and whose `create_user/2` creates a user there, as the
+`loyalty_engine.create_user` Mix task does in development, with `partner:` for a
+partner user. Its `create_partner/2` creates a partner and its first program
+together, as `loyalty_engine.create_partner` does. Its `seed_members/1` enrols
+fake customers of the demo partner, without notices, through the `Members`
+facade, as `loyalty_engine.seed_members` does in development; it skips those
+already enrolled, so it can run again. Shared modules that are not a capability
+live under `infrastructure/`: the Ecto repository,
+`LoyaltyEngine.Infrastructure.Repo`, the configuration reader,
+`LoyaltyEngine.Infrastructure.Config`, and `Infrastructure.Mailer`, the Swoosh
+mailer of every email, from "Loyalty Engine" at `MAIL_FROM`. Migrations stay in
+`priv/repo/`, which Ecto derives from the repository name.
 
 ```mermaid
 flowchart LR
@@ -93,19 +96,18 @@ Each boundary exports its root module. The domain also exports the `Health`,
 `Members`, `Ledger`, `Identity`, and `Partners` facades, so the API may use
 them, but not internal modules such as `Repo`, ports, or adapters. Inside the
 domain, `Members`, `Ledger`, `Identity`, `Partners`, `Health`, and
-`Infrastructure` are boundaries too: `Members` depends on `Ledger` and
-`Infrastructure`, `Ledger`, `Identity`, `Partners`, and `Health` only on
+`Infrastructure` are boundaries too: `Members` depends on `Ledger`, `Partners`,
+and `Infrastructure`, `Ledger`, `Identity`, `Partners`, and `Health` only on
 `Infrastructure`, `Identity` exports its `User` and `UserToken` entities,
-`Ledger` its `Program`, `Wallet`, and `Discrepancy`, `Partners` its
-`Partner`, and
-`Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
-boundary checks the API application explicitly, so a domain reference to an API
-module is a `Boundary` violation. Violations are compiler warnings, which fail
-the build only with `--warnings-as-errors`. In that mode, a domain reference to
-the API also fails earlier, because Elixir cannot find the module from the
-domain application. `DataCase` is a top-level boundary without checks, compiled
-only for tests. Both test helpers enable the manual sandbox through it, so they
-do not name `Repo`.
+`Ledger` its `Program`, `Wallet`, and `Discrepancy`, `Members` its `Member` and
+`Enrolment`, `Partners` its `Partner`, and `Infrastructure` exports `Repo`,
+`Config`, `Mailer`, `Page`, and `PublicId`. The domain boundary checks the API
+application explicitly, so a domain reference to an API module is a `Boundary`
+violation. Violations are compiler warnings, which fail the build only with
+`--warnings-as-errors`. In that mode, a domain reference to the API also fails
+earlier, because Elixir cannot find the module from the domain application.
+`DataCase` is a top-level boundary without checks, compiled only for tests. Both
+test helpers enable the manual sandbox through it, so they do not name `Repo`.
 
 ### HTTP behavior
 
@@ -271,7 +273,7 @@ flowchart LR
   Router --> Members[Members.Controller]
   Router --> Wallets[Wallets.Controller]
   Members --> Params[Members.Params]
-  Members -->|register, list_members, fetch_member| MembersContext[LoyaltyEngine.Members]
+  Members -->|enrol, list_members, fetch_member| MembersContext[LoyaltyEngine.Members]
   Members -->|list_wallets_by_members| Ledger
   Wallets -->|fetch_wallet, list_wallets| Ledger[LoyaltyEngine.Ledger]
   Members --> Shared[JsonApi: Query, Response, Error, Pagination]
@@ -280,24 +282,27 @@ flowchart LR
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/v1/members` | `Members.register/1` | `201`, `Location`, and the member |
-| `GET /api/v1/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
-| `GET /api/v1/members/:id` | `Members.fetch_member/1` | `200` and the member |
-| `GET /api/v1/members/:id/wallets` | `Ledger.list_wallets/3`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
+| `POST /api/v1/members` | `Members.enrol/3` | `201`, `Location`, and the member |
+| `GET /api/v1/members` | `Members.list_members/2` | `200`, a page of the partner's members, `links`, and `meta.total` |
+| `GET /api/v1/members/:id` | `Members.fetch_member/2` | `200` and the member, or `404` for a member the partner did not enrol |
+| `GET /api/v1/members/:id/wallets` | `Members.fetch_member/2`, then `Ledger.list_wallets/3`; `404` for a member the partner did not enrol or without wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
 | `GET /api/v1/wallets/:id` | `Ledger.fetch_wallet/2` | `200` and the wallet |
 
 | Domain result or request problem | Status and `code` |
 | --- | --- |
 | `{:error, {:invalid, errors}}` | `422`, one error per field with `required`, `too_long`, or `invalid_format` and `source.pointer` |
-| `{:error, :email_taken}` | `422` `taken` on `/data/attributes/email` |
+| `{:error, :already_enrolled}` | `422` `taken` on `/data/attributes/email` |
+| `{:error, :customer_reference_taken}` | `422` `taken` on `/data/attributes/customerReference` |
 | `{:error, :not_found}` | `404` `not_found`, also for an id that is not a UUID |
 | `{:error, :invalid_page}`, an invalid page value, or an unknown query parameter | `400` `bad_request` |
 | A document without `data` of type `members` | `400` `bad_request`, or `409` `conflict` for another type |
 | A client-generated `id` | `403` `client_generated_id` |
 | A body without `Content-Type: application/vnd.api+json` | `415` `unsupported_media_type` |
-| `{:error, :wallet_exists}`, which a new member cannot cause | `500` `internal_server_error` |
+| `{:error, :wallet_exists}` or `{:error, :partner_not_found}`, which a new member and the scope cannot cause | `500` `internal_server_error` |
 
-- A `members` resource has `name` and `email`, a `wallets` relationship with
+- A `members` resource is a partner's enrolment of a member (D46): its `id` is
+  the member's public id, and `customerReference`, `name`, and `email` are
+  what the partner gave. It has a `wallets` relationship with
   the identifiers of the member's wallets in `data` and a `related` link to
   `/api/v1/members/:id/wallets`, and `links.self`. Member documents include those
   wallets in the top-level `included` array, each with its `links.self`
@@ -307,8 +312,8 @@ flowchart LR
   member's public id, an `accounts` relationship with its balances, and
   `links.self` `/api/v1/wallets/:id`. Wallet and member documents include the
   `accounts` resources, one per program, with `currency` and `balance` (D35):
-  only those of the caller's partner's programs (D45). Members themselves are
-  still global until step 7.7 enrols them by partner.
+  only those of the caller's partner's programs (D45). Since step 7.7 the
+  member endpoints reach only the partner's enrolments (D46).
 - Every `id` is a public id; the internal member id never appears in a response.
 - `JsonApi.Query` turns `page[number]` and `page[size]` into integers, and
   the domain validates their range with `Infrastructure.Page`. The pagination
@@ -396,19 +401,21 @@ The tables and invariants are in [the data model](DATA_MODEL.md).
 
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
-  members.ex                  # facade: register/1, list_members/1,
-                              # fetch_member/1
+  members.ex                  # facade, scoped by partner_id first (D46):
+                              # enrol/3, list_members/2, fetch_member/2
   members/
-    member.ex                 # entity, Ecto schema, and registration rules
+    member.ex                 # global entity and Ecto schema: the email
+    enrolment.ex              # a partner's customer and its rules
     use_cases/
-      register_member.ex      # opens the transaction
+      enrol_member.ex         # opens the transaction, then notifies
       list_members.ex
       fetch_member.ex
     ports/
-      member_registrar.ex
-      member_lister.ex
-      member_fetcher.ex
-    adapters/ecto/            # MemberStore, implements the three ports
+      member_enroller.ex      # for EnrolMember: link_member/1, enrol/2
+      member_directory.ex     # for the readers: list/2, fetch/2
+      enrolment_notifier.ex   # for EnrolMember, by email
+    adapters/ecto/            # MemberStore, implements both store ports
+    adapters/swoosh/          # EnrolmentMailer, the notifier
   ledger.ex                   # facade: open_wallet/1, reconcile/0, and,
                               # scoped by partner_id first (D45),
                               # fetch_wallet/2, list_wallets/3,
@@ -469,15 +476,18 @@ apps/loyalty_engine/lib/loyalty_engine/
 ```mermaid
 flowchart LR
   Caller[Caller] --> Members[LoyaltyEngine.Members]
-  Members --> UseCase[RegisterMember]
-  UseCase -->|registration_changeset| Member[Members.Member]
+  Members --> UseCase[EnrolMember]
+  UseCase -->|fetch_partner| Partners[LoyaltyEngine.Partners]
+  UseCase -->|enrolment_changeset| Enrolment[Members.Enrolment]
   UseCase -->|transact| Repo
-  UseCase -->|register| MemberRegistrar[Ports.MemberRegistrar]
-  UseCase -->|open_wallet member.public_id| Ledger[LoyaltyEngine.Ledger]
+  UseCase -->|link_member email, then enrol| Enroller[Ports.MemberEnroller]
+  UseCase -->|open_wallet, for a new member| Ledger[LoyaltyEngine.Ledger]
+  UseCase -->|notify, after the commit| Notifier[Ports.EnrolmentNotifier]
   Ledger --> OpenWallet[OpenWallet]
   OpenWallet -->|open| WalletOpener[Ports.WalletOpener]
-  MemberRegistrar -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
+  Enroller -.->|Ecto MemberStore| Repo[Infrastructure.Repo]
   WalletOpener -.->|Ecto WalletStore| Repo
+  Notifier -.->|Swoosh EnrolmentMailer| Mailer[Infrastructure.Mailer]
 ```
 
 Earning points, since step 6.8, goes through `Ledger.earn_points/2`, and
@@ -563,24 +573,36 @@ flowchart LR
   Q1 & Q2 --> Result[list of discrepancies]
 ```
 
-| `Members.register/1` result | Meaning |
+Since step 7.7 a partner enrols its customers (D46). `Members.enrol/3` links
+the global member whose email matches, without regard to case, or creates it
+with its wallet, and stores the enrolment, all in one transaction. After the
+commit the customer gets a notice by email naming the partner, unless
+`notify: false`, as the seed of fake members passes; a failed notice is only
+logged.
+
+| `Members.enrol/3` result | Meaning |
 | --- | --- |
-| `{:ok, %{member: member, wallet: wallet}}` | Both were created in one transaction; the wallet balance is `0` |
+| `{:ok, enrolment}` | The enrolment, with its member, was stored; a new member also got a wallet, with no accounts |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; no transaction starts |
-| `{:error, :email_taken}` | Another member has the same email, without regard to case; nothing is stored |
-| `{:error, :wallet_exists}` | The member already has a wallet; nothing is stored |
+| `{:error, :customer_reference_taken}` | The partner already uses the reference; nothing is stored |
+| `{:error, :already_enrolled}` | The partner already enrolled the member with that email; nothing is stored |
+| `{:error, :partner_not_found}` | No partner has that public id; nothing is stored |
+| `{:error, :wallet_exists}` | The new member already has a wallet; nothing is stored |
 
 Reading goes through the same facades, and each answers for its own entities:
-`Members` for members and `Ledger` for wallets. Because a wallet stores the
-public id of its member, `Ledger` lists a member's wallets and fetches a
-wallet without asking `Members`. Registering a member always opens a wallet,
-so the API answers `404` for a member whose wallet total is `0`.
+`Members` for a partner's enrolments and `Ledger` for wallets. Because a
+wallet stores the public id of its member, `Ledger` lists a member's wallets
+and fetches a wallet without asking `Members`; the API checks the enrolment
+first for `GET /api/v1/members/:id/wallets`. A wallet fetched by its id, and
+the movements on it, stay global like the member, showing only the partner's
+accounts (D45, D46). Enrolling a new member always opens a wallet, so the API
+answers `404` for a member whose wallet total is `0`.
 
 ```mermaid
 flowchart LR
   Caller[Caller] --> Members[LoyaltyEngine.Members]
-  Members --> List[ListMembers] -->|list page| Lister[Ports.MemberLister]
-  Members --> Fetch[FetchMember] -->|fetch public_id| Fetcher[Ports.MemberFetcher]
+  Members --> List[ListMembers] -->|list partner_id, page| Directory[Ports.MemberDirectory]
+  Members --> Fetch[FetchMember] -->|fetch partner_id, public_id| Directory
   Caller --> Ledger[LoyaltyEngine.Ledger]
   Ledger --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
   Ledger --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
@@ -589,8 +611,8 @@ flowchart LR
 
 | Operation | Result |
 | --- | --- |
-| `Members.list_members(%{number: n, size: s})` | `{:ok, %{entries: members, total: total, page: page}}`, or `{:error, :invalid_page}` |
-| `Members.fetch_member(public_id)` | `{:ok, member}`, or `{:error, :not_found}` |
+| `Members.list_members(partner_id, %{number: n, size: s})` | `{:ok, %{entries: enrolments, total: total, page: page}}`, each with its member, or `{:error, :invalid_page}` |
+| `Members.fetch_member(partner_id, member_public_id)` | `{:ok, enrolment}`, or `{:error, :not_found}` for a member the partner did not enrol |
 | `Ledger.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
 | `Ledger.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
 | `Ledger.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
@@ -606,17 +628,22 @@ flowchart LR
   owns a wallet, shared by every `Ledger` port.
 
 - The `LoyaltyEngine.Members` and `LoyaltyEngine.Ledger` configurations
-  select one adapter per port, such as `member_registrar` or `points_earner`.
-  Today the three Members ports point to `MemberStore`, the wallet ports to
+  select one adapter per port, such as `member_directory` or `points_earner`.
+  Today the Members store ports point to `MemberStore`, its notifier to
+  `EnrolmentMailer`, the wallet ports to
   `WalletStore`, and the other Ledger ports to `LedgerStore`. In tests each port
-  is its own Mox double, such as `MemberRegistrarMock` or `PointsEarnerMock`
+  is its own Mox double, such as `MemberEnrollerMock` or `PointsEarnerMock`
   (D38).
-- A port is named after the operation it offers, such as `MemberRegistrar`,
-  `WalletOpener`, `MemberFetcher`, or `DatabaseChecker`. A configuration key is
-  the port's name in snake case, such as `member_registrar` or
-  `database_checker`, so a port can move to another adapter in the
-  configuration alone. The port, its use case, and its facade function share
-  the verb.
+- A port serves one client: it groups the operations that client needs and
+  that change together, such as `MemberEnroller` for enrolling and
+  `MemberDirectory` for reading a partner's members (D46). It is split when
+  the adapter's technology differs, as `EnrolmentNotifier` sends email, or
+  when writes and reads have different clients. A port with one operation is
+  named after it, such as `WalletOpener` or `DatabaseChecker`. The Ledger
+  ports still follow one operation each until step 7.15 groups them. A
+  configuration key is the port's name in snake case, such as
+  `member_directory` or `database_checker`, so a port can move to another
+  adapter in the configuration alone.
   A read that returns `{:ok, value}` or `{:error, :not_found}` is a `fetch`, as
   in Elixir's `Map.fetch/2`; `find` and `get` are not used. An
   adapter is named after what it is, such as the `MemberStore` that persists
@@ -709,7 +736,8 @@ sequenceDiagram
 - **Rate limit.** `Sessions.Throttle` counts requests for links in one-hour
   windows of `RateLimit`, by client address and by email, and answers `429`
   with `Retry-After`. On Fly.io the address comes from `Fly-Client-IP`.
-- **Email.** Swoosh sends a plain-text email from "Loyalty Engine" at
+- **Email.** Swoosh sends a plain-text email through `Infrastructure.Mailer`,
+  shared with the enrolment notices (D46), from "Loyalty Engine" at
   `MAIL_FROM`: to the local mailbox in development, at `/dev/mailbox`, which
   `mix requests` reads to sign in, to the test adapter in the tests, and
   through Resend in production. A failed delivery is logged, and the answer
@@ -903,15 +931,15 @@ names an adapter: the configuration does.
 
 ### Dependency injection
 
-Configuration selects one adapter for each port, under the port's own key
-(D38). The use case that calls a port reads its adapter with `Config.fetch!/2`
-under that key where it uses it, and a test selects the port's Mox double
-through the test configuration. For example, `RegisterMember` reads
-`member_registrar`, `OpenWallet` reads `wallet_opener`, `ListWallets` and
-`ListWalletsByMembers` read `wallet_lister`, `EarnPoints` reads
-`points_earner`, and `CheckReadiness` reads `database_checker`. One adapter can
-serve several keys, as `LedgerStore` does. Each capability's adapters are
-configured under the capability module, as `LoyaltyEngine.Health` does.
+Configuration selects one adapter for each port, under the port's own key (D38).
+The use case that calls a port reads its adapter with `Config.fetch!/2` under
+that key where it uses it, and a test selects the port's Mox double through the
+test configuration. For example, `EnrolMember` reads `member_enroller` and
+`enrolment_notifier`, `OpenWallet` reads `wallet_opener`, `ListWallets` and
+`ListWalletsByMembers` read `wallet_lister`, `EarnPoints` reads `points_earner`,
+and `CheckReadiness` reads `database_checker`. One adapter can serve several
+keys, as `LedgerStore` does. Each capability's adapters are configured under the
+capability module, as `LoyaltyEngine.Health` does.
 
 - `LoyaltyEngine.Infrastructure.Config.fetch!/2` reads a value configured
   under a capability, such as the adapter of a port or a setting. It is internal
@@ -928,7 +956,7 @@ configured under the capability module, as `LoyaltyEngine.Health` does.
   tests can run async, and Mox checks that the double follows the behaviour.
   `PortDoubles.stub_with_adapter/1` stubs the doubles of every port an adapter
   implements with that adapter, and a test can still `expect/3` one call to
-  fail, as the registration rollback test does with `WalletOpenerMock.open/1`.
+  fail, as the enrolment rollback test does with `WalletOpenerMock.open/1`.
 
 ### Tests
 
@@ -944,8 +972,8 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, wallets, programs, transactions, sessions, users, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
@@ -1038,7 +1066,7 @@ flowchart LR
 
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
-  `RegisterMember`, opens it with `Repo.transact/1`.
+  `EnrolMember`, opens it with `Repo.transact/1`.
 - Persistence adapters are tested against PostgreSQL, because only these tests
   can verify atomicity, locking, constraints, and idempotency.
 - Contexts do not depend on each other's persistence internals, and PostgreSQL

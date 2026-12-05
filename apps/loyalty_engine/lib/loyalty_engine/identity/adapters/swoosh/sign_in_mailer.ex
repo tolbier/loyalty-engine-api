@@ -1,16 +1,14 @@
 defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
   @moduledoc """
   Sends sign-in links by email with Swoosh, implementing the
-  `SignInLinkSender` port, from "Loyalty Engine" at the configured
-  `mail_from` address.
+  `SignInLinkSender` port, through the shared `Infrastructure.Mailer`.
   """
 
   @behaviour LoyaltyEngine.Identity.Ports.SignInLinkSender
 
   import Swoosh.Email
 
-  alias LoyaltyEngine.Identity.Adapters.Swoosh.Mailer
-  alias LoyaltyEngine.Infrastructure.Config
+  alias LoyaltyEngine.Infrastructure.Mailer
 
   @impl true
   @spec deliver(String.t(), String.t()) :: :ok | {:error, term()}
@@ -18,7 +16,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
     message =
       new()
       |> to(email)
-      |> from({"Loyalty Engine", Config.fetch!(LoyaltyEngine.Identity, :mail_from)})
+      |> from(Mailer.sender())
       |> subject("Sign in to Loyalty Engine")
       |> text_body("""
       Open this link to sign in to Loyalty Engine:

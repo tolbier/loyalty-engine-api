@@ -3,84 +3,148 @@ defmodule LoyaltyEngine.MembersTest do
 
   @moduletag :integration
 
+  import ExUnit.CaptureLog
   import Mox
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.Ledger.WalletOpenerMock
   alias LoyaltyEngine.Members
+  alias LoyaltyEngine.Members.Enrolment
+  alias LoyaltyEngine.Members.EnrolmentNotifierMock
   alias LoyaltyEngine.Members.Member
-  alias LoyaltyEngine.Members.MemberFetcherMock
-  alias LoyaltyEngine.Members.MemberListerMock
-  alias LoyaltyEngine.Members.MemberRegistrarMock
+  alias LoyaltyEngine.Members.MemberDirectoryMock
+  alias LoyaltyEngine.Members.MemberEnrollerMock
+  alias LoyaltyEngine.Partners.Partner
+  alias LoyaltyEngine.Partners.PartnerFetcherMock
 
   setup :verify_on_exit!
 
+  @partner_id "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+  @partner %Partner{public_id: @partner_id, name: "Acme"}
   @member %Member{
     id: 7,
     public_id: "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
+    email: "ada@example.com"
+  }
+  @enrolment %Enrolment{
+    id: 3,
+    partner_id: @partner_id,
+    member: @member,
+    customer_reference: "C-1",
     name: "Ada Lovelace",
     email: "ada@example.com"
   }
-  @wallet %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
+  @attrs %{customer_reference: " C-1 ", name: " Ada Lovelace ", email: "ada@example.com"}
 
-  test "[RM_5_2] returns validation errors without starting a transaction" do
-    assert Members.register(%{name: "", email: "ada"}) ==
-             {:error, {:invalid, %{name: :required, email: :invalid_format}}}
+  defp expect_partner,
+    do: expect(PartnerFetcherMock, :fetch, fn @partner_id -> {:ok, @partner} end)
+
+  defp expect_link(link),
+    do: expect(MemberEnrollerMock, :link_member, fn "ada@example.com" -> {:ok, @member, link} end)
+
+  defp expect_enrol do
+    expect(MemberEnrollerMock, :enrol, fn %Ecto.Changeset{changes: changes}, @member ->
+      assert changes == %{
+               customer_reference: "C-1",
+               name: "Ada Lovelace",
+               email: "ada@example.com"
+             }
+
+      {:ok, @enrolment}
+    end)
   end
 
-  test "[RM_5_3] rejects an invalid page without reading members" do
-    assert Members.list_members(%{size: 101}) == {:error, :invalid_page}
+  test "[RM_7_7] returns validation errors without starting a transaction" do
+    expect_partner()
+
+    assert Members.enrol(@partner_id, %{name: "", email: "ada"}) ==
+             {:error,
+              {:invalid,
+               %{customer_reference: :required, name: :required, email: :invalid_format}}}
   end
 
-  test "[RM_5_3] returns not found for an id that is not a UUID, without reading members" do
-    assert Members.fetch_member("42") == {:error, :not_found}
+  test "[RM_7_7] rejects an unknown partner, or an id that is not a UUID, without enrolling" do
+    expect(PartnerFetcherMock, :fetch, fn @partner_id -> {:error, :not_found} end)
+
+    assert Members.enrol(@partner_id, @attrs) == {:error, :partner_not_found}
+    assert Members.enrol("42", @attrs) == {:error, :partner_not_found}
   end
 
-  test "[RM_5_8] returns the store error for an email already taken, without opening a wallet" do
-    expect(MemberRegistrarMock, :register, fn _registration -> {:error, :email_taken} end)
+  test "[RM_7_7] enrols a new member, opens their wallet, and notifies them" do
+    expect_partner()
+    expect_link(:created)
 
-    assert Members.register(%{name: "Ada", email: "ada@example.com"}) == {:error, :email_taken}
-  end
-
-  test "[RM_5_8] lists members of the requested page" do
-    expect(MemberListerMock, :list, fn %Page{number: 2, size: 5} ->
-      %{entries: [@member], total: 6}
+    expect(WalletOpenerMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" ->
+      {:ok, %Wallet{}}
     end)
 
-    assert Members.list_members(%{number: 2, size: 5}) ==
-             {:ok, %{entries: [@member], total: 6, page: %Page{number: 2, size: 5}}}
+    expect_enrol()
+    expect(EnrolmentNotifierMock, :notify, fn @enrolment, "Acme" -> :ok end)
+
+    assert Members.enrol(@partner_id, @attrs) == {:ok, @enrolment}
   end
 
-  test "[RM_5_8] fetches a member by public id" do
-    expect(MemberFetcherMock, :fetch, fn public_id when public_id == @member.public_id ->
-      {:ok, @member}
-    end)
+  test "[RM_7_7] links an existing member without opening another wallet" do
+    expect_partner()
+    expect_link(:existing)
+    expect_enrol()
+    expect(EnrolmentNotifierMock, :notify, fn @enrolment, "Acme" -> :ok end)
 
-    assert Members.fetch_member(@member.public_id) == {:ok, @member}
+    assert Members.enrol(@partner_id, @attrs) == {:ok, @enrolment}
   end
 
-  test "[RM_5_8] returns not found for an unknown member" do
-    expect(MemberFetcherMock, :fetch, fn _public_id -> {:error, :not_found} end)
+  test "[RM_7_7] sends no notice with notify: false" do
+    expect_partner()
+    expect_link(:existing)
+    expect_enrol()
 
-    assert Members.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
+    assert Members.enrol(@partner_id, @attrs, notify: false) == {:ok, @enrolment}
   end
 
-  test "[RM_5_8] registers a valid member and opens their wallet by public id in one transaction" do
-    expect(MemberRegistrarMock, :register, fn %Ecto.Changeset{
-                                                changes: %{
-                                                  name: "Ada Lovelace",
-                                                  email: "ada@example.com"
-                                                }
-                                              } ->
-      {:ok, @member}
+  test "[RM_7_7] enrols even when the notice fails, and logs it" do
+    expect_partner()
+    expect_link(:existing)
+    expect_enrol()
+    expect(EnrolmentNotifierMock, :notify, fn _enrolment, _name -> {:error, :timeout} end)
+
+    log =
+      capture_log(fn -> assert Members.enrol(@partner_id, @attrs) == {:ok, @enrolment} end)
+
+    assert log =~ "could not send an enrolment notice: :timeout"
+  end
+
+  test "[RM_7_7] returns the store error and sends no notice when the enrolment is rejected" do
+    expect_partner()
+    expect_link(:existing)
+    expect(MemberEnrollerMock, :enrol, fn _changeset, @member -> {:error, :already_enrolled} end)
+
+    assert Members.enrol(@partner_id, @attrs) == {:error, :already_enrolled}
+  end
+
+  test "[RM_7_7] rejects an invalid page without reading members" do
+    assert Members.list_members(@partner_id, %{size: 101}) == {:error, :invalid_page}
+  end
+
+  test "[RM_7_7] lists the partner's enrolments of the requested page" do
+    expect(MemberDirectoryMock, :list, fn @partner_id, %Page{number: 2, size: 5} ->
+      %{entries: [@enrolment], total: 6}
     end)
 
-    expect(WalletOpenerMock, :open, fn public_id when public_id == @member.public_id ->
-      {:ok, @wallet}
+    assert Members.list_members(@partner_id, %{number: 2, size: 5}) ==
+             {:ok, %{entries: [@enrolment], total: 6, page: %Page{number: 2, size: 5}}}
+  end
+
+  test "[RM_7_7] fetches the partner's enrolment of a member by public id" do
+    expect(MemberDirectoryMock, :fetch, fn @partner_id, member_id
+                                           when member_id == @member.public_id ->
+      {:ok, @enrolment}
     end)
 
-    assert Members.register(%{name: " Ada Lovelace ", email: "ada@example.com"}) ==
-             {:ok, %{member: @member, wallet: @wallet}}
+    assert Members.fetch_member(@partner_id, @member.public_id) == {:ok, @enrolment}
+  end
+
+  test "[RM_7_7] returns not found for an id that is not a UUID, without reading members" do
+    assert Members.fetch_member(@partner_id, "42") == {:error, :not_found}
   end
 end

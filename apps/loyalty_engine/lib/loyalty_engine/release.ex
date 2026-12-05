@@ -15,7 +15,8 @@ defmodule LoyaltyEngine.Release do
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner("Acme", currency: "ACME")'
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@acme.com", partner: "<partner id>")'
 
-  A demo fills the members list with fake members and their wallets:
+  A demo fills the demo partner's members list with fake customers and their
+  wallets:
 
       bin/loyalty_engine_api eval "LoyaltyEngine.Release.seed_members(100)"
   """
@@ -163,17 +164,23 @@ defmodule LoyaltyEngine.Release do
   end
 
   @doc """
-  Registers `count` fake members with their wallets, numbered from 1, with
-  emails such as `member-001@example.com`. A member whose email exists is
-  left as it is, so running it again creates only the missing ones. Used by
-  `seed_members/1` and the Mix task.
+  Enrols `count` fake customers of the demo partner, numbered from 1, with
+  references such as `fake-001` and emails such as `member-001@example.com`,
+  without sending them a notice. A customer whose reference or member is
+  already enrolled is left as it is, so running it again creates only the
+  missing ones. Used by `seed_members/1` and the Mix task.
   """
   @spec register_fake_members(pos_integer()) :: seed_result()
   def register_fake_members(count) when is_integer(count) and count > 0 do
+    partner_id = Partners.demo_partner_id()
+
     Enum.reduce(1..count, %{created: 0, existing: 0}, fn number, totals ->
-      case Members.register(fake_member(number)) do
-        {:ok, _registered} -> Map.update!(totals, :created, &(&1 + 1))
-        {:error, :email_taken} -> Map.update!(totals, :existing, &(&1 + 1))
+      case Members.enrol(partner_id, fake_member(number), notify: false) do
+        {:ok, _enrolment} ->
+          Map.update!(totals, :created, &(&1 + 1))
+
+        {:error, reason} when reason in [:customer_reference_taken, :already_enrolled] ->
+          Map.update!(totals, :existing, &(&1 + 1))
       end
     end)
   end
@@ -188,6 +195,10 @@ defmodule LoyaltyEngine.Release do
     last = Enum.at(@last_names, rem(div(number - 1, length(@first_names)), length(@last_names)))
     suffix = number |> Integer.to_string() |> String.pad_leading(3, "0")
 
-    %{name: "#{first} #{last} #{suffix}", email: "member-#{suffix}@example.com"}
+    %{
+      customer_reference: "fake-#{suffix}",
+      name: "#{first} #{last} #{suffix}",
+      email: "member-#{suffix}@example.com"
+    }
   end
 end

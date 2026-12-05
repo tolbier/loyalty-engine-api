@@ -2163,7 +2163,7 @@ operator's onboarding of partners and the invitations of their users.
   filter by `programs.partner_id`: another partner's currency is not found,
   as are its transactions, and a wallet, global like its member, shows only
   the accounts of the partner's programs. Members stay global until step 7.7
-  enrols them by partner.
+  enrols them by partner (D46).
 - **Who acts until step 7.9.** The ledger and member routes authenticate
   optionally. A partner user acts for their partner. An anonymous caller and
   a user of no partner, such as an operator, act for the demo partner, which
@@ -2187,3 +2187,62 @@ of partners competing for codes.
 - A taken currency code tells a partner that another program uses it.
 - Step 7.9 replaces the demo partner fallback with a rejection, and step 7.10
   gives operators their own views instead of the demo partner's.
+
+## D46. Enrol a partner's customers as links to global members
+
+**Status.** Accepted in step 7.7.
+
+**Context.** D42 decided that a member is global, that a partner enrols its
+customers with its own reference and an email, and that a partner sees only
+what it gave. It left open whether enrolling emails the customer. Until step
+7.7 any caller registered members with a name and an email and saw them all,
+and members have no verified email until members sign in (section 8).
+
+**Decision.**
+
+- **Enrolments.** The `Members` context owns an `enrolments` table: the
+  partner's public id, the member, the customer reference, unique per
+  partner, and the name and email the partner gave. A partner enrols a member
+  once. The member keeps only its email, and its name moves to the
+  enrolments, so each partner gives its own.
+- **Link by email.** An enrolment links the member whose email matches,
+  without regard to case, or creates one with its wallet, in the same
+  transaction. Section 8 adds verification when members sign in; until then
+  the email given by the first partner identifies the member.
+- **Same routes.** `POST /api/v1/members` enrols, with `customerReference`
+  required, and the members' `GET` routes, including their wallets, answer
+  only the partner's enrolments, with `404` for other members. The resource
+  keeps its type and the member's public id, and its attributes are what the
+  partner gave. A wallet fetched by its id and the movements on it stay global
+  like the member, showing only the partner's accounts (D45).
+- **Notice.** After the commit, the customer gets a plain-text email naming
+  the partner and the reference. A failed notice is only logged. The seed of
+  fake members passes `notify: false`.
+- **Ports by client.** D38 gave each use case its own port, so every port
+  had one operation. A port now serves one client and groups what that client
+  needs: `MemberEnroller` (`link_member`, `enrol`) for enrolling,
+  `MemberDirectory` (`list`, `fetch`) for reading a partner's members, which
+  replaces `MemberLister` and `MemberFetcher`, and `EnrolmentNotifier` apart,
+  because its adapter sends email. Step 7.15 applies the rule to `Ledger`.
+- **One mailer.** `Infrastructure.Mailer` sends every email, and `MAIL_FROM`
+  moves to the `Infrastructure` configuration.
+- **Existing members.** The migration enrols every member in the demo
+  partner, with its public id as reference and the name and email it was
+  registered with, then removes `members.name`.
+
+**Reason.** Keeping the routes and the resource type avoids breaking the web
+client, which only adds a field to its form, while the attributes already show
+only the partner's view. Linking by email meets the acceptance criterion, two
+partners reach one member, without waiting for member sign-in. A notice tells
+people why a platform they never used has their email.
+
+**Consequences.**
+
+- Two partners can link the same person only when they give the same email;
+  section 8 decides how a member links enrolments made with other emails.
+- The first partner's email becomes the member's, which no partner sees.
+- Earning on a wallet by its id does not check the enrolment; a partner learns
+  wallet ids only from its own members, and step 7.9 requires credentials.
+- Every enrolment sends an email in production, through Resend.
+- Fewer ports and Mox doubles, each closer to what its client does; a test of
+  one reader stubs the whole directory.

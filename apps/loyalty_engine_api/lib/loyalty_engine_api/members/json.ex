@@ -1,7 +1,9 @@
 defmodule LoyaltyEngineApi.Members.JSON do
   @moduledoc """
-  Renders members as JSON:API `members` resources (D17). The resource `id` is
-  the member's public id; the internal id is never rendered. The `wallets`
+  Renders a partner's enrolments as JSON:API `members` resources (D17, D46).
+  The resource `id` is the member's public id, and its attributes are what
+  the partner gave: the customer reference, name, and email. Internal ids are
+  never rendered. The `wallets`
   relationship has the identifiers of the member's wallets and a `related` link
   to their collection, and the wallets themselves, with their
   `/api/wallets/:id` link and their accounts, are in the top-level `included`
@@ -13,9 +15,10 @@ defmodule LoyaltyEngineApi.Members.JSON do
   alias LoyaltyEngineApi.JsonApi.Pagination
   alias LoyaltyEngineApi.Wallets
 
-  @typedoc "The member fields that are rendered; other fields are ignored."
+  @typedoc "The enrolment fields that are rendered; other fields are ignored."
   @type member :: %{
-          :public_id => String.t(),
+          :member => %{:public_id => String.t(), optional(atom()) => term()},
+          :customer_reference => String.t(),
           :name => String.t(),
           :email => String.t(),
           optional(atom()) => term()
@@ -39,7 +42,7 @@ defmodule LoyaltyEngineApi.Members.JSON do
           wallets_by_member()
         ) :: map()
   def index(%{entries: members, total: total, page: page}, wallets_by_member) do
-    wallets = &Map.get(wallets_by_member, &1.public_id, [])
+    wallets = &Map.get(wallets_by_member, &1.member.public_id, [])
 
     %{
       data: Enum.map(members, &resource(&1, wallets.(&1))),
@@ -57,17 +60,23 @@ defmodule LoyaltyEngineApi.Members.JSON do
     do: Enum.map(wallets, &Wallets.JSON.resource/1) ++ Wallets.JSON.included(wallets)
 
   defp resource(member, wallets) do
+    member_id = member.member.public_id
+
     %{
       type: "members",
-      id: member.public_id,
-      attributes: %{name: member.name, email: member.email},
+      id: member_id,
+      attributes: %{
+        customerReference: member.customer_reference,
+        name: member.name,
+        email: member.email
+      },
       relationships: %{
         wallets: %{
           data: Enum.map(wallets, &%{type: "wallets", id: &1.public_id}),
-          links: %{related: ~p"/api/v1/members/#{member.public_id}/wallets"}
+          links: %{related: ~p"/api/v1/members/#{member_id}/wallets"}
         }
       },
-      links: %{self: path(member.public_id)}
+      links: %{self: path(member_id)}
     }
   end
 end

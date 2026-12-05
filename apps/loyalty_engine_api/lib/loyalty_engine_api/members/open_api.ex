@@ -1,7 +1,7 @@
 defmodule LoyaltyEngineApi.Members.OpenApi do
   @moduledoc """
-  OpenAPI schemas of the members documents and of the registration
-  request (D40).
+  OpenAPI schemas of the members documents and of the enrolment request
+  (D40, D46).
   """
 
   defmodule Member do
@@ -17,6 +17,7 @@ defmodule LoyaltyEngineApi.Members.OpenApi do
         OpenApiSchema.resource("members",
           attributes:
             OpenApiSchema.object(%{
+              customerReference: %Schema{type: :string, maxLength: 100},
               name: %Schema{type: :string, maxLength: 100},
               email: %Schema{type: :string, format: :email}
             }),
@@ -72,8 +73,8 @@ defmodule LoyaltyEngineApi.Members.OpenApi do
     )
   end
 
-  defmodule Registration do
-    @moduledoc "OpenAPI schema of the request document that registers a member."
+  defmodule Enrolment do
+    @moduledoc "OpenAPI schema of the request document that enrols a member."
 
     require OpenApiSpex
 
@@ -84,13 +85,14 @@ defmodule LoyaltyEngineApi.Members.OpenApi do
       %Schema{
         OpenApiSchema.request("members", %Schema{
           type: :object,
-          required: [:name, :email],
+          required: [:customerReference, :name, :email],
           properties: %{
+            customerReference: %Schema{type: :string, maxLength: 100, example: "CUST-0042"},
             name: %Schema{type: :string, maxLength: 100, example: "Ada Lovelace"},
             email: %Schema{type: :string, format: :email, example: "ada@example.com"}
           }
         })
-        | title: "MemberRegistration"
+        | title: "MemberEnrolment"
       },
       struct?: false
     )
