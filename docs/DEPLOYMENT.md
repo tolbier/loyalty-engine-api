@@ -199,6 +199,10 @@ client's page that receives the link. The release does not start without
    fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@example.com\", operator: true)'"
    ```
 
+[The production setup](SETUP_PROD.md) gathers the commands that operate the
+demo afterwards, such as creating users and fake members and resetting the
+database.
+
 Resend's free plan sends 3,000 emails a month and 100 a day, far above what
 the rate limits of D44 let one address or email request.
 

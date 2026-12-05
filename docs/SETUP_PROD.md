@@ -1,0 +1,137 @@
+# Production Setup
+
+A short guide to operate the deployed demo day to day: deploy, check, create
+users and fake members, and reset the database. It mirrors
+[the local setup](SETUP_LOCAL.md). [The deployment](DEPLOYMENT.md) records how
+the demo was set up the first time and why.
+
+## What runs where
+
+| Part | Where | URL |
+| --- | --- | --- |
+| API | Fly.io app `loyalty-engine-api`, region `cdg` | <https://api.loyalty-engine.tolbier.com> |
+| Database | Neon project `late-waterfall-99410869`, branch `production` | Only through `DATABASE_URL` |
+| Web client | Cloudflare Worker `loyalty-engine-web`, behind Cloudflare Access | <https://app.loyalty-engine.tolbier.com> |
+| Emails | Resend, from `sign-in@mail.tolbier.com` | Real inboxes |
+
+## What you need
+
+- `flyctl`, signed in with `fly auth login`, for the API commands.
+- Access to the Neon console, only to reset the database.
+
+Run the `fly` commands from the root of `loyalty-engine-api`, where
+`fly.toml` names the app.
+
+## Deploy
+
+Nothing is deployed by hand. Merging a pull request into `main` deploys:
+
+- **API:** the `deploy` job of the API repository runs `flyctl deploy` after
+  `quality` and `requests` pass. The release command runs the pending
+  migrations before the new version starts, and Fly replaces the machine only
+  when the health check passes.
+- **Web client:** the `deploy` job of the web repository runs
+  `npx wrangler deploy` after its checks pass.
+
+Follow each run in the Actions tab of its repository.
+
+## Check the API
+
+```bash
+curl -i https://api.loyalty-engine.tolbier.com/api/health
+fly status
+fly logs
+```
+
+The health check returns `200` when the database answers. The machine stops
+when idle, so the first request afterwards takes a few seconds while it starts.
+
+## Users
+
+Nobody signs up. Create a user, who then signs in with a link sent to that
+real email:
+
+```bash
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@example.com\", operator: true)'"
+```
+
+Leave out `, operator: true` for a user without roles.
+
+## Fake members
+
+The database starts without members. To fill it with fake members and their
+wallets, from `member-001@example.com` upward:
+
+```bash
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members(100)'"
+```
+
+Members that already exist are kept, so running it again creates only the
+missing ones. This is the same seed as `mix loyalty_engine.seed_members`
+locally, which a release cannot run because it has no Mix. There is no command
+to remove the fake members; resetting the database is the only way.
+
+## Check the ledger
+
+After any manual change to the database, reconcile the ledger. It only reads:
+
+```bash
+fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Ledger.reconcile())'"
+```
+
+`{:ok, []}` means the balances match the movements.
+
+## Reset the database
+
+> [!WARNING]
+> This deletes every member, wallet, movement, and user of the demo, and
+> cannot be undone.
+
+1. In the Neon console, create a branch of `production` as a backup. Neon can
+   also restore `production` to an earlier point in time, within the history
+   its plan keeps.
+
+2. Open the SQL editor of the `production` branch and empty the schema:
+
+   ```sql
+   DROP SCHEMA public CASCADE;
+   CREATE SCHEMA public;
+   ```
+
+3. Create the tables again with the migrations, which each deployment also
+   runs:
+
+   ```bash
+   fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.migrate()'"
+   ```
+
+4. Create your user again, as in [Users](#users), and the fake members if you
+   want them, as in [Fake members](#fake-members).
+
+5. Sign in again in the web client: its session belonged to a user that no
+   longer exists.
+
+To apply pending migrations alone, without deleting data, run only step 3.
+Delete the backup branch when you no longer need it.
+
+## Secrets and settings
+
+Secrets are set from your own terminal, never committed or pasted elsewhere:
+
+```bash
+fly secrets list
+fly secrets set DATABASE_URL='postgresql://...'
+```
+
+Without `--stage`, setting a secret restarts the machine with it. The secrets
+are `DATABASE_URL`, `SECRET_KEY_BASE`, and `RESEND_API_KEY`. Public settings,
+such as the CORS origins and the sign-in URL, live in the `[env]` section of
+`fly.toml` and change with a pull request.
+
+## Restart
+
+```bash
+fly apps restart loyalty-engine-api
+```
+
+Restarting does not touch the data, which lives in Neon.

@@ -19,7 +19,7 @@ wallet endpoints, and since step 7.5 sign-in and the current user.
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, and `Identity` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user` Mix task |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, and `Identity` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user` and `loyalty_engine.seed_members` Mix tasks |
 | `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, transactions, sessions, and users controllers, the `Auth` plug, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -33,8 +33,11 @@ a folder: `members`, `ledger`, `identity`, and `health`. It also holds
 `application.ex`, the OTP entry point, and `release.ex`, whose
 `LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where
 Mix is not available, and whose `create_user/2` creates a user there, as the
-`loyalty_engine.create_user` Mix task does in development. Shared
-modules that are not a capability live under `infrastructure/`: the Ecto
+`loyalty_engine.create_user` Mix task does in development. Its
+`seed_members/1` registers fake members with their wallets through the
+`Members` facade, as `loyalty_engine.seed_members` does in development; it
+skips emails that exist, so it can run again. Shared modules that are not a
+capability live under `infrastructure/`: the Ecto
 repository, `LoyaltyEngine.Infrastructure.Repo`, and the configuration reader,
 `LoyaltyEngine.Infrastructure.Config`. Migrations stay in `priv/repo/`, which
 Ecto derives from the repository name.
@@ -866,7 +869,7 @@ its operation declares for that status (D40).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user` task, and direct checks of the table constraints and the ledger's triggers |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user` and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, wallets, transactions, sessions, users, and API description controllers, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
