@@ -287,8 +287,8 @@ separate sign-in of each client planned in step 6.1.
   /api/v1/operator/summary`: partners, members, and points earned, redeemed,
   and outstanding per program; any partner's activity is step 7.11's endpoint
   with `X-Partner-Id` (D53).
-- [ ] **7.19** Let operators search members by email in their view of every
-  member.
+- [x] **7.19** Let operators search members by a part of their email, in any
+  case, with `filter[email]` in their view of every member (D54).
 - [ ] **7.20** Let operators run the ledger reconciliation (D34) and read its
   discrepancies from the API.
 - [ ] **7.21** Keep an audit log of the operators' and partner users' actions,

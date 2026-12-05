@@ -454,7 +454,7 @@ partner-scoped ones.
 | --- | --- | --- |
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
 | `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
-| `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included |
+| `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` narrows the list |
 | `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
 
 ```mermaid
@@ -478,6 +478,11 @@ sequenceDiagram
   `WalletOverview`, and `PlatformSummarizer` serve only these views, and the
   Ecto stores implement them next to the partner-scoped ports, so a partner's
   routes cannot reach the unscoped queries (D46, D49).
+- **Search by email.** Since step 7.19 `filter[email]` keeps the members whose
+  email contains the text, in any case, with `ILIKE` and `%`, `_`, and `\`
+  escaped, so they match themselves; the total counts only those members, and
+  `Pagination.links/4` keeps the filter in every link. An empty text, another
+  filter, or another parameter answers `400` (D54).
 - **Platform summary.** `Partners.count_partners/0` and
   `Members.count_members/0` count with one query each, a member once however
   many partners enrolled them. `Ledger.summarize_platform/0` sums every
@@ -545,6 +550,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       member_enroller.ex      # for EnrolMember: link_member/1, enrol/2
       member_directory.ex     # for the readers: list/2, fetch/2
       member_catalog.ex       # for BrowseMembers: list_all/1,
+                              # list_all/2 with a filter (D54),
                               # fetch_any/1, count_by_partners/1,
                               # count/0
       enrolment_notifier.ex   # for EnrolMember, by email

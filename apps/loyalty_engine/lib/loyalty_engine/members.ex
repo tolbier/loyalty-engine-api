@@ -15,6 +15,7 @@ defmodule LoyaltyEngine.Members do
 
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.Ports.MemberCatalog
   alias LoyaltyEngine.Members.UseCases.BrowseMembers
   alias LoyaltyEngine.Members.UseCases.EnrolMember
   alias LoyaltyEngine.Members.UseCases.FetchMember
@@ -56,10 +57,13 @@ defmodule LoyaltyEngine.Members do
   @doc """
   Lists every member one page at a time, across partners, each with all their
   enrolments, for the operator (D49). The page has optional `:number` and
-  `:size` values (D18); invalid ones return `{:error, :invalid_page}`.
+  `:size` values (D18); invalid ones return `{:error, :invalid_page}`. The
+  filter's optional `:email` keeps the members whose email contains it, in any
+  case (D54).
   """
-  @spec list_all_members(term()) :: {:ok, BrowseMembers.listing()} | {:error, :invalid_page}
-  defdelegate list_all_members(page_attrs), to: BrowseMembers, as: :list
+  @spec list_all_members(term(), MemberCatalog.filter()) ::
+          {:ok, BrowseMembers.listing()} | {:error, :invalid_page}
+  def list_all_members(page_attrs, filter \\ %{}), do: BrowseMembers.list(page_attrs, filter)
 
   @doc "Fetches any member with all their enrolments, for the operator (D49)."
   @spec fetch_any_member(term()) :: {:ok, Member.t()} | {:error, :not_found}

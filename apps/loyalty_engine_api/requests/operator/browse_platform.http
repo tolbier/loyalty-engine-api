@@ -1,7 +1,8 @@
 # BrowsePartners and BrowseMembers: GET /api/v1/operator/partners,
 # /api/v1/operator/partners/:id, /api/v1/operator/members, and
 # /api/v1/operator/members/:id, the operator's views of every partner and
-# every member with their balances in every program (D49), and
+# every member with their balances in every program (D49), searched by email
+# with filter[email] (D54), and
 # SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
 # partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
 # from top to bottom against the local or requests environment, which
@@ -117,6 +118,25 @@ GET {{baseUrl}}/api/v1/operator/members/42
 Cookie: le_session={{session}}
 
 ?? status == 404
+
+### Search members by a part of their email, in any case
+# Expected: 200 with the members whose email contains it, and links that keep
+# the filter.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?filter[email]=OPERATOR-&page[size]=1
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data[0].attributes.email.startsWith("operator-") == true
+?? js response.parsedBody.links.first.includes("filter[email]=OPERATOR-") == true
+
+### Search members with an empty email
+# Expected: 400 bad_request.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?filter[email]=
+Cookie: le_session={{session}}
+
+?? status == 400
 
 ### List every member with a page size of 0
 # Expected: 400 bad_request.

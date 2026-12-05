@@ -2536,3 +2536,31 @@ second route and document for the same data.
 
 - The web client's step 6.5 shows the summary in the Operator section and a
   partner's activity through its client for that partner.
+
+## D54. Search the operator's members with a partial email filter
+
+**Status.** Accepted in step 7.19.
+
+**Context.** The operator's view of every member is a list of pages (D49): to
+find one member, an operator had to page through them all.
+
+**Decision.**
+
+- **JSON:API filter.** `GET /api/v1/operator/members?filter[email]=text` keeps
+  the members whose email contains the text, in any case, and pages them as
+  before. `filter[email]` is the only filter; an empty text, another filter, or
+  another parameter answers `400` `bad_request` (D17).
+- **Literal text.** The store matches with `ILIKE` and escapes `%`, `_`, and
+  `\`, so the text is never a pattern.
+- **Counted and linked.** `meta.total` counts the matching members, and the
+  pagination links keep the filter.
+
+**Reason.** `filter` is the JSON:API family for narrowing a collection, and a
+substring in any case finds a member from what an operator remembers, such as
+a name or a domain. Escaping keeps a search for `_` from matching everything.
+
+**Consequences.**
+
+- Without an index for substrings, the search scans the members; a trigram
+  index can serve it when the platform grows.
+- The web client's step 6.6 adds a search box to the Operator's members.

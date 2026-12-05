@@ -3767,9 +3767,18 @@
     "/api/v1/operator/members": {
       "get": {
         "callbacks": {},
-        "description": "Every member, with their enrolments and their wallets across every program. Operators only.",
+        "description": "Every member, with their enrolments and their wallets across every program; with `filter[email]`, those whose email contains the text, in any case. The pagination links keep the filter. Operators only.",
         "operationId": "listAllMembers",
         "parameters": [
+          {
+            "description": "A part of the member's email, in any case",
+            "in": "query",
+            "name": "filter[email]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Page number, from 1",
             "in": "query",

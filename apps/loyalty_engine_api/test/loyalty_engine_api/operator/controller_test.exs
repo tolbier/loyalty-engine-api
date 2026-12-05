@@ -302,6 +302,53 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     end
   end
 
+  describe "GET /api/v1/operator/members?filter[email]=" do
+    setup :sign_in_operator
+
+    setup %{acme: acme} do
+      for {reference, email} <- [{"A-2", "Ada.Byron@example.com"}, {"A-3", "grace@example.com"}],
+          do:
+            enrol_member!(
+              %{customer_reference: reference, name: "M", email: email},
+              acme.public_id
+            )
+
+      :ok
+    end
+
+    test "[RM_7_19] finds members by a part of their email, in any case, keeping the filter in the links",
+         %{conn: conn} do
+      body =
+        conn
+        |> get(~p"/api/v1/operator/members?filter[email]=ADA&page[size]=1")
+        |> json_response(200, @media_type)
+
+      assert %{"meta" => %{"total" => 2}, "data" => [%{"attributes" => %{"email" => email}}]} =
+               body
+
+      assert email =~ ~r/ada/i
+      assert body["links"]["next"] =~ "filter[email]=ADA"
+
+      next = conn |> get(body["links"]["next"]) |> json_response(200, @media_type)
+      assert [%{"attributes" => %{"email" => other}}] = next["data"]
+      assert other =~ ~r/ada/i and other != email
+    end
+
+    test "[RM_7_19] finds no member for an email nobody has", %{conn: conn} do
+      assert %{"data" => [], "meta" => %{"total" => 0}} =
+               conn
+               |> get(~p"/api/v1/operator/members?filter[email]=nobody")
+               |> json_response(200, @media_type)
+    end
+
+    test "[RM_7_19] rejects an empty email and another filter", %{conn: conn} do
+      for query <- ["filter[email]=", "filter[name]=Ada", "filter=ada"] do
+        assert %{"errors" => [%{"code" => "bad_request"}]} =
+                 conn |> get("/api/v1/operator/members?" <> query) |> json_response(400)
+      end
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)

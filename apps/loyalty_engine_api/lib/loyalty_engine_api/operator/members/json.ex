@@ -34,17 +34,21 @@ defmodule LoyaltyEngineApi.Operator.Members.JSON do
           partner_names: %{String.t() => String.t()}
         }
 
-  @doc "A document with a page of members, their wallets and accounts included, and pagination."
+  @doc """
+  A document with a page of members, their wallets and accounts included, and
+  pagination links that keep the filter (D54).
+  """
   @spec index(
           %{entries: [member()], total: non_neg_integer(), page: Pagination.page()},
-          details()
+          details(),
+          %{atom() => String.t()}
         ) ::
           map()
-  def index(%{entries: members, total: total, page: page}, details) do
+  def index(%{entries: members, total: total, page: page}, details, filter \\ %{}) do
     %{
       data: Enum.map(members, &resource(&1, details)),
       included: members |> Enum.flat_map(&wallets(&1, details)) |> included(),
-      links: Pagination.links(~p"/api/v1/operator/members", page, total),
+      links: Pagination.links(~p"/api/v1/operator/members", page, total, filter),
       meta: Pagination.meta(total)
     }
   end

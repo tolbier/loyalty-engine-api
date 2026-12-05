@@ -22,8 +22,14 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
     operation_id: "listAllMembers",
     summary: "List every member",
     description:
-      "Every member, with their enrolments and their wallets across every program. Operators only.",
-    parameters: OpenApiSchema.page_parameters(),
+      "Every member, with their enrolments and their wallets across every program; with " <>
+        "`filter[email]`, those whose email contains the text, in any case. The pagination " <>
+        "links keep the filter. Operators only.",
+    parameters: [
+      {:"filter[email]",
+       [in: :query, description: "A part of the member's email, in any case", type: :string]}
+      | OpenApiSchema.page_parameters()
+    ],
     security: OpenApiSchema.security(),
     responses:
       [
@@ -47,9 +53,9 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
-    with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, listing} <- Members.list_all_members(page) do
-      Response.send_document(conn, 200, JSON.index(listing, details(listing.entries)))
+    with {:ok, page, filter} <- Query.page_and_email_filter(conn.query_params),
+         {:ok, listing} <- Members.list_all_members(page, filter) do
+      Response.send_document(conn, 200, JSON.index(listing, details(listing.entries), filter))
     else
       {:error, reason} -> Response.send_common_error(conn, reason)
     end
