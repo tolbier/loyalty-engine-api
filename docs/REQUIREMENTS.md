@@ -275,6 +275,9 @@ separate sign-in of each client planned in step 6.1.
 - [ ] **7.15** Group the `Ledger` ports by client, as D46 does for `Members`:
   `WalletDirectory`, `PointsMover`, `TransactionHistory`, and
   `ProgramCatalog`, keeping `WalletOpener` and `LedgerReconciler`.
+- [x] **7.16** Include in the activity summary the wallets of the accounts
+  its latest transactions touch, each with its member, so a client links a
+  transaction to its member (D50); the web client's step 5.7 needs it.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an

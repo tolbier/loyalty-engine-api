@@ -1772,6 +1772,9 @@
           },
           {
             "$ref": "#/components/schemas/Account"
+          },
+          {
+            "$ref": "#/components/schemas/Wallet"
           }
         ],
         "title": "ActivityIncluded"

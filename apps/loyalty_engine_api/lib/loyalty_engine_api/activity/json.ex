@@ -3,12 +3,13 @@ defmodule LoyaltyEngineApi.Activity.JSON do
   Renders a partner's activity (D50) as one JSON:API `activities` resource,
   whose id is the partner's: the number of members, the net points of each
   program, and the latest transactions, included with the member accounts
-  they touch.
+  they touch and those accounts' wallets, which lead to their members.
   """
 
   use LoyaltyEngineApi, :verified_routes
 
   alias LoyaltyEngineApi.Transactions
+  alias LoyaltyEngineApi.Wallets
 
   @typedoc "The totals of a program that are rendered."
   @type program_totals :: %{
@@ -48,8 +49,25 @@ defmodule LoyaltyEngineApi.Activity.JSON do
       },
       included:
         Enum.map(transactions, &Transactions.JSON.resource/1) ++
-          (transactions |> Enum.flat_map(&Transactions.JSON.included/1) |> Enum.uniq_by(& &1.id))
+          (transactions |> Enum.flat_map(&Transactions.JSON.included/1) |> Enum.uniq_by(& &1.id)) ++
+          Enum.map(wallets(transactions), &Wallets.JSON.resource/1)
     }
+  end
+
+  # The wallets of the member accounts the transactions touch, once each, with
+  # those accounts, so a client reaches each transaction's member (D50).
+  defp wallets(transactions) do
+    accounts =
+      for transaction <- transactions,
+          %{account: %{wallet: %{}} = account} <- transaction.entries,
+          uniq: true,
+          do: account
+
+    accounts
+    |> Enum.group_by(& &1.wallet.public_id)
+    |> Enum.map(fn {_id, [%{wallet: wallet} | _] = wallet_accounts} ->
+      %{public_id: wallet.public_id, member_id: wallet.member_id, accounts: wallet_accounts}
+    end)
   end
 
   defp program(totals) do

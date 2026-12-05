@@ -6,7 +6,8 @@
 
 ### Summarize the partner's activity
 # Expected: 200 with the partner's number of members, the net points of its
-# program, and its latest transactions, at most 10, newest first.
+# program, and its latest transactions, at most 10, newest first, with the
+# accounts they touch and those accounts' wallets, which name their member.
 GET {{baseUrl}}/api/v1/activity
 Authorization: Bearer {{apiKey}}
 Accept: application/vnd.api+json
@@ -15,6 +16,7 @@ Accept: application/vnd.api+json
 ?? js response.parsedBody.data.type == activities
 ?? js response.parsedBody.data.attributes.programs[0].currency == {{currency}}
 ?? js response.parsedBody.data.relationships.latestTransactions.data.length <= 10
+?? js response.parsedBody.included.filter((r) => r.type === "wallets").every((w) => w.relationships.member.data.id) == true
 
 ### Summarize the activity with a query parameter
 # Expected: 400 with code bad_request.
