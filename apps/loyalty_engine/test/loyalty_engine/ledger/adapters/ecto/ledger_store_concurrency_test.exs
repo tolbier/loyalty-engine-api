@@ -7,6 +7,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
   @moduletag :integration
 
+  # The programs these tests insert belong to the demo partner.
+  @partner LoyaltyEngine.Partners.demo_partner_id()
+
   alias Ecto.Adapters.SQL.Sandbox
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
@@ -40,10 +43,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   end
 
   test "[RM_6_11] concurrent redemptions never overdraw, one transaction per success", ctx do
-    {:ok, _earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 100, "earn")) end)
+    {:ok, _earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "earn")) end)
 
     results =
-      concurrently(fn i -> LedgerStore.redeem(movement(ctx, :redeem, 30, "redeem-#{i}")) end)
+      concurrently(fn i ->
+        LedgerStore.redeem(@partner, movement(ctx, :redeem, 30, "redeem-#{i}"))
+      end)
 
     assert Enum.count(results, &match?({:ok, %Transaction{}}, &1)) == 3
     assert Enum.count(results, &(&1 == {:error, :insufficient_balance})) == @tasks - 3
@@ -53,7 +58,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   end
 
   test "[RM_6_11] concurrent first earns open one member account and add up", ctx do
-    results = concurrently(fn i -> LedgerStore.earn(movement(ctx, :earn, 10, "earn-#{i}")) end)
+    results =
+      concurrently(fn i -> LedgerStore.earn(@partner, movement(ctx, :earn, 10, "earn-#{i}")) end)
 
     assert Enum.all?(results, &match?({:ok, %Transaction{}}, &1))
     assert member_account_count(ctx) == 1
@@ -61,7 +67,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   end
 
   test "[RM_6_11] concurrent retries of an earn apply it once", ctx do
-    results = concurrently(fn _i -> LedgerStore.earn(movement(ctx, :earn, 100, "order-42")) end)
+    results =
+      concurrently(fn _i -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "order-42")) end)
 
     assert [{:ok, %Transaction{id: id}}] = Enum.uniq_by(results, fn {:ok, t} -> t.id end)
     assert is_integer(id)
@@ -71,9 +78,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
   test "[RM_6_11] a sequential retry after the commit returns the original transaction", ctx do
     request = movement(ctx, :earn, 100, "order-42")
-    {:ok, original} = run(fn -> LedgerStore.earn(request) end)
+    {:ok, original} = run(fn -> LedgerStore.earn(@partner, request) end)
 
-    assert {:ok, %Transaction{id: id}} = run(fn -> LedgerStore.earn(request) end)
+    assert {:ok, %Transaction{id: id}} = run(fn -> LedgerStore.earn(@partner, request) end)
     assert id == original.id
     assert balance(ctx) == 100
   end
@@ -81,7 +88,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   test "[RM_6_11] concurrent requests reusing a key for different amounts apply only one",
        ctx do
     results =
-      concurrently(fn i -> LedgerStore.earn(movement(ctx, :earn, 10 * i, "order-42")) end)
+      concurrently(fn i ->
+        LedgerStore.earn(@partner, movement(ctx, :earn, 10 * i, "order-42"))
+      end)
 
     assert [{:ok, %Transaction{} = applied}] = Enum.filter(results, &match?({:ok, _}, &1))
     assert Enum.count(results, &(&1 == {:error, :idempotency_key_reused})) == @tasks - 1
@@ -89,9 +98,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   end
 
   test "[RM_6_11] concurrent reversals of one transaction reverse it once", ctx do
-    {:ok, earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 100, "earn")) end)
+    {:ok, earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "earn")) end)
 
-    results = concurrently(fn i -> LedgerStore.reverse(reversal(earn, "undo-#{i}")) end)
+    results = concurrently(fn i -> LedgerStore.reverse(@partner, reversal(earn, "undo-#{i}")) end)
 
     assert Enum.count(results, &match?({:ok, %Transaction{type: :reversal}}, &1)) == 1
     assert Enum.count(results, &(&1 == {:error, :already_reversed})) == @tasks - 1
@@ -102,24 +111,26 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   test "[RM_6_11] a redemption that fails partway commits nothing, not even its account",
        ctx do
     assert {:error, :insufficient_balance} =
-             run(fn -> LedgerStore.redeem(movement(ctx, :redeem, 30, "discount-7")) end)
+             run(fn -> LedgerStore.redeem(@partner, movement(ctx, :redeem, 30, "discount-7")) end)
 
     assert member_account_count(ctx) == 0
     assert transaction_count(ctx, "redeem") == 0
     assert entries_sum(ctx) == 0
 
-    {:ok, _earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 30, "earn")) end)
+    {:ok, _earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 30, "earn")) end)
 
     assert {:ok, %Transaction{}} =
-             run(fn -> LedgerStore.redeem(movement(ctx, :redeem, 30, "discount-7")) end)
+             run(fn -> LedgerStore.redeem(@partner, movement(ctx, :redeem, 30, "discount-7")) end)
   end
 
   test "[RM_6_11] a reversal that fails partway commits nothing", ctx do
-    {:ok, earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 100, "earn")) end)
-    {:ok, _redeem} = run(fn -> LedgerStore.redeem(movement(ctx, :redeem, 60, "spend")) end)
+    {:ok, earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "earn")) end)
+
+    {:ok, _redeem} =
+      run(fn -> LedgerStore.redeem(@partner, movement(ctx, :redeem, 60, "spend")) end)
 
     assert {:error, :insufficient_balance} =
-             run(fn -> LedgerStore.reverse(reversal(earn, "undo")) end)
+             run(fn -> LedgerStore.reverse(@partner, reversal(earn, "undo")) end)
 
     assert balance(ctx) == 40
     assert transaction_count(ctx, "reversal") == 0
@@ -127,7 +138,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   end
 
   test "[RM_6_15] rejects entries appended to a transaction committed earlier", ctx do
-    {:ok, earn} = run(fn -> LedgerStore.earn(movement(ctx, :earn, 100, "earn")) end)
+    {:ok, earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "earn")) end)
     [issuance, member] = Enum.map(earn.entries, & &1.account_id)
 
     append = fn ->

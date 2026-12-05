@@ -14,10 +14,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints do
   @type error :: {:invalid, MovementRequest.errors()} | PointsRedeemer.error()
 
   @doc "Redeems through the `points_redeemer` configured for `LoyaltyEngine.Ledger`."
-  @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
-  def call(attrs) do
+  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, error()}
+  def call(partner_id, attrs) do
     with {:ok, request} <- MovementRequest.parse(:redeem, attrs) do
-      points_redeemer().redeem(request)
+      points_redeemer().redeem(partner_id, request)
     end
   end
 

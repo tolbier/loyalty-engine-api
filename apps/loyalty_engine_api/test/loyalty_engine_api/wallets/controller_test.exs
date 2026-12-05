@@ -142,7 +142,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     stub_with_adapter(LedgerStore)
 
     {:ok, _earn} =
-      LoyaltyEngine.Ledger.earn_points(%{
+      LoyaltyEngine.Ledger.earn_points(LoyaltyEngine.Partners.demo_partner_id(), %{
         wallet_id: wallet_id,
         currency: "DEMO",
         amount: 100,

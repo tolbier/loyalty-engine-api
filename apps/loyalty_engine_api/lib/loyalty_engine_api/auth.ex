@@ -4,6 +4,10 @@ defmodule LoyaltyEngineApi.Auth do
   by the session cookie, and assigns `:current_user` (D42). A bearer token is
   never ignored: when it is invalid, the cookie is not tried.
 
+  With `optional: true`, a request without credentials goes on without
+  `:current_user`, for the routes that answer anonymous callers until step
+  7.9; credentials that are sent are still checked, including the CSRF token.
+
   A request authenticated by the cookie that changes state must send the CSRF
   token of its session in `X-CSRF-Token`, on top of `SameSite=Lax` and the
   allowed CORS origins, because other subdomains of the site also get the
@@ -24,18 +28,18 @@ defmodule LoyaltyEngineApi.Auth do
   @safe_methods ~w(GET HEAD OPTIONS)
 
   @impl true
-  @spec init(term()) :: term()
+  @spec init(keyword()) :: keyword()
   def init(opts), do: opts
 
   @impl true
-  @spec call(Plug.Conn.t(), term()) :: Plug.Conn.t()
-  def call(conn, _opts) do
+  @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
+  def call(conn, opts) do
     conn = conn |> fetch_cookies() |> put_resp_header("cache-control", "no-store")
 
     case credential(conn) do
       {:personal, secret} -> authenticate(conn, :personal, secret)
       {:session, secret} -> conn |> authenticate(:session, secret) |> check_csrf(secret)
-      :none -> unauthenticated(conn)
+      :none -> if opts[:optional], do: conn, else: unauthenticated(conn)
     end
   end
 

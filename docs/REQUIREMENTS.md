@@ -242,12 +242,12 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.5** Add users and sign-in with magic links: the session cookie,
   personal tokens for tools, an endpoint with the current user and roles, and
   email delivery with a local mailbox in development.
-- [ ] **7.6** Add partners, their programs, and their users, scoping every
-  query and operation to the user's partner, and list the partner's programs
-  with their currency at `GET /api/v1/programs`, so clients choose a currency
-  instead of typing it. An operator creates a partner and its first partner
-  user, who gets an invitation email with a magic link, and partner users
-  invite their colleagues.
+- [x] **7.6** Add partners, their programs, and their users, scoping every
+  ledger query and operation to the user's partner (D45), and list the
+  partner's programs with their currency at `GET /api/v1/programs`, so
+  clients choose a currency instead of typing it. Tasks create partners with
+  their first program and their users; anonymous callers act as the demo
+  partner until step 7.9.
 - [ ] **7.7** Let a partner enrol a customer by customer reference and
   verified email, linked to a global member, and list only its customers and
   the accounts of its programs.
@@ -264,6 +264,9 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.12** Install `libsctp1` in the release image, so `eval` and `rpc`
   commands on Fly.io stop warning that `libsctp.so.1` is missing, and add a
   fake members seed and the local and production setup guides.
+- [ ] **7.13** Let an operator create a partner, its first program, and its
+  first partner user, who gets an invitation email with a magic link (D45).
+- [ ] **7.14** Let partner users invite their colleagues by email.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an

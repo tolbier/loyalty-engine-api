@@ -15,12 +15,12 @@ defmodule LoyaltyEngine.Ledger.Ports.Wallets.WalletLister do
   Returns the wallets of the member with the public id, in a stable order by
   insertion, and their total number.
   """
-  @callback list_by_member(Wallet.member_id(), Page.t()) :: Page.result(Wallet.t())
+  @callback list_by_member(Ecto.UUID.t(), Wallet.member_id(), Page.t()) :: Page.result(Wallet.t())
 
   @doc """
   Returns the wallets of each member, in a stable order by insertion. A member
   without wallets has no key.
   """
-  @callback list_by_members([Wallet.member_id()]) ::
+  @callback list_by_members(Ecto.UUID.t(), [Wallet.member_id()]) ::
               %{Wallet.member_id() => [Wallet.t()]}
 end

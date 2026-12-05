@@ -3,6 +3,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   @moduletag :integration
 
+  # The programs these tests insert belong to the demo partner.
+  @partner LoyaltyEngine.Partners.demo_partner_id()
+
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Infrastructure.Page
@@ -26,11 +29,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   test "[RM_5_6] fetches a wallet by public id", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
 
-    assert WalletStore.fetch(wallet.public_id) == {:ok, wallet}
+    assert WalletStore.fetch(@partner, wallet.public_id) == {:ok, wallet}
   end
 
   test "[RM_5_6] returns not found for an unknown public id" do
-    assert WalletStore.fetch(Ecto.UUID.generate()) == {:error, :not_found}
+    assert WalletStore.fetch(@partner, Ecto.UUID.generate()) == {:error, :not_found}
   end
 
   test "[RM_5_6] lists the wallets of a member with the total", %{member_id: member_id} do
@@ -39,14 +42,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     {:ok, _other_wallet} = WalletStore.open(other_member_id)
     {:ok, page} = Page.new(%{})
 
-    assert WalletStore.list_by_member(member_id, page) == %{entries: [wallet], total: 1}
+    assert WalletStore.list_by_member(@partner, member_id, page) == %{entries: [wallet], total: 1}
   end
 
   test "[RM_5_6] returns no wallets after the last page", %{member_id: member_id} do
     {:ok, _wallet} = WalletStore.open(member_id)
     {:ok, page} = Page.new(%{number: 2, size: 1})
 
-    assert WalletStore.list_by_member(member_id, page) == %{entries: [], total: 1}
+    assert WalletStore.list_by_member(@partner, member_id, page) == %{entries: [], total: 1}
   end
 
   test "[RM_5_6] lists the wallets of several members in one call", %{member_id: member_id} do
@@ -55,7 +58,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     {:ok, other_wallet} = WalletStore.open(other_member_id)
     member_without_wallet = insert_member!("none@example.com")
 
-    assert WalletStore.list_by_members([member_id, other_member_id, member_without_wallet]) ==
+    assert WalletStore.list_by_members(@partner, [
+             member_id,
+             other_member_id,
+             member_without_wallet
+           ]) ==
              %{member_id => [wallet], other_member_id => [other_wallet]}
   end
 
@@ -86,15 +93,35 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     program_id = insert_program!("ACME")
     insert_member_account!(program_id, wallet_id, 40)
 
-    assert {:ok, %Wallet{accounts: [account]}} = WalletStore.fetch(wallet.public_id)
+    assert {:ok, %Wallet{accounts: [account]}} = WalletStore.fetch(@partner, wallet.public_id)
     assert {account.balance, account.program.currency} == {40, "ACME"}
 
     {:ok, page} = Page.new(%{})
 
     assert %{entries: [%Wallet{accounts: [^account]}]} =
-             WalletStore.list_by_member(member_id, page)
+             WalletStore.list_by_member(@partner, member_id, page)
 
     assert %{^member_id => [%Wallet{accounts: [^account]}]} =
-             WalletStore.list_by_members([member_id])
+             WalletStore.list_by_members(@partner, [member_id])
+  end
+
+  test "[RM_7_6] shows only the accounts of the partner's programs", %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM wallets")
+    insert_member_account!(insert_program!("ACME"), wallet_id, 40)
+    other = insert_partner!("Other partner")
+    insert_member_account!(insert_program!("OTHER", other), wallet_id, 7)
+    {:ok, page} = Page.new(%{})
+
+    assert {:ok, %Wallet{accounts: [account]}} = WalletStore.fetch(@partner, wallet.public_id)
+    assert account.program.currency == "ACME"
+    assert {:ok, %Wallet{accounts: [theirs]}} = WalletStore.fetch(other, wallet.public_id)
+    assert theirs.program.currency == "OTHER"
+
+    assert %{entries: [%Wallet{accounts: [^account]}]} =
+             WalletStore.list_by_member(@partner, member_id, page)
+
+    assert %{^member_id => [%Wallet{accounts: [^theirs]}]} =
+             WalletStore.list_by_members(other, [member_id])
   end
 end

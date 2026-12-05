@@ -3,6 +3,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
 
   @moduletag :integration
 
+  import LoyaltyEngine.SqlConstraints, only: [insert_partner!: 1]
+
   alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.User
@@ -36,5 +38,16 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
     Repo.delete!(user)
 
     assert Repo.aggregate(UserToken, :count) == 0
+  end
+
+  test "[RM_7_6] registers a partner user, and rejects a partner that does not exist" do
+    partner = insert_partner!("Acme")
+    changeset = &User.registration_changeset(%{email: &1, partner_id: &2})
+
+    assert {:ok, %User{partner_id: ^partner}} =
+             UserStore.register(changeset.("ada@example.com", partner))
+
+    assert {:error, :partner_not_found} =
+             UserStore.register(changeset.("grace@example.com", Ecto.UUID.generate()))
   end
 end

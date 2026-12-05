@@ -1,0 +1,39 @@
+# ListPrograms: GET /api/v1/programs (D18, D45).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: the ??
+# lines check each response. Choose the local or prod environment
+# (requests/README.md). Without credentials the API answers as the demo
+# partner until step 7.9; a partner user's session or token lists their
+# partner's programs instead.
+
+### List the programs of the demo partner
+# Expected: 200 with the programs resource of DEMO, links first/prev/next/last,
+# and meta.total 1.
+GET {{baseUrl}}/api/v1/programs
+Accept: application/vnd.api+json
+
+?? status == 200
+?? js response.parsedBody.data[0].type == programs
+?? js response.parsedBody.data[0].attributes.currency == DEMO
+
+### List the programs, a page after the last
+# Expected: 200 with no data.
+GET {{baseUrl}}/api/v1/programs?page[number]=2&page[size]=1
+
+?? status == 200
+?? js response.parsedBody.data.length == 0
+
+### List the programs with an invalid page
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/v1/programs?page[size]=0
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request
+
+### List the programs with an invalid token
+# Expected: 401 with code unauthenticated: credentials that are sent are
+# checked even where anonymous callers are answered.
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer not-a-token
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == unauthenticated

@@ -17,7 +17,13 @@ config :loyalty_engine, LoyaltyEngine.Members,
   member_lister: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
   member_fetcher: LoyaltyEngine.Members.Adapters.Ecto.MemberStore
 
+config :loyalty_engine, LoyaltyEngine.Partners,
+  partner_registrar: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,
+  partner_fetcher: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+
 config :loyalty_engine, LoyaltyEngine.Ledger,
+  program_creator: LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore,
+  program_lister: LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore,
   wallet_opener: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
   wallet_fetcher: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
   wallet_lister: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,

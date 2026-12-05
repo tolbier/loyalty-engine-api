@@ -10,9 +10,9 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet do
   alias LoyaltyEngine.Ledger.Wallet
 
   @doc "Fetches the wallet through the `wallet_fetcher` configured for `LoyaltyEngine.Ledger`."
-  @spec call(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
-  def call(public_id) do
-    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_fetcher().fetch(uuid)
+  @spec call(Ecto.UUID.t(), term()) :: {:ok, Wallet.t()} | {:error, :not_found}
+  def call(partner_id, public_id) do
+    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_fetcher().fetch(partner_id, uuid)
   end
 
   @spec wallet_fetcher() :: WalletFetcher.t()

@@ -19,7 +19,10 @@ below describes the intended result. Today the API exposes the readiness
 health endpoint, the member and wallet endpoints, and the ledger actions:
 create a member with their wallet, list and fetch members, list a member's
 wallets, fetch a wallet with its balance per program, earn, redeem, and
-reverse points, fetch a transaction, and list a wallet's transaction history.
+reverse points, fetch a transaction, list a wallet's transaction history, and
+list the partner's programs. Every ledger operation acts for one partner: a
+signed-in partner user's, or the demo partner for anonymous callers and
+operators until authentication is required (D45).
 
 ## How it works
 
@@ -179,6 +182,8 @@ sign-in page exchanges its token for the session cookie:
 
 ```bash
 mix loyalty_engine.create_user ada@example.com --operator
+mix loyalty_engine.create_partner Acme --currency ACME
+mix loyalty_engine.create_user grace@acme.com --partner PARTNER_ID
 curl -i http://localhost:4000/api/v1/sign-in-links \
   -H 'Content-Type: application/vnd.api+json' \
   -d '{"data":{"type":"signInLinks","attributes":{"email":"ada@example.com"}}}'

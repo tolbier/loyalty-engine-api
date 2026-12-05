@@ -41,7 +41,7 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, wallet} <- Ledger.fetch_wallet(id) do
+         {:ok, wallet} <- Ledger.fetch_wallet(conn.assigns.partner_id, id) do
       Response.send_document(conn, 200, JSON.show(wallet))
     else
       {:error, reason} -> Response.send_common_error(conn, reason)
@@ -51,7 +51,8 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, %{"member_id" => member_id}) do
     with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, %{total: total} = listing} when total > 0 <- Ledger.list_wallets(member_id, page) do
+         {:ok, %{total: total} = listing} when total > 0 <-
+           Ledger.list_wallets(conn.assigns.partner_id, member_id, page) do
       Response.send_document(conn, 200, JSON.index(listing))
     else
       {:ok, %{total: 0}} -> Response.send_common_error(conn, :not_found)

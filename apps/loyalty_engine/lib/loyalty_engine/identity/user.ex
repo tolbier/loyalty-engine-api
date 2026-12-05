@@ -5,8 +5,9 @@ defmodule LoyaltyEngine.Identity.User do
   context; `id` never leaves it.
 
   Roles come from the user and their links: `operator` is a flag of the user,
-  while the partner and member roles will come from links to a partner and to
-  a member (steps 7.6 and 7.7).
+  `partner_user` comes from `partner_id`, the public id of the partner in the
+  `Partners` context whose staff the user is (D45), and the member role will
+  come from a link to a member (section 8).
   """
 
   use Ecto.Schema
@@ -18,18 +19,19 @@ defmodule LoyaltyEngine.Identity.User do
           public_id: Ecto.UUID.t() | nil,
           email: String.t() | nil,
           operator: boolean(),
+          partner_id: Ecto.UUID.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
 
   @typedoc "A role of a user."
-  @type role :: :operator
+  @type role :: :operator | :partner_user
 
   @typedoc "Why a field is invalid."
   @type error_code :: :required | :invalid_format
 
   @typedoc "Validation errors, at most one per field."
-  @type errors :: %{optional(:email) => error_code()}
+  @type errors :: %{optional(:email | :partner_id) => error_code()}
 
   @email_format ~r/\A[^\s@\x00]+@[^\s@\x00]+\.[^\s@\x00]+\z/
 
@@ -39,6 +41,7 @@ defmodule LoyaltyEngine.Identity.User do
     field :public_id, Ecto.UUID, autogenerate: true
     field :email, :string
     field :operator, :boolean, default: false
+    field :partner_id, Ecto.UUID
 
     timestamps()
   end
@@ -52,11 +55,12 @@ defmodule LoyaltyEngine.Identity.User do
     attrs = if is_map(attrs), do: attrs, else: %{}
 
     %__MODULE__{}
-    |> cast(attrs, [:email, :operator])
+    |> cast(attrs, [:email, :operator, :partner_id])
     |> update_change(:email, &String.trim/1)
     |> validate_required([:email])
     |> validate_format(:email, @email_format)
     |> unique_constraint(:email, name: :users_lower_email_index)
+    |> foreign_key_constraint(:partner_id)
   end
 
   @doc "Returns the first error code of each invalid field of a changeset."
@@ -69,8 +73,9 @@ defmodule LoyaltyEngine.Identity.User do
 
   @doc "The roles of a user."
   @spec roles(t()) :: [role()]
-  def roles(%__MODULE__{operator: true}), do: [:operator]
-  def roles(%__MODULE__{}), do: []
+  def roles(%__MODULE__{operator: operator, partner_id: partner_id}) do
+    for {role, true} <- [operator: operator, partner_user: partner_id != nil], do: role
+  end
 
   defp error_code(:required), do: :required
   defp error_code(validation) when validation in [:format, :cast], do: :invalid_format

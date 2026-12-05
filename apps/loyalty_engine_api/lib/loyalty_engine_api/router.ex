@@ -10,6 +10,12 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.Auth
   end
 
+  # Answers anonymous callers as the demo partner until step 7.9 (D45).
+  pipeline :partner_scoped do
+    plug LoyaltyEngineApi.Auth, optional: true
+    plug LoyaltyEngineApi.PartnerScope
+  end
+
   scope "/api" do
     pipe_through :api
 
@@ -28,8 +34,9 @@ defmodule LoyaltyEngineApi.Router do
   end
 
   scope "/api/v1", LoyaltyEngineApi do
-    pipe_through :api
+    pipe_through [:api, :partner_scoped]
 
+    get "/programs", Programs.Controller, :index
     resources "/members", Members.Controller, only: [:index, :show, :create]
     get "/members/:member_id/wallets", Wallets.Controller, :index
     get "/wallets/:id", Wallets.Controller, :show

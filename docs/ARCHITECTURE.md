@@ -10,17 +10,20 @@ The repository contains the Phoenix umbrella, trimmed from the generated
 scaffold as described in
 [D10](DECISIONS.md#d10-trim-the-scaffold-pin-versions-and-set-the-first-boundaries).
 The domain has the `Members` context, which owns members, the `Ledger`
-context, which owns wallets, the `Identity` context, which owns users and
-their sign-in since step 7.5, and the operational `Health` capability. The
-API exposes the readiness health endpoint, since step 5.4 the member and
-wallet endpoints, and since step 7.5 sign-in and the current user.
+context, which owns programs, wallets, and the points ledger, the `Identity`
+context, which owns users and their sign-in since step 7.5, the `Partners`
+context, which owns the partners since step 7.6, and the operational `Health`
+capability. The API exposes the readiness health endpoint, since step 5.4 the
+member and wallet endpoints, since step 7.5 sign-in and the current user, and
+since step 7.6 the partner's programs. Since step 7.6 every ledger operation
+acts for one partner (D45).
 
 ### Applications
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, and `Identity` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user` and `loyalty_engine.seed_members` Mix tasks |
-| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, transactions, sessions, and users controllers, the `Auth` plug, the sign-in rate limit, and the shared JSON:API code |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, `Identity`, and `Partners` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
+| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -29,11 +32,13 @@ Only the domain application declares the repository and prepares the database:
 the API application has no direct Ecto dependency or configuration.
 
 The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
-a folder: `members`, `ledger`, `identity`, and `health`. It also holds
+a folder: `members`, `ledger`, `identity`, `partners`, and `health`. It also holds
 `application.ex`, the OTP entry point, and `release.ex`, whose
 `LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where
 Mix is not available, and whose `create_user/2` creates a user there, as the
-`loyalty_engine.create_user` Mix task does in development. Its
+`loyalty_engine.create_user` Mix task does in development, with
+`partner:` for a partner user. Its `create_partner/2` creates a partner and
+its first program together, as `loyalty_engine.create_partner` does. Its
 `seed_members/1` registers fake members with their wallets through the
 `Members` facade, as `loyalty_engine.seed_members` does in development; it
 skips emails that exist, so it can run again. Shared modules that are not a
@@ -85,12 +90,14 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, `Ledger`, and `Identity` facades, so the API may use them, but not
-internal modules such as `Repo`, ports, or adapters. Inside the domain,
-`Members`, `Ledger`, `Identity`, `Health`, and `Infrastructure` are
-boundaries too: `Members` depends on `Ledger` and `Infrastructure`,
-`Ledger`, `Identity`, and `Health` only on `Infrastructure`, `Identity`
-exports its `User` and `UserToken` entities, and
+`Members`, `Ledger`, `Identity`, and `Partners` facades, so the API may use
+them, but not internal modules such as `Repo`, ports, or adapters. Inside the
+domain, `Members`, `Ledger`, `Identity`, `Partners`, `Health`, and
+`Infrastructure` are boundaries too: `Members` depends on `Ledger` and
+`Infrastructure`, `Ledger`, `Identity`, `Partners`, and `Health` only on
+`Infrastructure`, `Identity` exports its `User` and `UserToken` entities,
+`Ledger` its `Program`, `Wallet`, and `Discrepancy`, `Partners` its
+`Partner`, and
 `Infrastructure` exports `Repo`, `Config`, `Page`, and `PublicId`. The domain
 boundary checks the API application explicitly, so a domain reference to an API
 module is a `Boundary` violation. Violations are compiler warnings, which fail
@@ -276,8 +283,8 @@ flowchart LR
 | `POST /api/v1/members` | `Members.register/1` | `201`, `Location`, and the member |
 | `GET /api/v1/members` | `Members.list_members/1` | `200`, a page of members, `links`, and `meta.total` |
 | `GET /api/v1/members/:id` | `Members.fetch_member/1` | `200` and the member |
-| `GET /api/v1/members/:id/wallets` | `Ledger.list_wallets/2`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
-| `GET /api/v1/wallets/:id` | `Ledger.fetch_wallet/1` | `200` and the wallet |
+| `GET /api/v1/members/:id/wallets` | `Ledger.list_wallets/3`; `404` when the member has no wallets | `200`, a page of the member's wallets, `links`, and `meta.total` |
+| `GET /api/v1/wallets/:id` | `Ledger.fetch_wallet/2` | `200` and the wallet |
 
 | Domain result or request problem | Status and `code` |
 | --- | --- |
@@ -295,11 +302,13 @@ flowchart LR
   `/api/v1/members/:id/wallets`, and `links.self`. Member documents include those
   wallets in the top-level `included` array, each with its `links.self`
   `/api/v1/wallets/:id`. The members controller reads the wallets of a whole page
-  with one `Ledger.list_wallets_by_members/1` call. A
+  with one `Ledger.list_wallets_by_members/2` call. A
   `wallets` resource has a `member` relationship with only `data`, the
   member's public id, an `accounts` relationship with its balances, and
   `links.self` `/api/v1/wallets/:id`. Wallet and member documents include the
-  `accounts` resources, one per program, with `currency` and `balance` (D35).
+  `accounts` resources, one per program, with `currency` and `balance` (D35):
+  only those of the caller's partner's programs (D45). Members themselves are
+  still global until step 7.7 enrols them by partner.
 - Every `id` is a public id; the internal member id never appears in a response.
 - `JsonApi.Query` turns `page[number]` and `page[size]` into integers, and
   the domain validates their range with `Infrastructure.Page`. The pagination
@@ -324,22 +333,59 @@ sequenceDiagram
   participant L as LoyaltyEngine.Ledger
   P->>C: POST /api/v1/wallets/:id/earn, Idempotency-Key
   C->>C: Params: document of type transactions and the key
-  C->>L: earn_points(attrs)
+  C->>L: earn_points(partner_id, attrs)
   L-->>C: {:ok, transaction}, new or replayed
   C-->>P: 201, Location /api/v1/transactions/:id, accounts included
 ```
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/v1/wallets/:id/earn` | `Ledger.earn_points/1` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/v1/wallets/:id/redeem` | `Ledger.redeem_points/1` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/1` | `201`, `Location`, the reversal, and the member accounts |
-| `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/1` | `200` and the transaction |
-| `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/2`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
+| `POST /api/v1/wallets/:id/earn` | `Ledger.earn_points/2` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/wallets/:id/redeem` | `Ledger.redeem_points/2` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/2` | `201`, `Location`, the reversal, and the member accounts |
+| `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/2` | `200` and the transaction |
+| `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/3`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
+| `GET /api/v1/programs` | `Ledger.list_programs/2` | `200`, a page of the partner's `programs` with `name` and `currency`, `links`, and `meta.total` |
 
 D35 lists how each domain error maps to a status and a code. A missing
 `Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
 `400` `invalid_idempotency_key`, both with `source.header`.
+
+### Partner scope
+
+Since step 7.6 every ledger operation acts for one partner (D45). The
+members, wallets, programs, and transactions routes run the
+`partner_scoped` pipeline: `Auth` with `optional: true`, then
+`PartnerScope`, which assigns `:partner_id`. Each controller passes it as the
+first argument of the `Ledger` facade.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as Auth, optional
+  participant S as PartnerScope
+  participant T as Controller
+  participant L as LoyaltyEngine.Ledger
+  C->>A: request, with or without credentials
+  A-->>C: 401 for invalid credentials, 403 for a cookie write without X-CSRF-Token
+  A->>S: current_user, or none
+  S->>T: partner_id: the user's partner, or the demo partner
+  T->>L: operation(partner_id, ...)
+  L-->>T: only the partner's programs and their accounts
+```
+
+- **Who acts.** A partner user acts for their partner. An anonymous caller,
+  and a user of no partner, such as an operator, act for the demo partner
+  until step 7.9 requires credentials and step 7.10 gives operators their own
+  views.
+- **Credentials sent are checked.** An invalid bearer token or session answers
+  `401`, and a write with the session cookie needs its `X-CSRF-Token`, as on
+  the authenticated routes, so a cookie never acts for its user without it.
+- **Not found outside the scope.** A currency of another partner's program
+  answers `422` `unknown_currency`; its transactions answer `404`; a wallet,
+  which is global like its member, shows only the accounts of the partner's
+  programs, and its history only their transactions.
+- **Responses** of these routes are `no-store`, since they depend on who asks.
 
 ### Members and Ledger contexts
 
@@ -363,14 +409,17 @@ apps/loyalty_engine/lib/loyalty_engine/
       member_lister.ex
       member_fetcher.ex
     adapters/ecto/            # MemberStore, implements the three ports
-  ledger.ex                   # facade: open_wallet/1, fetch_wallet/1,
-                              # list_wallets/2, list_wallets_by_members/1,
-                              # earn_points/1, redeem_points/1,
-                              # reverse_transaction/1, reconcile/0,
-                              # fetch_transaction/1, list_transactions/2
+  ledger.ex                   # facade: open_wallet/1, reconcile/0, and,
+                              # scoped by partner_id first (D45),
+                              # fetch_wallet/2, list_wallets/3,
+                              # list_wallets_by_members/2, earn_points/2,
+                              # redeem_points/2, reverse_transaction/2,
+                              # fetch_transaction/2, list_transactions/3,
+                              # create_program/2, list_programs/2
   ledger/
     wallet.ex                 # entity and Ecto schema
-    program.ex, account.ex    # ledger schemas (D24)
+    program.ex, account.ex    # ledger schemas (D24); a program has its
+                              # partner and create_changeset (D45)
     transaction.ex, entry.ex  # with record_changeset (D29)
     reversal_reason.ex        # catalog of reversal reasons (D32)
     movement_request.ex       # validated earn or redemption and its
@@ -391,6 +440,9 @@ apps/loyalty_engine/lib/loyalty_engine/
       transactions/
         fetch_transaction.ex
         list_transactions.ex  # history of a wallet, newest first
+      programs/
+        create_program.ex     # with its system accounts
+        list_programs.ex      # of one partner
       reconciliation/
         reconcile_ledger.ex
     ports/                    # the same capability folders
@@ -398,9 +450,18 @@ apps/loyalty_engine/lib/loyalty_engine/
       movements/              # points_earner, points_redeemer,
                               # transaction_reverser
       transactions/           # transaction_fetcher, transaction_lister
+      programs/               # program_creator, program_lister
       reconciliation/         # ledger_reconciler
     adapters/ecto/            # WalletStore, implements the three wallet ports;
-                              # LedgerStore, the six ledger ports
+                              # LedgerStore, the six ledger ports;
+                              # ProgramStore, the two program ports
+  partners.ex                 # facade: register/1, fetch_partner/1,
+                              # demo_partner_id/0 (D45)
+  partners/
+    partner.ex                # entity, Ecto schema, and create_changeset
+    use_cases/                # register_partner.ex, fetch_partner.ex
+    ports/                    # partner_registrar, partner_fetcher
+    adapters/ecto/            # PartnerStore, implements both ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -419,8 +480,9 @@ flowchart LR
   WalletOpener -.->|Ecto WalletStore| Repo
 ```
 
-Earning points, since step 6.8, goes through `Ledger.earn_points/1`, and
-redeeming them, since step 6.9, through `Ledger.redeem_points/1`. Each use case
+Earning points, since step 6.8, goes through `Ledger.earn_points/2`, and
+redeeming them, since step 6.9, through `Ledger.redeem_points/2`, both for a
+partner since step 7.6. Each use case
 validates the request into a `MovementRequest` with its fingerprint, and one
 call to its port, `PointsEarner` or `PointsRedeemer`, does the rest in one
 database transaction owned by the `LedgerStore` adapter (D27, D28, D30, D31).
@@ -442,17 +504,17 @@ flowchart LR
   Insert -->|key exists| Replay[same fingerprint: original transaction; otherwise idempotency_key_reused]
 ```
 
-| `earn_points/1` and `redeem_points/1` result | Meaning |
+| `earn_points/2` and `redeem_points/2` result | Meaning |
 | --- | --- |
 | `{:ok, transaction}` | The movement was recorded, or had already been recorded under the same key and request; the transaction has its entries |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
 | `{:error, :wallet_not_found}` | No wallet has that public id; nothing is stored |
-| `{:error, :program_not_found}` | No program has that currency; nothing is stored |
+| `{:error, :program_not_found}` | No program of the partner has that currency; nothing is stored |
 | `{:error, :idempotency_key_reused}` | The key was already used for another request; nothing is stored |
 | `{:error, :insufficient_balance}` | Redemption only: the balance does not cover the amount; nothing is stored, and no account is left open |
 
 Reversing a transaction, since step 6.10, goes through
-`Ledger.reverse_transaction/1`, which validates a `ReversalRequest` and calls
+`Ledger.reverse_transaction/2`, which validates a `ReversalRequest` and calls
 the `TransactionReverser` port of the same `LedgerStore` (D32). In one
 database transaction the adapter checks the reason against the
 `reversal_reasons` catalog and loads the original with its entries, rejecting
@@ -462,16 +524,28 @@ second reversal is told apart. A new reversal records the original's entries
 with opposite signs and changes each member balance in ascending account id:
 a credit, or the conditional debit of D27.
 
-| `Ledger.reverse_transaction/1` result | Meaning |
+| `Ledger.reverse_transaction/2` result | Meaning |
 | --- | --- |
 | `{:ok, reversal}` | The reversal was recorded, or had already been recorded under the same key and request |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
-| `{:error, :transaction_not_found}` | No transaction has that public id |
+| `{:error, :transaction_not_found}` | No transaction of the partner's programs has that public id |
 | `{:error, :unknown_reason}` | The reason is not in the catalog |
 | `{:error, :not_reversible}` | The transaction is itself a reversal |
 | `{:error, :already_reversed}` | Another reversal of the transaction exists |
 | `{:error, :idempotency_key_reused}` | The key was already used for another request |
 | `{:error, :insufficient_balance}` | The reversal of an earn whose points were spent; nothing is stored |
+
+Programs, since step 7.6, belong to a partner (D45). `Ledger.create_program/2`
+validates a name and a currency code and calls the `ProgramCreator` port of
+`ProgramStore`, which inserts the program and its `issuance` and `redemption`
+accounts in one database transaction and answers `currency_taken` for a code
+of any partner's program. `Ledger.list_programs/2` pages the partner's
+programs through `ProgramLister`. The `Partners` context owns the partners:
+`Partners.register/1`, `fetch_partner/1`, and `demo_partner_id/0`, the
+partner that a migration creates to own the demo program. Contexts refer to a
+partner by its public id, as `Ledger` refers to members (D19), so neither
+`Ledger` nor `Identity` depends on `Partners`; `Release.register_partner/2`
+creates a partner and its first program in one transaction.
 
 Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
 the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
@@ -617,11 +691,13 @@ sequenceDiagram
   `SignInLinkStore`, `SessionStore`, and `PersonalTokenStore`, which share
   their queries in `Adapters.Ecto.Tokens`; and `SignInLinkSender`,
   implemented by `Adapters.Swoosh.SignInMailer`.
-- **Roles.** `Identity.roles/1` returns `operator` for an operator and no
-  role otherwise; the partner and member roles come from steps 7.6 and 7.7.
+- **Roles.** `Identity.roles/1` returns `operator` for an operator and
+  `partner_user` for a user linked to a partner by `partner_id`, both when
+  both apply; the member role comes from section 8.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
-  [--operator]` creates a user, and a release runs
-  `LoyaltyEngine.Release.create_user/2`.
+  [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
+  `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
+  NAME --currency CODE` creates the partner first, with its first program.
 - **`LoyaltyEngineApi.Auth`.** The plug of the `authenticated` pipeline reads
   `Authorization: Bearer` first and the cookie otherwise, and answers `401`
   with `WWW-Authenticate: Bearer` when neither authenticates; an invalid
@@ -868,9 +944,9 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health and Ledger facades with Mox, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, and ledger store against PostgreSQL, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user` and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, transactions, sessions, users, and API description controllers, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:unit` | The `User` changeset and roles, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the member registration and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, registration and reads across both contexts, the Identity facade with its stores and a mocked mailer, the user and token stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
+| `:http` | Health, members, wallets, programs, transactions, sessions, users, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit
@@ -942,9 +1018,11 @@ flowchart LR
 
 - Section 7 completes identity and access (D42). Sign-in with magic links,
   the session cookie with CSRF protection, and personal tokens exist since
-  step 7.5; partners and their users, enrolled customers, partner API keys,
-  and the scope of every operation to a partner come next. Until step 7.9,
-  every endpoint except the current user's is public.
+  step 7.5, and partners, their programs and users, and the scope of the
+  ledger to a partner since step 7.6 (D45). Enrolled customers, partner API
+  keys, and the operator's onboarding of partners come next. Until step 7.9,
+  every endpoint except the current user's answers anonymous callers, as the
+  demo partner.
 
 ```mermaid
 flowchart LR

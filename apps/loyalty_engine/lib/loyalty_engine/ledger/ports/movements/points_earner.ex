@@ -20,6 +20,10 @@ defmodule LoyaltyEngine.Ledger.Ports.Movements.PointsEarner do
   @typedoc "Why an earn fails."
   @type error :: :wallet_not_found | :program_not_found | :idempotency_key_reused
 
-  @doc "Earns points, or returns the transaction already earned under the key."
-  @callback earn(MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
+  @doc """
+  Earns points in the partner's program of the request's currency, or
+  returns `{:error, :program_not_found}` when the partner has none. It returns
+  the transaction already earned under the key, or earns.
+  """
+  @callback earn(Ecto.UUID.t(), MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
 end

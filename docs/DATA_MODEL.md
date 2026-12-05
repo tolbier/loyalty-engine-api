@@ -6,13 +6,14 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 ## Current state
 
-The domain has three contexts, and each owns its tables:
+The domain has four contexts, and each owns its tables:
 
 | Context | Tables | Since |
 | --- | --- | --- |
 | `Members` | `members` | Step 5.2 |
 | `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
 | `Identity` | `users`, `users_tokens` | Step 7.5 |
+| `Partners` | `partners` | Step 7.6 |
 
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
@@ -21,7 +22,9 @@ redeems points and reverses those movements, since step 6.12 it reconciles the
 ledger, since step 6.13 it fetches a transaction and loads each wallet's
 accounts, and since step 6.14 it lists a wallet's transaction history. The
 `Health` capability does not persist data. Since step 7.5 the `Identity`
-context registers users and stores their sign-in tokens.
+context registers users and stores their sign-in tokens. Since step 7.6
+partners own programs and users, and every ledger operation reaches only the
+programs of one partner (D45).
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
@@ -69,6 +72,7 @@ diagram only as the target of the wallet's reference across contexts.
 ```mermaid
 erDiagram
   MEMBERS ||--|| WALLETS : "public_id, across contexts"
+  PARTNERS ||--o{ PROGRAMS : "public_id, across contexts"
   PROGRAMS ||--o{ ACCOUNTS : has
   WALLETS ||--o{ ACCOUNTS : holds
   ACCOUNTS ||--o{ ENTRIES : receives
@@ -84,6 +88,7 @@ erDiagram
   PROGRAMS {
     bigint id PK
     uuid public_id UK
+    uuid partner_id FK
     text name
     text currency UK
   }
@@ -144,7 +149,7 @@ which was a virtual `0` until then, and the API renders the accounts as
 
 | Table | Holds | Main rules |
 | --- | --- | --- |
-| `programs` | A loyalty program and its currency | Unique currency code; one demo program in section 6 |
+| `programs` | A partner's loyalty program and its currency | Belongs to a partner by its public id; currency code unique on the platform (D45); the demo program belongs to the demo partner |
 | `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
 | `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a reversal gives a reason from the catalog; a unique idempotency key with the request's fingerprint, kept forever (D28) |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
@@ -152,7 +157,9 @@ which was a virtual `0` until then, and the API renders the accounts as
 
 An entry's currency is its account's program currency; entries store no
 currency of their own. The demo program, `DEMO`, and its `issuance` and
-`redemption` accounts are created by a migration.
+`redemption` accounts are created by a migration; since step 7.6 another
+migration gives it to the demo partner. `ProgramStore` creates a new program
+with its two system accounts in one transaction.
 
 ### Reversal reason
 
@@ -188,7 +195,9 @@ this table.
 | --- | --- | --- |
 | A member has at most one wallet | `open_wallet` returns `{:error, :wallet_exists}` | Unique index on `member_id` |
 | A public id identifies one wallet, program, account, or transaction | The application or the database generates a UUID | Unique index on `public_id` |
-| A currency code is 2 to 10 capital letters or digits, unique | — | Check `programs_currency_format`, unique index |
+| A currency code is 2 to 10 capital letters or digits, unique on the platform | `Program.create_changeset/2`; the store returns `currency_taken` | Check `programs_currency_format`, unique index |
+| A program belongs to an existing partner | The caller's partner, from the API's scope | `partner_id` not null, foreign key to `partners.public_id` with restricted deletion |
+| An operation reaches only its partner's programs | The stores filter by `programs.partner_id` (D45) | — |
 | A member account has a wallet and a balance; a system account has neither | — | Checks `accounts_member_wallet` and `accounts_member_balance` |
 | A member balance is never negative | The conditional debit of D27, since step 6.9 | Check `accounts_balance_not_negative` |
 | One member account per wallet and program; one system account per program and kind | — | Partial unique indexes `accounts_member_program_index` and `accounts_system_kind_index` |
@@ -262,8 +271,8 @@ never stored (D34).
 ## Identity context
 
 Users sign in with magic links, and their tokens are stored as hashes (D42,
-D44). A user is not linked to a member or a partner yet: those links come
-with steps 7.6 and 7.7.
+D44). Since step 7.6 a user can be the staff of one partner; the link to a
+member comes with section 8.
 
 ### User
 
@@ -273,6 +282,7 @@ with steps 7.6 and 7.7.
 | `public_id` | UUID | Unique; the `id` of the `users` resource |
 | `email` | text | Required, trimmed, `local@domain.tld`, unique without regard to case (`users_lower_email_index`) |
 | `operator` | boolean | `false` by default; gives the `operator` role |
+| `partner_id` | UUID | Optional, foreign key to `partners.public_id` with restricted deletion; gives the `partner_user` role (D45) |
 | `inserted_at`, `updated_at` | timestamp | Microseconds, UTC |
 
 ### User token
@@ -300,6 +310,23 @@ with steps 7.6 and 7.7.
 - Expired tokens stay in the table until a later step cleans them; they no
   longer authenticate.
 
+## Partners context
+
+A partner is a company that runs loyalty programs on the platform (D42, D45).
+`Partners.Partner` maps its table; programs and users refer to it by
+`public_id`.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigserial | Internal; never leaves the context |
+| `public_id` | UUID | Unique; the identity other contexts store |
+| `name` | text | Required, trimmed, 1 to 100 code points (`partners_name_length`), unique without regard to case (`partners_lower_name_index`) |
+| `inserted_at` | UTC timestamp | Set on creation |
+
+The migration that creates the table inserts the demo partner, with the fixed
+public id that `Partners.demo_partner_id/0` returns. It owns the demo program
+and serves anonymous callers until step 7.9.
+
 ## Across contexts
 
 - A wallet refers to its member by the member's `public_id`, never by the
@@ -312,3 +339,4 @@ with steps 7.6 and 7.7.
 | --- | --- | --- |
 | A member and its wallet are created together or not at all | `RegisterMember` runs both inserts in one transaction | Transaction atomicity |
 | A wallet belongs to an existing member | `register` creates both | Foreign key with restricted deletion |
+| A program and a user belong to an existing partner | `Release.register_partner/2` creates a partner and its first program in one transaction; `register_user` answers `partner_not_found` | Foreign keys to `partners.public_id` with restricted deletion |

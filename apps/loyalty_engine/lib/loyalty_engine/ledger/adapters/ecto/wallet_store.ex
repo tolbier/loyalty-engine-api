@@ -2,8 +2,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   @moduledoc """
   Ecto store of wallets, which implements the `WalletOpener`, `WalletFetcher`,
   and `WalletLister` ports. It translates the unique `member_id` index into
-  `{:error, :wallet_exists}` and lists wallets in the order of insertion. Every
-  wallet it returns has its accounts loaded, with their program.
+  `{:error, :wallet_exists}` and lists wallets in the order of insertion. A
+  wallet is global, as its member is; every wallet it returns for a partner
+  has loaded only the accounts of that partner's programs, with their program
+  (D45).
   """
 
   @behaviour LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener
@@ -14,9 +16,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Ledger.Account
+  alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.Wallet
-
-  @accounts [accounts: :program]
 
   @impl true
   @spec open(Wallet.member_id()) :: {:ok, Wallet.t()} | {:error, :wallet_exists}
@@ -28,34 +30,48 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   end
 
   @impl true
-  @spec fetch(Ecto.UUID.t()) :: {:ok, Wallet.t()} | {:error, :not_found}
-  def fetch(public_id) do
+  @spec fetch(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Wallet.t()} | {:error, :not_found}
+  def fetch(partner_id, public_id) do
     case Repo.get_by(Wallet, public_id: public_id) do
-      %Wallet{} = wallet -> {:ok, Repo.preload(wallet, @accounts)}
+      %Wallet{} = wallet -> {:ok, Repo.preload(wallet, accounts(partner_id))}
       nil -> {:error, :not_found}
     end
   end
 
   @impl true
-  @spec list_by_member(Wallet.member_id(), Page.t()) :: Page.result(Wallet.t())
-  def list_by_member(member_id, page) do
+  @spec list_by_member(Ecto.UUID.t(), Wallet.member_id(), Page.t()) :: Page.result(Wallet.t())
+  def list_by_member(partner_id, member_id, page) do
     query = from w in Wallet, where: w.member_id == ^member_id
 
     entries =
       from(w in query, order_by: w.id, limit: ^page.size, offset: ^Page.offset(page))
       |> Repo.all()
-      |> Repo.preload(@accounts)
+      |> Repo.preload(accounts(partner_id))
 
     %{entries: entries, total: Repo.aggregate(query, :count)}
   end
 
   @impl true
-  @spec list_by_members([Wallet.member_id()]) ::
+  @spec list_by_members(Ecto.UUID.t(), [Wallet.member_id()]) ::
           %{Wallet.member_id() => [Wallet.t()]}
-  def list_by_members(member_ids) do
+  def list_by_members(partner_id, member_ids) do
     from(w in Wallet, where: w.member_id in ^member_ids, order_by: w.id)
     |> Repo.all()
-    |> Repo.preload(@accounts)
+    |> Repo.preload(accounts(partner_id))
     |> Enum.group_by(& &1.member_id)
+  end
+
+  # The accounts of the partner's programs, in the order of their id, each
+  # with its program.
+  defp accounts(partner_id) do
+    query =
+      from a in Account,
+        join: p in Program,
+        on: p.id == a.program_id,
+        where: p.partner_id == ^partner_id,
+        order_by: a.id,
+        preload: [program: p]
+
+    [accounts: query]
   end
 end

@@ -13,7 +13,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   balances, in ascending account id: a credit, or a conditional debit that
   rolls everything back when the balance does not cover it (D27). A reversal
   records the original's entries with opposite signs (D32). The database
-  checks at commit that the entries sum to zero. Every transaction it returns
+  checks at commit that the entries sum to zero. Every operation acts for one
+  partner and reaches only the programs whose `partner_id` is its public id:
+  a transaction belongs to the program of its entries, since a movement and
+  its reversal stay in one program (D45). Every transaction it returns
   has the reversed transaction and its entries loaded, each entry with its
   account, and each account with its program and wallet, so its balance is the
   current one. The reconciliation reads
@@ -45,21 +48,24 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Wallet
 
   @impl true
-  @spec earn(MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, PointsEarner.error()}
-  def earn(%MovementRequest{type: :earn} = request), do: move(request, :issuance)
+  @spec earn(Ecto.UUID.t(), MovementRequest.t()) ::
+          {:ok, Transaction.t()} | {:error, PointsEarner.error()}
+  def earn(partner_id, %MovementRequest{type: :earn} = request),
+    do: move(partner_id, request, :issuance)
 
   @impl true
-  @spec redeem(MovementRequest.t()) ::
+  @spec redeem(Ecto.UUID.t(), MovementRequest.t()) ::
           {:ok, Transaction.t()} | {:error, PointsRedeemer.error()}
-  def redeem(%MovementRequest{type: :redeem} = request), do: move(request, :redemption)
+  def redeem(partner_id, %MovementRequest{type: :redeem} = request),
+    do: move(partner_id, request, :redemption)
 
   @impl true
-  @spec reverse(ReversalRequest.t()) ::
+  @spec reverse(Ecto.UUID.t(), ReversalRequest.t()) ::
           {:ok, Transaction.t()} | {:error, TransactionReverser.error()}
-  def reverse(%ReversalRequest{} = request) do
+  def reverse(partner_id, %ReversalRequest{} = request) do
     Repo.transact(fn ->
       with :ok <- known_reason(request.reason),
-           {:ok, original} <- reversible(request.transaction_id) do
+           {:ok, original} <- reversible(partner_id, request.transaction_id) do
         original
         |> reversal_changeset(request)
         |> record(reversal_balance_changes(original), :reversal)
@@ -70,23 +76,25 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @loaded [:reverses, entries: [account: [:program, :wallet]]]
 
   @impl true
-  @spec fetch_transaction(Ecto.UUID.t()) :: {:ok, Transaction.t()} | {:error, :not_found}
-  def fetch_transaction(public_id) do
-    case Repo.get_by(Transaction, public_id: public_id) do
+  @spec fetch_transaction(Ecto.UUID.t(), Ecto.UUID.t()) ::
+          {:ok, Transaction.t()} | {:error, :not_found}
+  def fetch_transaction(partner_id, public_id) do
+    case Repo.one(from t in of_partner(partner_id), where: t.public_id == ^public_id) do
       nil -> {:error, :not_found}
       transaction -> {:ok, Repo.preload(transaction, @loaded)}
     end
   end
 
-  # The transactions with an entry in a member account of the wallet, newest
-  # first; the id breaks ties between transactions of the same instant.
+  # The partner's transactions with an entry in a member account of the
+  # wallet, newest first; the id breaks ties between transactions of the same
+  # instant.
   @impl true
-  @spec list_by_wallet(Ecto.UUID.t(), Page.t()) ::
+  @spec list_by_wallet(Ecto.UUID.t(), Ecto.UUID.t(), Page.t()) ::
           {:ok, Page.result(Transaction.t())} | {:error, :not_found}
-  def list_by_wallet(public_id, page) do
+  def list_by_wallet(partner_id, public_id, page) do
     with {:ok, wallet_id} <- wallet_id(public_id) do
       query =
-        from t in Transaction,
+        from t in of_partner(partner_id),
           where:
             t.id in subquery(
               from e in Entry,
@@ -107,6 +115,22 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
       {:ok, %{entries: entries, total: Repo.aggregate(query, :count)}}
     end
+  end
+
+  # The transactions with an entry in an account of one of the partner's
+  # programs.
+  defp of_partner(partner_id) do
+    from t in Transaction,
+      where:
+        t.id in subquery(
+          from e in Entry,
+            join: a in Account,
+            on: a.id == e.account_id,
+            join: p in Program,
+            on: p.id == a.program_id,
+            where: p.partner_id == ^partner_id,
+            select: e.transaction_id
+        )
   end
 
   @impl true
@@ -161,11 +185,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
   # An earn moves points from the system account into the member account; a
   # redemption, from the member account into the system account.
-  defp move(request, system_kind) do
+  defp move(partner_id, request, system_kind) do
     Repo.transact(fn ->
       with {:ok, wallet_id} <- movement_wallet_id(request.wallet_id),
            {:ok, program_id, system_account_id} <-
-             program_with_account(request.currency, system_kind) do
+             program_with_account(partner_id, request.currency, system_kind) do
         record_movement(request, wallet_id, program_id, system_account_id)
       end
     end)
@@ -192,10 +216,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
   # A program has its system accounts from its creation; one without the
   # account an operation needs is a broken setup, so it raises.
-  defp program_with_account(currency, kind) do
+  defp program_with_account(partner_id, currency, kind) do
     query =
       from p in Program,
-        where: p.currency == ^currency,
+        where: p.currency == ^currency and p.partner_id == ^partner_id,
         left_join: a in Account,
         on: a.program_id == p.id and a.kind == ^kind,
         select: {p.id, a.id}
@@ -245,9 +269,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     if Repo.get(ReversalReason, code), do: :ok, else: {:error, :unknown_reason}
   end
 
-  defp reversible(public_id) do
+  defp reversible(partner_id, public_id) do
     query =
-      from t in Transaction,
+      from t in of_partner(partner_id),
         where: t.public_id == ^public_id,
         preload: [entries: [account: :program]]
 

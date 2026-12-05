@@ -7,6 +7,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUser do
   operators create the rest from step 7.6.
 
       mix loyalty_engine.create_user ada@example.com --operator
+      mix loyalty_engine.create_user grace@acme.com --partner PARTNER_ID
 
   A release has no Mix; it runs `LoyaltyEngine.Release.create_user/2`.
   """
@@ -19,9 +20,14 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUser do
   @impl true
   @spec run([String.t()]) :: :ok
   def run(args) do
-    case OptionParser.parse(args, strict: [operator: :boolean]) do
-      {opts, [email], []} -> email |> LoyaltyEngine.Release.register_user(opts) |> report()
-      _usage -> Mix.raise("Usage: mix loyalty_engine.create_user EMAIL [--operator]")
+    case OptionParser.parse(args, strict: [operator: :boolean, partner: :string]) do
+      {opts, [email], []} ->
+        email |> LoyaltyEngine.Release.register_user(opts) |> report()
+
+      _usage ->
+        Mix.raise(
+          "Usage: mix loyalty_engine.create_user EMAIL [--operator] [--partner PARTNER_ID]"
+        )
     end
   end
 

@@ -70,9 +70,19 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
   @doc "A document with a page of resources, the resources they include, and pagination."
   @spec collection(schema(), schema()) :: Schema.t()
   def collection(resource, included) do
-    object(%{
+    resource
+    |> page_properties()
+    |> Map.put(:included, %Schema{type: :array, items: included})
+    |> object()
+  end
+
+  @doc "A document with a page of resources that include none, and pagination."
+  @spec collection(schema()) :: Schema.t()
+  def collection(resource), do: resource |> page_properties() |> object()
+
+  defp page_properties(resource) do
+    %{
       data: %Schema{type: :array, items: resource},
-      included: %Schema{type: :array, items: included},
       links:
         object(%{
           first: string(),
@@ -81,7 +91,7 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
           last: string()
         }),
       meta: object(%{total: %Schema{type: :integer, minimum: 0}})
-    })
+    }
   end
 
   @doc "A request document with a resource of a type and its attributes."

@@ -76,6 +76,17 @@ mix loyalty_engine.create_user you@example.com --operator
 2. Open the email in the local mailbox at <http://localhost:4000/dev/mailbox>.
 3. Follow its link, which returns to the web client signed in.
 
+An operator, and an anonymous caller, act for the demo partner until the API
+requires credentials (D45). To work as a partner user, create a partner with
+its first program, then a user of that partner with the id it prints:
+
+```bash
+mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points"
+mix loyalty_engine.create_user you@acme.com --partner PARTNER_ID
+```
+
+That user reaches only the partner's programs, such as `ACME`, and not `DEMO`.
+
 ## Fake members
 
 The database starts without members. To fill it with fake members and their

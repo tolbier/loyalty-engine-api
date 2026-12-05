@@ -1,0 +1,49 @@
+defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
+  use LoyaltyEngine.DataCase, async: false
+
+  @moduletag :integration
+
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.SqlConstraints, only: [count: 1]
+
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
+  alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias Mix.Tasks.LoyaltyEngine.CreatePartner
+
+  setup do
+    stub_with_adapter(PartnerStore)
+    stub_with_adapter(ProgramStore)
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+  end
+
+  test "[RM_7_6] creates a partner with its first program" do
+    CreatePartner.run(["Acme", "--currency", "ACME", "--program", "Acme Points"])
+
+    assert_received {:mix_shell, :info, ["Created the partner Acme (" <> rest]}
+    [partner_id, _tail] = String.split(rest, ") ", parts: 2)
+
+    assert {:ok, %{entries: [program]}} = Ledger.list_programs(partner_id, %{})
+    assert {program.name, program.currency} == {"Acme Points", "ACME"}
+  end
+
+  test "[RM_7_6] names the program after the partner by default" do
+    CreatePartner.run(["Acme", "--currency", "ACME"])
+
+    assert_received {:mix_shell, :info, ["Created the partner Acme (" <> _rest]}
+    assert count("programs") == 2
+  end
+
+  test "[RM_7_6] creates nothing when the currency is taken, and reports the usage" do
+    assert_raise Mix.Error, "The currency is already used by another program", fn ->
+      CreatePartner.run(["Acme", "--currency", "DEMO"])
+    end
+
+    assert count("partners") == 1
+
+    assert_raise Mix.Error, ~r/Usage: mix loyalty_engine.create_partner NAME --currency/, fn ->
+      CreatePartner.run(["Acme"])
+    end
+  end
+end

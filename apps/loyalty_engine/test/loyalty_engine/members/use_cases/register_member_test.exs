@@ -3,6 +3,8 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
 
   @moduletag :integration
 
+  @partner "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
@@ -37,8 +39,11 @@ defmodule LoyaltyEngine.Members.UseCases.RegisterMemberTest do
 
     assert Members.fetch_member(member.public_id) == {:ok, member}
     assert {:ok, %{entries: [^member], total: 1}} = Members.list_members(%{})
-    assert {:ok, %{entries: [^wallet], total: 1}} = Ledger.list_wallets(member.public_id, %{})
-    assert Ledger.fetch_wallet(wallet.public_id) == {:ok, wallet}
+
+    assert {:ok, %{entries: [^wallet], total: 1}} =
+             Ledger.list_wallets(@partner, member.public_id, %{})
+
+    assert Ledger.fetch_wallet(@partner, wallet.public_id) == {:ok, wallet}
   end
 
   test "[RM_6_13] creates a member with their wallet, without accounts, in both contexts" do

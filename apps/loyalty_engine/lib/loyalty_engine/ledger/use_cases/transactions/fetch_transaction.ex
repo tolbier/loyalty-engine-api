@@ -9,10 +9,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction do
   alias LoyaltyEngine.Ledger.Transaction
 
   @doc "Fetches through the `transaction_fetcher` configured for `LoyaltyEngine.Ledger`."
-  @spec call(term()) :: {:ok, Transaction.t()} | {:error, :not_found}
-  def call(public_id) do
+  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, :not_found}
+  def call(partner_id, public_id) do
     case Ecto.UUID.cast(public_id) do
-      {:ok, uuid} -> transaction_fetcher().fetch_transaction(uuid)
+      {:ok, uuid} -> transaction_fetcher().fetch_transaction(partner_id, uuid)
       :error -> {:error, :not_found}
     end
   end

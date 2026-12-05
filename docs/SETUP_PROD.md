@@ -57,6 +57,17 @@ fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.crea
 
 Leave out `, operator: true` for a user without roles.
 
+To add a partner, create it with its first program, whose currency code must
+be unused on the platform, then its users with the id it prints:
+
+```bash
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner(\"Acme\", currency: \"ACME\", program: \"Acme Points\")'"
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@acme.com\", partner: \"PARTNER_ID\")'"
+```
+
+A partner user reaches only their partner's programs. Operators and anonymous
+callers act for the demo partner until the API requires credentials.
+
 ## Fake members
 
 The database starts without members. To fill it with fake members and their
