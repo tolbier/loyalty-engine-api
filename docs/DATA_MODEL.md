@@ -6,12 +6,13 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 ## Current state
 
-The domain has two contexts, and each owns its tables:
+The domain has three contexts, and each owns its tables:
 
 | Context | Tables | Since |
 | --- | --- | --- |
 | `Members` | `members` | Step 5.2 |
 | `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
+| `Identity` | `users`, `users_tokens` | Step 7.5 |
 
 The domain registers, lists, and fetches members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
@@ -19,7 +20,8 @@ with its system accounts. Since steps 6.8 to 6.10 the domain earns and
 redeems points and reverses those movements, since step 6.12 it reconciles the
 ledger, since step 6.13 it fetches a transaction and loads each wallet's
 accounts, and since step 6.14 it lists a wallet's transaction history. The
-`Health` capability does not persist data.
+`Health` capability does not persist data. Since step 7.5 the `Identity`
+context registers users and stores their sign-in tokens.
 
 [D16](DECISIONS.md#d16-model-members-and-wallets-in-one-members-context) chose
 the fields and identifiers of members and wallets, and
@@ -256,6 +258,47 @@ never stored (D34).
 | `currency` | text | The program's currency of the entries compared |
 | `expected` | integer | Zero for a transaction; the sum of the entries for an account |
 | `actual` | integer | The sum of the entries for a transaction; the stored balance for an account |
+
+## Identity context
+
+Users sign in with magic links, and their tokens are stored as hashes (D42,
+D44). A user is not linked to a member or a partner yet: those links come
+with steps 7.6 and 7.7.
+
+### User
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigint | Internal; never leaves the context |
+| `public_id` | UUID | Unique; the `id` of the `users` resource |
+| `email` | text | Required, trimmed, `local@domain.tld`, unique without regard to case (`users_lower_email_index`) |
+| `operator` | boolean | `false` by default; gives the `operator` role |
+| `inserted_at`, `updated_at` | timestamp | Microseconds, UTC |
+
+### User token
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigint | Internal |
+| `public_id` | UUID | Unique; the `id` of a `personalTokens` resource |
+| `user_id` | bigint | The user; deleting the user deletes their tokens |
+| `context` | text | `sign_in_link`, `session`, or `personal` (`users_tokens_context`) |
+| `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
+| `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
+| `inserted_at` | timestamp | When it was issued, which decides its validity |
+
+### Identity invariants
+
+- Secrets are never stored: only their hashes, and a secret leaves the API
+  once, in the email, the cookie, or the answer that creates a personal
+  token.
+- A sign-in link token is valid for 15 minutes and works once: redeeming it
+  deletes it with one `DELETE ... RETURNING`, so concurrent requests cannot
+  both use it.
+- A session is valid for 60 days after its sign-in; signing out deletes it.
+  A personal token is valid until it is revoked.
+- Expired tokens stay in the table until a later step cleans them; they no
+  longer authenticate.
 
 ## Across contexts
 

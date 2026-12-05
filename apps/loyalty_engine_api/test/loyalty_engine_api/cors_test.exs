@@ -29,31 +29,10 @@ defmodule LoyaltyEngineApi.CorsTest do
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_3_2] gives no preflight permission for a method that is not allowed", %{conn: conn} do
-    conn = preflight(conn, @allowed_origin, "DELETE", "accept")
-
-    assert get_resp_header(conn, "access-control-allow-origin") == []
-  end
-
   test "[RM_3_2] gives no preflight permission for a header that is not allowed", %{conn: conn} do
     conn = preflight(conn, @allowed_origin, "GET", "authorization")
 
     assert get_resp_header(conn, "access-control-allow-origin") == []
-  end
-
-  test "[RM_7_4] answers a preflight request from a configured origin, with the idempotency key header and credentials",
-       %{conn: conn} do
-    conn = preflight(conn, @allowed_origin, "POST", "accept, content-type, idempotency-key")
-
-    assert conn.status == 200
-    assert conn.halted
-    assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
-    assert allowed(conn, "access-control-allow-methods") == ["GET", "POST"]
-
-    assert allowed(conn, "access-control-allow-headers") ==
-             ["accept", "content-type", "idempotency-key"]
-
-    assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
   end
 
   test "[RM_7_4] allows a configured origin with credentials, for the session cookie",
@@ -64,6 +43,33 @@ defmodule LoyaltyEngineApi.CorsTest do
     assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
     assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
     assert get_resp_header(conn, "vary") |> Enum.any?(&(&1 =~ ~r/origin/i))
+  end
+
+  test "[RM_7_5] gives no preflight permission for a method that is not allowed", %{conn: conn} do
+    conn = preflight(conn, @allowed_origin, "PUT", "accept")
+
+    assert get_resp_header(conn, "access-control-allow-origin") == []
+  end
+
+  test "[RM_7_5] answers a preflight request from a configured origin, with the idempotency key and CSRF headers, DELETE, and credentials",
+       %{conn: conn} do
+    conn =
+      preflight(
+        conn,
+        @allowed_origin,
+        "DELETE",
+        "accept, content-type, idempotency-key, x-csrf-token"
+      )
+
+    assert conn.status == 200
+    assert conn.halted
+    assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
+    assert allowed(conn, "access-control-allow-methods") == ["DELETE", "GET", "POST"]
+
+    assert allowed(conn, "access-control-allow-headers") ==
+             ["accept", "content-type", "idempotency-key", "x-csrf-token"]
+
+    assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
   end
 
   defp preflight(conn, origin, method, headers) do

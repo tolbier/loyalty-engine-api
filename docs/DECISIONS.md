@@ -2068,3 +2068,65 @@ and production never breaks; the duplicated routes live only a few steps.
 - Until step 7.4, the router lists the resource routes twice.
 - The HTTP tests moved to `/api/v1` took the prefix `[RM_7_3]`, as the test
   naming rule asks.
+
+## D44. Implement sign-in in an Identity context
+
+**Status.** Accepted in step 7.5.
+
+**Context.** D42 decided sign-in by magic link, sessions in a cookie, CSRF
+protection, personal tokens, and email delivery, starting from
+`phx.gen.auth`. The generator writes one `Accounts` context with HTML pages
+and a Phoenix session, while this project has hexagonal contexts with ports,
+an `Accounts` name already used by the ledger's accounts, and a JSON:API
+without sessions.
+
+**Decision.**
+
+- **Context.** A new `Identity` context owns users and their tokens, with the
+  ports and adapters of the other contexts. It keeps the tables and the token
+  handling of `phx.gen.auth`, `users` and `users_tokens` with a hash per
+  token and context, rewritten rather than generated into the project.
+- **Ports per kind of token.** Each kind of token has its own port, named
+  for its clients: `SignInLinkStorer` inserts and redeems link tokens,
+  `SessionStorer` inserts, finds, and deletes sessions, and
+  `PersonalTokenStorer` inserts, finds, lists, and deletes personal tokens.
+  One port for every token would take a context argument and allow
+  operations that make no sense, such as redeeming a session.
+- **Every token hashed.** Sessions are stored as hashes too, unlike the
+  generator's, so a copy of the database authenticates no one.
+- **Link.** The emailed link is the web client's `SIGN_IN_URL` with the token
+  in the fragment, `#token=...`, so it never reaches a server log or a
+  `Referer` header. The web client posts it to `POST /api/v1/sessions`.
+- **Answer.** A request for a link answers `202` whether the email is known
+  or not, and a failed delivery is logged without changing the answer.
+- **CSRF.** The token is an HMAC-SHA256 of the session token with the
+  endpoint's secret, returned in `meta.csrfToken` by `signIn` and
+  `fetchCurrentUser`, and checked in `X-CSRF-Token` on cookie requests that
+  change state. It needs no storage and changes with each session.
+- **Rate limits.** Hammer counts in ETS, since one machine serves the API: 20
+  requests for links per hour from an address and 5 for an email. Behind
+  Fly.io the address is `Fly-Client-IP`.
+- **Personal tokens.** Secrets start with `le_pat_`, so secret scanners can
+  recognize them; a token has a name and lasts until revoked.
+- **Users.** Created by `mix loyalty_engine.create_user` or
+  `LoyaltyEngine.Release.create_user/2`; `operator` is a flag of the user,
+  while the partner and member roles will come from links.
+- **Email.** The sender is "Loyalty Engine" at `MAIL_FROM`, a plain address,
+  and the body is plain text. Development keeps emails in Swoosh's local
+  mailbox, served at `/dev/mailbox`, which lets `mix requests` follow the
+  whole flow.
+
+**Reason.** The project's own structure keeps the reviewed ideas of
+`phx.gen.auth` while each piece stays testable through its ports. A token in
+the fragment and hashed sessions narrow what logs or a database copy expose,
+and a stateless CSRF token fits an API that keeps no session state.
+
+**Consequences.**
+
+- The web client's step 5.2 reads the token from the fragment, sends
+  requests with credentials, and sends the CSRF token when it changes state.
+- Counters restart with the machine, and a second machine would need a shared
+  store for them.
+- Expired tokens remain as rows until a cleanup is added.
+- Request files that sign in run only where the development mailbox exists,
+  not against the deployed API.

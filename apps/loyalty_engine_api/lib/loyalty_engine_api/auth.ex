@@ -1,0 +1,129 @@
+defmodule LoyaltyEngineApi.Auth do
+  @moduledoc """
+  Authenticates a request by a personal token in `Authorization: Bearer` or
+  by the session cookie, and assigns `:current_user` (D42). A bearer token is
+  never ignored: when it is invalid, the cookie is not tried.
+
+  A request authenticated by the cookie that changes state must send the CSRF
+  token of its session in `X-CSRF-Token`, on top of `SameSite=Lax` and the
+  allowed CORS origins, because other subdomains of the site also get the
+  cookie. The CSRF token is an HMAC of the session token with the endpoint's
+  secret, so it needs no storage. A bearer token needs none, since browsers
+  never send it by themselves.
+  """
+
+  @behaviour Plug
+
+  import Plug.Conn
+
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.Response
+
+  @cookie "le_session"
+  @safe_methods ~w(GET HEAD OPTIONS)
+
+  @impl true
+  @spec init(term()) :: term()
+  def init(opts), do: opts
+
+  @impl true
+  @spec call(Plug.Conn.t(), term()) :: Plug.Conn.t()
+  def call(conn, _opts) do
+    conn = conn |> fetch_cookies() |> put_resp_header("cache-control", "no-store")
+
+    case credential(conn) do
+      {:personal, secret} -> authenticate(conn, :personal, secret)
+      {:session, secret} -> conn |> authenticate(:session, secret) |> check_csrf(secret)
+      :none -> unauthenticated(conn)
+    end
+  end
+
+  @doc "The CSRF token of a session token."
+  @spec csrf_token(Plug.Conn.t(), String.t()) :: String.t()
+  def csrf_token(conn, session_token) do
+    :hmac
+    |> :crypto.mac(:sha256, conn.secret_key_base, "csrf:" <> session_token)
+    |> Base.url_encode64(padding: false)
+  end
+
+  @doc """
+  Sets the session cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, for the API's
+  host only, and lasting as long as the session.
+  """
+  @spec put_session_cookie(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
+  def put_session_cookie(conn, session_token) do
+    put_resp_cookie(conn, @cookie, session_token,
+      http_only: true,
+      secure: true,
+      same_site: "Lax",
+      max_age: Identity.session_validity_s()
+    )
+  end
+
+  @doc "Deletes the session cookie."
+  @spec delete_session_cookie(Plug.Conn.t()) :: Plug.Conn.t()
+  def delete_session_cookie(conn),
+    do: delete_resp_cookie(conn, @cookie, http_only: true, secure: true, same_site: "Lax")
+
+  defp credential(conn) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> secret] -> {:personal, String.trim(secret)}
+      [_other | _rest] -> {:personal, nil}
+      [] -> if secret = conn.req_cookies[@cookie], do: {:session, secret}, else: :none
+    end
+  end
+
+  defp authenticate(conn, kind, secret) do
+    case Identity.authenticate(kind, secret) do
+      {:ok, user} ->
+        conn
+        |> assign(:current_user, user)
+        |> assign(:session_token, if(kind == :session, do: secret))
+
+      {:error, :unauthenticated} ->
+        unauthenticated(conn)
+    end
+  end
+
+  defp check_csrf(%Plug.Conn{halted: true} = conn, _secret), do: conn
+
+  defp check_csrf(%Plug.Conn{method: method} = conn, _secret) when method in @safe_methods,
+    do: conn
+
+  defp check_csrf(conn, secret) do
+    case get_req_header(conn, "x-csrf-token") do
+      [token] ->
+        if Plug.Crypto.secure_compare(token, csrf_token(conn, secret)),
+          do: conn,
+          else: forbidden(conn)
+
+      _missing ->
+        forbidden(conn)
+    end
+  end
+
+  defp unauthenticated(conn) do
+    error =
+      Error.new(401,
+        code: "unauthenticated",
+        detail: "send a session cookie or a personal token in Authorization: Bearer"
+      )
+
+    conn
+    |> put_resp_header("www-authenticate", "Bearer")
+    |> Response.send_errors(401, [error])
+    |> halt()
+  end
+
+  defp forbidden(conn) do
+    error =
+      Error.new(403,
+        code: "invalid_csrf_token",
+        detail: "a request with the session cookie needs its CSRF token",
+        header: "X-CSRF-Token"
+      )
+
+    conn |> Response.send_errors(403, [error]) |> halt()
+  end
+end

@@ -137,6 +137,25 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
      ]}
   end
 
+  @doc """
+  The optional `X-CSRF-Token` header of an action that changes state, needed
+  with the session cookie but not with a bearer token (D42).
+  """
+  @spec csrf_token_parameter() :: {atom(), keyword()}
+  def csrf_token_parameter do
+    {:"X-CSRF-Token",
+     [
+       in: :header,
+       required: false,
+       description: "The CSRF token of the session, required with the session cookie",
+       type: :string
+     ]}
+  end
+
+  @doc "The credentials an authenticated operation accepts: the session cookie or a bearer token."
+  @spec security() :: [%{String.t() => []}]
+  def security, do: [%{"sessionCookie" => []}, %{"bearerToken" => []}]
+
   defp put_member(members, _name, nil), do: members
   defp put_member(members, _name, false), do: members
   defp put_member(members, name, schema), do: [{name, schema} | members]

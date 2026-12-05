@@ -28,6 +28,21 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   transaction_lister: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
   ledger_reconciler: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
 
+config :loyalty_engine, LoyaltyEngine.Identity,
+  user_registrar: LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
+  user_finder: LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
+  sign_in_link_storer: LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore,
+  session_storer: LoyaltyEngine.Identity.Adapters.Ecto.SessionStore,
+  personal_token_storer: LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore,
+  sign_in_link_sender: LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer
+
+# Sign-in emails (D42): the local mailbox in development, the test adapter in
+# the tests, and Resend in production, configured in runtime.exs.
+config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
+  adapter: Swoosh.Adapters.Local
+
+config :swoosh, api_client: Swoosh.ApiClient.Req
+
 # Configures the endpoint
 config :loyalty_engine_api, LoyaltyEngineApi.Endpoint,
   url: [host: "localhost"],

@@ -1,0 +1,33 @@
+# RequestSignInLink: POST /api/v1/sign-in-links (D42).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: the ??
+# lines check each response. Choose the local, requests, or prod environment
+# (requests/README.md). The answer is the same whether the email belongs to a
+# user or not; at most 5 links per hour go to one email.
+
+### Request a link for the user that mix requests creates
+# Expected: 202; in development, the email is in the mailbox at /dev/mailbox.
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "requests@example.com"}}}
+
+?? status == 202
+
+### Request a link for an unknown email
+# Expected: the same 202, and no email is sent.
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "nobody-{{$guid}}@example.com"}}}
+
+?? status == 202
+
+### Request a link without an email
+# Expected: 422 with code required on /data/attributes/email.
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == required

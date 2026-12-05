@@ -239,7 +239,7 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.4** Serve the API at `api.` of the domain on Fly.io with its
   certificate, and allow the web client's origin with credentials. Retire the
   unversioned `/api` routes once the web client's step 4.1 is deployed.
-- [ ] **7.5** Add users and sign-in with magic links: the session cookie,
+- [x] **7.5** Add users and sign-in with magic links: the session cookie,
   personal tokens for tools, an endpoint with the current user and roles, and
   email delivery with a local mailbox in development.
 - [ ] **7.6** Add partners, their programs, and their users, scoping every

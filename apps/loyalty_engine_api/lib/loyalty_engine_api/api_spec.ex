@@ -7,9 +7,11 @@ defmodule LoyaltyEngineApi.ApiSpec do
 
   @behaviour OpenApiSpex.OpenApi
 
+  alias OpenApiSpex.Components
   alias OpenApiSpex.Info
   alias OpenApiSpex.OpenApi
   alias OpenApiSpex.Paths
+  alias OpenApiSpex.SecurityScheme
 
   @version Mix.Project.config()[:version]
 
@@ -27,7 +29,22 @@ defmodule LoyaltyEngineApi.ApiSpec do
         returns the same transaction.
         """
       },
-      paths: documented_paths()
+      paths: documented_paths(),
+      components: %Components{
+        securitySchemes: %{
+          "sessionCookie" => %SecurityScheme{
+            type: "apiKey",
+            in: "cookie",
+            name: "le_session",
+            description: "The session of a signed-in user, set by signIn"
+          },
+          "bearerToken" => %SecurityScheme{
+            type: "http",
+            scheme: "bearer",
+            description: "A personal token, created by createPersonalToken"
+          }
+        }
+      }
     }
     |> OpenApiSpex.resolve_schema_modules()
   end

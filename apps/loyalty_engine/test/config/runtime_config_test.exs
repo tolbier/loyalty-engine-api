@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -193,6 +193,44 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     refute Keyword.has_key?(repo_config(:test), :database)
   end
 
+  test "[RM_7_5] signs in at the local web client and sends to the local mailbox in dev" do
+    config = Config.Reader.read!(@runtime_config, env: :dev)
+
+    assert config[:loyalty_engine][LoyaltyEngine.Identity][:sign_in_url] ==
+             "http://localhost:5173/sign-in"
+
+    refute config[:loyalty_engine][LoyaltyEngine.Identity.Adapters.Swoosh.Mailer]
+  end
+
+  test "[RM_7_5] sends the sign-in emails with Resend in production" do
+    put_production_env()
+    System.put_env("MAIL_FROM", "sign-in@mail.example.com")
+    config = Config.Reader.read!(@runtime_config, env: :prod)
+
+    assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
+             sign_in_url: "https://app.example.com/sign-in",
+             mail_from: "sign-in@mail.example.com"
+           ]
+
+    assert config[:loyalty_engine][LoyaltyEngine.Identity.Adapters.Swoosh.Mailer] == [
+             adapter: Swoosh.Adapters.Resend,
+             api_key: "re_test"
+           ]
+
+    assert config[:swoosh][:local] == false
+  end
+
+  for variable <- ~w(SIGN_IN_URL RESEND_API_KEY) do
+    test "[RM_7_5] requires #{variable} in production" do
+      put_production_env()
+      System.delete_env(unquote(variable))
+
+      assert_raise RuntimeError, ~r/#{unquote(variable)} is missing/, fn ->
+        Config.Reader.read!(@runtime_config, env: :prod)
+      end
+    end
+  end
+
   defp page_config(env) do
     @runtime_config
     |> Config.Reader.read!(env: env)
@@ -208,7 +246,9 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   defp put_production_env do
     System.put_env(%{
       "DATABASE_URL" => "ecto://user:pass@db.test/loyalty_engine",
-      "SECRET_KEY_BASE" => String.duplicate("a", 64)
+      "SECRET_KEY_BASE" => String.duplicate("a", 64),
+      "SIGN_IN_URL" => "https://app.example.com/sign-in",
+      "RESEND_API_KEY" => "re_test"
     })
   end
 

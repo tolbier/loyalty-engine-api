@@ -36,6 +36,8 @@ fi
 mix ecto.drop --force-drop --quiet >/dev/null
 mix ecto.create --quiet
 mix ecto.migrate --quiet
+# The user that the identity requests sign in as (D42).
+mix loyalty_engine.create_user requests@example.com --operator >/dev/null
 
 mix phx.server >"$log" 2>&1 &
 server_pid=$!
