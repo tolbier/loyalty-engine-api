@@ -554,4 +554,18 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
              [Ecto.UUID.dump!(user), Ecto.UUID.dump!(key)]
            ) == :check_violation
   end
+
+  test "[RM_7_18] sums the net points of every program of every partner", ctx do
+    other = insert_partner!("Platform Globex")
+    globex = insert_program!("GLOB", other)
+    insert_system_account!(globex, "issuance")
+    insert_system_account!(globex, "redemption")
+    {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
+
+    totals = Map.new(LedgerStore.platform_totals(), &{&1.program.currency, &1})
+
+    assert %{program: %{partner_id: @partner}, earned: 100, outstanding: 100} = totals["ACME"]
+    assert %{program: %{partner_id: ^other}, earned: 0, redeemed: 0} = totals["GLOB"]
+    assert Map.has_key?(totals, "DEMO")
+  end
 end

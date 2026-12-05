@@ -70,7 +70,9 @@ defmodule LoyaltyEngineApi.Activity.JSON do
     end)
   end
 
-  defp program(totals) do
+  @doc "The net points of a program, as the activity and the platform's summary render them."
+  @spec program(program_totals()) :: map()
+  def program(totals) do
     %{
       name: totals.program.name,
       currency: totals.program.currency,

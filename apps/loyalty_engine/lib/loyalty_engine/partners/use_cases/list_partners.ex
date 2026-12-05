@@ -27,6 +27,10 @@ defmodule LoyaltyEngine.Partners.UseCases.ListPartners do
     uuids |> partner_catalog().list_by_ids() |> Map.new(&{&1.public_id, &1})
   end
 
+  @doc "The number of partners, through the `partner_catalog`."
+  @spec count() :: non_neg_integer()
+  def count, do: partner_catalog().count()
+
   @spec partner_catalog() :: PartnerCatalog.t()
   defp partner_catalog, do: Config.fetch!(LoyaltyEngine.Partners, :partner_catalog)
 end

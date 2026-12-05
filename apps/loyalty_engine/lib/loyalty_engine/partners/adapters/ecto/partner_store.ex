@@ -46,4 +46,8 @@ defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore do
   @spec list_by_ids([Ecto.UUID.t()]) :: [Partner.t()]
   def list_by_ids(ids),
     do: Repo.all(from p in Partner, where: p.public_id in ^ids, order_by: p.id)
+
+  @impl true
+  @spec count() :: non_neg_integer()
+  def count, do: Repo.aggregate(Partner, :count)
 end

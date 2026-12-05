@@ -242,4 +242,14 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert MemberStore.count_by_partners([acme, empty]) == %{acme => 2}
     end
   end
+
+  test "[RM_7_18] counts every member once, however many partners enrolled them" do
+    acme = insert_partner!("Members Acme")
+    globex = insert_partner!("Members Globex")
+    enrol!(acme, "A-1", "ada@count.example")
+    enrol!(globex, "G-1", "ada@count.example")
+    enrol!(acme, "A-2", "lin@count.example")
+
+    assert MemberStore.count() == 2
+  end
 end

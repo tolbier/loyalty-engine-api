@@ -173,4 +173,10 @@ defmodule LoyaltyEngine.MembersTest do
       assert Members.count_enrolments_by_partners([acme, empty]) == %{acme => 3, empty => 0}
     end
   end
+
+  test "[RM_7_18] counts the members of the platform" do
+    expect(MemberCatalogMock, :count, fn -> 7 end)
+
+    assert Members.count_members() == 7
+  end
 end

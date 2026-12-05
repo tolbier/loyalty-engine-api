@@ -55,6 +55,10 @@ defmodule LoyaltyEngine.Partners do
   @spec list_partners_by_ids([term()]) :: %{Ecto.UUID.t() => Partner.t()}
   defdelegate list_partners_by_ids(ids), to: ListPartners, as: :by_ids
 
+  @doc "The number of partners of the platform, for the operator (D53)."
+  @spec count_partners() :: non_neg_integer()
+  defdelegate count_partners, to: ListPartners, as: :count
+
   @doc """
   The public id of the demo partner, which owns the demo program and acts for
   the requests that carry no partner until step 7.9 requires one.

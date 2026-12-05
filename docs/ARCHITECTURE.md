@@ -441,11 +441,12 @@ sequenceDiagram
 ### Operator views
 
 Since step 7.10 operators see every partner and member at
-`/api/v1/operator/*` (D49), and since step 7.13 they onboard a partner with
-`POST /api/v1/operator/partners` (D51). The `operator` pipeline runs `Auth`,
-without API keys, then `RequireOperator`, which answers `403`
-`operator_required` to a user who is not an operator; an API key answers `403`
-`api_key_not_allowed` and missing credentials `401`. Each controller composes
+`/api/v1/operator/*` (D49), since step 7.13 they onboard a partner with
+`POST /api/v1/operator/partners` (D51), and since step 7.18 they summarize
+the platform with `GET /api/v1/operator/summary` (D53). The `operator`
+pipeline runs `Auth`, without API keys, then `RequireOperator`, which answers
+`403` `operator_required` to a user who is not an operator; an API key answers
+`403` `api_key_not_allowed` and missing credentials `401`. Each controller composes
 the facades, which read through ports of their own, separate from the
 partner-scoped ones.
 
@@ -454,6 +455,7 @@ partner-scoped ones.
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
 | `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
 | `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included |
+| `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
 
 ```mermaid
 sequenceDiagram
@@ -473,9 +475,17 @@ sequenceDiagram
 ```
 
 - **Ports per reader.** `PartnerCatalog`, `MemberCatalog`, `ProgramOverview`,
-  and `WalletOverview` serve only these views, and the Ecto stores implement
-  them next to the partner-scoped ports, so a partner's routes cannot reach
-  the unscoped queries (D46, D49).
+  `WalletOverview`, and `PlatformSummarizer` serve only these views, and the
+  Ecto stores implement them next to the partner-scoped ports, so a partner's
+  routes cannot reach the unscoped queries (D46, D49).
+- **Platform summary.** `Partners.count_partners/0` and
+  `Members.count_members/0` count with one query each, a member once however
+  many partners enrolled them. `Ledger.summarize_platform/0` sums every
+  program with the aggregate of a partner's activity, which `LedgerStore`
+  shares between `totals_by_program/1` and `platform_totals/0`, and
+  `Partners.list_partners_by_ids/1` names each program's partner. A chosen
+  partner's activity is `GET /api/v1/activity` with `X-Partner-Id` (D52,
+  D53).
 - **Onboarding.** `Partners.onboard/2` runs `OnboardPartner`: in one
   transaction it registers the partner, creates its first program through
   `Ledger.create_program/2`, and, given `userEmail`, registers the partner
@@ -521,7 +531,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # enrol/3, list_members/2, fetch_member/2;
                               # for the operator (D49): list_all_members/1,
                               # fetch_any_member/1,
-                              # count_enrolments_by_partners/1
+                              # count_enrolments_by_partners/1,
+                              # count_members/0 (D53)
   members/
     member.ex                 # global entity and Ecto schema: the email
     enrolment.ex              # a partner's customer and its rules
@@ -534,7 +545,8 @@ apps/loyalty_engine/lib/loyalty_engine/
       member_enroller.ex      # for EnrolMember: link_member/1, enrol/2
       member_directory.ex     # for the readers: list/2, fetch/2
       member_catalog.ex       # for BrowseMembers: list_all/1,
-                              # fetch_any/1, count_by_partners/1
+                              # fetch_any/1, count_by_partners/1,
+                              # count/0
       enrolment_notifier.ex   # for EnrolMember, by email
     adapters/ecto/            # MemberStore, implements the store ports
     adapters/swoosh/          # EnrolmentMailer, the notifier
@@ -548,7 +560,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # summarize_activity/1;
                               # for the operator (D49):
                               # list_programs_by_partners/1,
-                              # list_wallets_in_every_program/1
+                              # list_wallets_in_every_program/1,
+                              # summarize_platform/0 (D53)
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24); a program has its
@@ -581,7 +594,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       reconciliation/
         reconcile_ledger.ex
       overview/
-        browse_ledger.ex      # the operator's views (D49)
+        browse_ledger.ex      # the operator's views (D49, D53)
     ports/                    # the same capability folders
       wallets/                # wallet_opener, wallet_fetcher, wallet_lister
       movements/              # points_earner, points_redeemer,
@@ -590,17 +603,20 @@ apps/loyalty_engine/lib/loyalty_engine/
       programs/               # program_creator, program_lister
       reconciliation/         # ledger_reconciler
       activity/               # activity_summarizer
-      overview/               # program_overview, wallet_overview
+      overview/               # program_overview, wallet_overview,
+                              # platform_summarizer
     adapters/ecto/            # WalletStore, implements the three wallet ports
                               # and wallet_overview;
                               # LedgerStore, the six ledger ports
-                              # and activity_summarizer;
+                              # activity_summarizer, and
+                              # platform_summarizer;
                               # ProgramStore, the two program ports
                               # and program_overview
   partners.ex                 # facade: register/1, fetch_partner/1,
                               # demo_partner_id/0 (D45); for the operator
                               # (D49): list_partners/1,
-                              # list_partners_by_ids/1, onboard/2 (D51)
+                              # list_partners_by_ids/1, onboard/2 (D51),
+                              # count_partners/0 (D53)
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
     use_cases/                # register_partner.ex, fetch_partner.ex,

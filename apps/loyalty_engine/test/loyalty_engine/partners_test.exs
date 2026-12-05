@@ -69,4 +69,10 @@ defmodule LoyaltyEngine.PartnersTest do
       assert Partners.list_partners_by_ids([id, "42", id]) == %{id => partner}
     end
   end
+
+  test "[RM_7_18] counts the partners of the platform" do
+    expect(PartnerCatalogMock, :count, fn -> 3 end)
+
+    assert Partners.count_partners() == 3
+  end
 end

@@ -45,6 +45,7 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   transaction_fetcher: LoyaltyEngine.Ledger.TransactionFetcherMock,
   transaction_lister: LoyaltyEngine.Ledger.TransactionListerMock,
   activity_summarizer: LoyaltyEngine.Ledger.ActivitySummarizerMock,
+  platform_summarizer: LoyaltyEngine.Ledger.PlatformSummarizerMock,
   ledger_reconciler: LoyaltyEngine.Ledger.LedgerReconcilerMock
 
 config :loyalty_engine, LoyaltyEngine.Identity,

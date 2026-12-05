@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`,
   `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`,
-  `TransactionLister`, `LedgerReconciler`, and `ActivitySummarizer` ports. It is the only writer of
+  `TransactionLister`, `LedgerReconciler`, `ActivitySummarizer`, and
+  `PlatformSummarizer` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -31,8 +32,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher
   @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister
   @behaviour LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
+  @behaviour LoyaltyEngine.Ledger.Ports.Overview.PlatformSummarizer
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3]
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
@@ -126,6 +128,17 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @impl true
   @spec totals_by_program(Ecto.UUID.t()) :: [ActivitySummarizer.program_totals()]
   def totals_by_program(partner_id) do
+    program_totals()
+    |> where([p], p.partner_id == ^partner_id)
+    |> Repo.all()
+  end
+
+  # Every program of every partner, summed as a partner's activity sums them.
+  @impl true
+  @spec platform_totals() :: [ActivitySummarizer.program_totals()]
+  def platform_totals, do: Repo.all(program_totals())
+
+  defp program_totals do
     moved =
       from e in Entry,
         group_by: e.account_id,
@@ -136,7 +149,6 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       on: a.program_id == p.id,
       left_join: m in subquery(moved),
       on: m.account_id == a.id,
-      where: p.partner_id == ^partner_id,
       group_by: p.id,
       order_by: p.id,
       select: %{
@@ -154,7 +166,6 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         outstanding: type(coalesce(sum(a.balance), 0), :integer)
       }
     )
-    |> Repo.all()
   end
 
   @impl true

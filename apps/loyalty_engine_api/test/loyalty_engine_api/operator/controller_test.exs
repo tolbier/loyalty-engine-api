@@ -255,6 +255,53 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     end
   end
 
+  describe "GET /api/v1/operator/summary" do
+    test "[RM_7_18] is for operators only", %{conn: conn} = context do
+      %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
+
+      assert conn |> get(~p"/api/v1/operator/summary") |> json_response(401)
+      assert key_conn |> get(~p"/api/v1/operator/summary") |> json_response(403)
+      assert user_conn |> get(~p"/api/v1/operator/summary") |> json_response(403)
+    end
+
+    test "[RM_7_18] counts the partners and members, and sums the points of every program",
+         %{acme: acme} = context do
+      %{conn: conn} = sign_in_operator(context)
+      acme_id = acme.public_id
+      body = conn |> get(~p"/api/v1/operator/summary") |> json_response(200, @media_type)
+
+      assert %{
+               "data" => %{
+                 "type" => "platformSummaries",
+                 "id" => "platform",
+                 "attributes" => %{
+                   "partnerCount" => 2,
+                   "memberCount" => 1,
+                   "programs" => programs
+                 },
+                 "links" => %{"self" => "/api/v1/operator/summary"}
+               }
+             } = body
+
+      assert %{
+               "partnerId" => ^acme_id,
+               "partnerName" => "Acme",
+               "name" => "Acme Points",
+               "earned" => 30,
+               "redeemed" => 0,
+               "outstanding" => 30
+             } = Enum.find(programs, &(&1["currency"] == "ACME"))
+
+      assert Enum.any?(programs, &(&1["partnerId"] == Partners.demo_partner_id()))
+    end
+
+    test "[RM_7_18] rejects query parameters", context do
+      %{conn: conn} = sign_in_operator(context)
+
+      assert conn |> get(~p"/api/v1/operator/summary?page[size]=1") |> json_response(400)
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)

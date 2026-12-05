@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.LedgerReconcilerMock
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.PlatformSummarizerMock
   alias LoyaltyEngine.Ledger.PointsEarnerMock
   alias LoyaltyEngine.Ledger.PointsRedeemerMock
   alias LoyaltyEngine.Ledger.Program
@@ -393,5 +394,12 @@ defmodule LoyaltyEngine.LedgerTest do
 
       assert {:ok, _reversal} = Ledger.reverse_transaction(@partner, attrs, {:api_key, @key})
     end
+  end
+
+  test "[RM_7_18] sums the points of every program of the platform" do
+    totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
+    expect(PlatformSummarizerMock, :platform_totals, fn -> totals end)
+
+    assert Ledger.summarize_platform() == totals
   end
 end

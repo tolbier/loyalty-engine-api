@@ -120,6 +120,10 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
     |> Map.new()
   end
 
+  @impl true
+  @spec count() :: non_neg_integer()
+  def count, do: Repo.aggregate(Member, :count)
+
   defp by_enrolment, do: from(e in Enrolment, order_by: e.id)
 
   defp of_partner(partner_id), do: from(e in Enrolment, where: e.partner_id == ^partner_id)

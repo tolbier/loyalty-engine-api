@@ -554,6 +554,19 @@
         "title": "TransactionCollection",
         "type": "object"
       },
+      "PlatformSummaryDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlatformSummary"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PlatformSummaryDocument",
+        "type": "object"
+      },
       "ActivityDocument": {
         "additionalProperties": false,
         "properties": {
@@ -2298,6 +2311,106 @@
           "included"
         ],
         "title": "WalletDocument",
+        "type": "object"
+      },
+      "PlatformSummary": {
+        "additionalProperties": false,
+        "description": "The platform's partners, members, each counted once, and net points of every program; earned and redeemed are net of reversals",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "memberCount": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "partnerCount": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "programs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "earned": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "outstanding": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "partnerId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "partnerName": {
+                      "type": "string"
+                    },
+                    "redeemed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "earned",
+                    "name",
+                    "outstanding",
+                    "partnerId",
+                    "partnerName",
+                    "redeemed"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "memberCount",
+              "partnerCount",
+              "programs"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "enum": [
+              "platform"
+            ],
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "platformSummaries"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "type"
+        ],
+        "title": "PlatformSummary",
         "type": "object"
       },
       "SessionCreation": {
@@ -4133,6 +4246,78 @@
           }
         ],
         "summary": "Get any partner",
+        "tags": [
+          "Operator"
+        ]
+      }
+    },
+    "/api/v1/operator/summary": {
+      "get": {
+        "callbacks": {},
+        "description": "The number of partners and members, each member counted once, and the net points earned, redeemed, and outstanding of every program, with its partner. A partner's own activity is `getActivity` with `X-Partner-Id`. Operators only.",
+        "operationId": "getPlatformSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSummaryDocument"
+                }
+              }
+            },
+            "description": "The platform's summary"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Summarize the platform",
         "tags": [
           "Operator"
         ]
