@@ -12,7 +12,7 @@ defmodule LoyaltyEngineApi.Router do
 
   # Answers anonymous callers as the demo partner until step 7.9 (D45).
   pipeline :partner_scoped do
-    plug LoyaltyEngineApi.Auth, optional: true
+    plug LoyaltyEngineApi.Auth, optional: true, api_keys: true
     plug LoyaltyEngineApi.PartnerScope
   end
 
@@ -62,6 +62,9 @@ defmodule LoyaltyEngineApi.Router do
     get "/me/tokens", Users.Controller, :list_tokens
     post "/me/tokens", Users.Controller, :create_token
     delete "/me/tokens/:id", Users.Controller, :revoke_token
+    get "/api-keys", ApiKeys.Controller, :index
+    post "/api-keys", ApiKeys.Controller, :create
+    delete "/api-keys/:id", ApiKeys.Controller, :revoke
   end
 
   # The local mailbox of the sign-in emails, in development only (D42).

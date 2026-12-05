@@ -25,6 +25,8 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
     LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler,
     LoyaltyEngine.Identity.Ports.UserRegistrar,
+    LoyaltyEngine.Identity.Ports.ApiKeyManager,
+    LoyaltyEngine.Identity.Ports.ApiKeyVerifier,
     LoyaltyEngine.Identity.Ports.UserFinder,
     LoyaltyEngine.Identity.Ports.SignInLinkStorer,
     LoyaltyEngine.Identity.Ports.SessionStorer,

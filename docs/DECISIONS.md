@@ -2246,3 +2246,52 @@ people why a platform they never used has their email.
 - Every enrolment sends an email in production, through Resend.
 - Fewer ports and Mox doubles, each closer to what its client does; a test of
   one reader stubs the whole directory.
+
+## D47. Keep the partners' API keys in Identity and revoke them by date
+
+**Status.** Accepted in step 7.8.
+
+**Context.** D42 decided the form of the keys, `le_live_<id>_<secret>` in
+`Authorization: Bearer`, their SHA-256 hash compared in constant time, the
+secret shown once, several revocable keys per partner with their last use,
+and that a key acts as its partner except to manage keys and users. Step 7.8
+had to place them, choose what revoking does, and route them.
+
+**Decision.**
+
+- **Identity owns the keys.** An `api_keys` table next to the users' tokens,
+  with the partner's public id, as `users.partner_id` does (D45). Identity
+  already hashes and checks secrets; Partners stays a list of companies.
+  Following D46, `ApiKeyManager` serves `ManageApiKeys` (insert, list, and
+  revoke) and `ApiKeyVerifier` serves `AuthenticateApiKey` (find the active
+  key and record its use).
+- **The secret.** `le_live_`, a lookup id of 16 lower-case base32 characters,
+  `_`, and 32 random bytes in URL-safe base64. The unique lookup id finds the
+  key without comparing a secret to every hash; the hash covers the whole
+  secret.
+- **Revoking keeps the key.** It sets `revoked_at` once, and the list keeps
+  the key with its last use, so a partner sees which systems had access and
+  until when. A revoked key never authenticates.
+- **Routes.** `GET`, `POST /api/v1/api-keys` and `DELETE
+  /api/v1/api-keys/:id` act for the partner of the current user, as
+  `/programs` does, and `DELETE` answers `200` with the revoked key. Only a
+  partner user manages keys: a user of no partner answers `403`
+  `partner_user_required`, and a key answers `403` `api_key_not_allowed`.
+- **Authentication.** `Auth` tells a key from a personal token by its prefix.
+  Only the `partner_scoped` routes accept keys, which act as their partner;
+  `last_used_at` is written on every authenticated request.
+
+**Reason.** One context for every secret keeps hashing, comparison, and
+`Auth` in one place. Keeping revoked keys costs a row and gives the partner an
+audit trail. Accepting keys only where a partner's data is served makes the
+exception of D42 a property of the routes, not of each controller.
+
+**Consequences.**
+
+- `mix requests` creates a partner and its user, `partner@example.com`, to
+  manage keys and call the partner's routes with one.
+- Every request with a key writes its `last_used_at`; a busy partner would
+  need it written at most once a minute.
+- Step 7.9 makes credentials required on the partner's routes, so a key
+  becomes the way a partner's systems reach them.
+- The web client manages the keys in its step 5.5.

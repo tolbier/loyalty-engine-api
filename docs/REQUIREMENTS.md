@@ -251,8 +251,9 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.7** Let a partner enrol a customer by customer reference and email,
   linked to the global member with that email, with a notice by email, and
   list only its customers and the accounts of its programs (D46).
-- [ ] **7.8** Let a partner user create and revoke API keys for the partner's
-  systems, stored as hashes.
+- [x] **7.8** Let a partner user create, list, and revoke API keys for the
+  partner's systems, stored as hashes, and authenticate the partner's routes
+  with them (D47).
 - [ ] **7.9** Require authentication on every endpoint except the health
   check and the API reference, closing the public write access of the demo,
   with authorization tests per role, security schemes in the OpenAPI

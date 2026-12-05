@@ -1,0 +1,168 @@
+defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
+  use LoyaltyEngineApi.ConnCase, async: true
+
+  @moduletag :http
+
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
+  alias LoyaltyEngine.Partners
+  alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+
+  @media_type "application/vnd.api+json"
+
+  setup do
+    for store <- [
+          UserStore,
+          SessionStore,
+          PersonalTokenStore,
+          ApiKeyStore,
+          PartnerStore,
+          ProgramStore
+        ],
+        do: stub_with_adapter(store)
+
+    {:ok, partner} = Partners.register(%{name: "Keys Inc"})
+
+    {:ok, _program} =
+      Ledger.create_program(partner.public_id, %{name: "Keys Points", currency: "KEYS"})
+
+    %{token: token} = user_token!("ada@keys.example", partner_id: partner.public_id)
+    %{token: operator} = user_token!("op@keys.example", operator: true)
+
+    %{token: token, operator: operator}
+  end
+
+  defp user_token!(email, attrs) do
+    {:ok, user} = Identity.register_user(Map.new([{:email, email} | attrs]))
+    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    %{user: user, token: secret}
+  end
+
+  defp bearer(secret), do: put_req_header(build_conn(), "authorization", "Bearer " <> secret)
+
+  defp create_key(conn, name \\ "Shop") do
+    conn
+    |> put_req_header("content-type", @media_type)
+    |> post(
+      ~p"/api/v1/api-keys",
+      Jason.encode!(%{"data" => %{"type" => "apiKeys", "attributes" => %{"name" => name}}})
+    )
+  end
+
+  test "[RM_7_8] a partner user creates a key, shown once, and lists the partner's keys",
+       %{token: token} do
+    conn = token |> bearer() |> create_key(" Shop ")
+
+    assert %{"data" => %{"id" => id, "attributes" => attributes}} =
+             json_response(conn, 201, @media_type)
+
+    assert %{"name" => "Shop", "lastUsedAt" => nil, "revokedAt" => nil} = attributes
+    assert "le_live_" <> _ = secret = attributes["key"]
+    assert String.starts_with?(secret, attributes["prefix"] <> "_")
+    assert get_resp_header(conn, "location") == ["/api/v1/api-keys/#{id}"]
+
+    listed = token |> bearer() |> get(~p"/api/v1/api-keys") |> json_response(200, @media_type)
+
+    assert [%{"id" => ^id, "attributes" => listed_attributes}] = listed["data"]
+    refute Map.has_key?(listed_attributes, "key")
+    refute listed |> Jason.encode!() |> String.contains?(secret)
+  end
+
+  test "[RM_7_8] a partner system reaches the partner's data with its key, until it is revoked",
+       %{token: token} do
+    %{"data" => %{"id" => id, "attributes" => %{"key" => key}}} =
+      token |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    programs = key |> bearer() |> get(~p"/api/v1/programs") |> json_response(200, @media_type)
+    assert Enum.map(programs["data"], & &1["attributes"]["currency"]) == ["KEYS"]
+
+    [%{"attributes" => %{"lastUsedAt" => last_used_at}}] =
+      token
+      |> bearer()
+      |> get(~p"/api/v1/api-keys")
+      |> json_response(200, @media_type)
+      |> Map.fetch!("data")
+
+    assert is_binary(last_used_at)
+
+    revoked =
+      token |> bearer() |> delete(~p"/api/v1/api-keys/#{id}") |> json_response(200, @media_type)
+
+    assert is_binary(revoked["data"]["attributes"]["revokedAt"])
+
+    conn = key |> bearer() |> get(~p"/api/v1/programs")
+    assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
+  end
+
+  test "[RM_7_8] an API key does not manage keys or users", %{token: token} do
+    %{"data" => %{"attributes" => %{"key" => key}}} =
+      token |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    for conn <- [
+          key |> bearer() |> get(~p"/api/v1/api-keys"),
+          key |> bearer() |> get(~p"/api/v1/me")
+        ] do
+      assert %{"errors" => [%{"code" => "api_key_not_allowed"}]} = Jason.decode!(conn.resp_body)
+      assert conn.status == 403
+    end
+  end
+
+  test "[RM_7_8] a user of no partner manages no keys", %{operator: operator} do
+    for conn <- [
+          operator |> bearer() |> get(~p"/api/v1/api-keys"),
+          operator |> bearer() |> create_key()
+        ] do
+      assert %{"errors" => [%{"code" => "partner_user_required"}]} =
+               json_response(conn, 403, @media_type)
+    end
+  end
+
+  test "[RM_7_8] revokes only the partner's keys", %{token: token} do
+    {:ok, other} = Partners.register(%{name: "Other Keys Inc"})
+    %{token: other_token} = user_token!("grace@other.example", partner_id: other.public_id)
+
+    %{"data" => %{"id" => id}} =
+      other_token |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    for path <- ["/api/v1/api-keys/#{id}", "/api/v1/api-keys/42"] do
+      conn = token |> bearer() |> delete(path)
+      assert %{"errors" => [%{"code" => "not_found"}]} = json_response(conn, 404, @media_type)
+    end
+  end
+
+  test "[RM_7_8] a key needs a name, and a cookie request needs its CSRF token", %{token: token} do
+    conn = token |> bearer() |> create_key("")
+
+    assert [%{"code" => "required", "source" => %{"pointer" => "/data/attributes/name"}}] =
+             json_response(conn, 422, @media_type)["errors"]
+
+    {:ok, user} = Identity.register_user(%{email: "lin@keys.example"})
+    {secret, hash} = Identity.UserToken.generate()
+    :ok = SessionStore.insert(user, hash)
+
+    conn = build_conn() |> put_req_cookie("le_session", secret) |> create_key()
+
+    assert %{"errors" => [%{"code" => "invalid_csrf_token"}]} =
+             json_response(conn, 403, @media_type)
+  end
+
+  test "[RM_7_8] an unknown API key is rejected on the partner's routes" do
+    conn = "le_live_unknown_secret" |> bearer() |> get(~p"/api/v1/programs")
+
+    assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
+  end
+
+  defp json_response(conn, status, media_type) do
+    assert conn.status == status
+    assert_documented(conn)
+    assert get_resp_header(conn, "content-type") == [media_type]
+    Jason.decode!(conn.resp_body)
+  end
+end

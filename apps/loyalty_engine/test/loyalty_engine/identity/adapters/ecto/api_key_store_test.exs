@@ -1,0 +1,81 @@
+defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  @moduletag :integration
+
+  import LoyaltyEngine.SqlConstraints
+
+  alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
+  alias LoyaltyEngine.Identity.ApiKey
+
+  defp insert!(partner_id, name \\ "Shop") do
+    {:ok, api_key} =
+      partner_id
+      |> ApiKey.create_changeset(ApiKey.generate(), %{name: name})
+      |> ApiKeyStore.insert()
+
+    api_key
+  end
+
+  setup do
+    %{partner: insert_partner!("Keys Partner"), other: insert_partner!("Keys Other")}
+  end
+
+  test "[RM_7_8] stores a key with a public id and finds it as active by its lookup id",
+       %{partner: partner} do
+    api_key = insert!(partner)
+
+    assert {:ok, _uuid} = Ecto.UUID.cast(api_key.public_id)
+    assert ApiKeyStore.fetch_active(api_key.lookup_id) == {:ok, api_key}
+    assert ApiKeyStore.fetch_active("unknown") == {:error, :not_found}
+  end
+
+  test "[RM_7_8] lists only the partner's keys, oldest first", %{partner: partner, other: other} do
+    first = insert!(partner, "First")
+    second = insert!(partner, "Second")
+    insert!(other)
+
+    assert ApiKeyStore.list(partner) == [first, second]
+  end
+
+  test "[RM_7_8] revokes a key of the partner once, and a revoked key is not active",
+       %{partner: partner, other: other} do
+    api_key = insert!(partner)
+    revoked_at = ~U[2026-12-08 10:00:00.000000Z]
+
+    assert ApiKeyStore.revoke(other, api_key.public_id, revoked_at) == {:error, :not_found}
+
+    assert {:ok, %ApiKey{revoked_at: ^revoked_at}} =
+             ApiKeyStore.revoke(partner, api_key.public_id, revoked_at)
+
+    assert {:ok, %ApiKey{revoked_at: ^revoked_at}} =
+             ApiKeyStore.revoke(partner, api_key.public_id, DateTime.utc_now())
+
+    assert ApiKeyStore.fetch_active(api_key.lookup_id) == {:error, :not_found}
+    assert [%ApiKey{revoked_at: ^revoked_at}] = ApiKeyStore.list(partner)
+  end
+
+  test "[RM_7_8] records the time a key was used", %{partner: partner} do
+    api_key = insert!(partner)
+    used_at = ~U[2026-12-08 11:00:00.000000Z]
+
+    assert ApiKeyStore.touch(api_key, used_at) == :ok
+    assert {:ok, %ApiKey{last_used_at: ^used_at}} = ApiKeyStore.fetch_active(api_key.lookup_id)
+  end
+
+  test "[RM_7_8] the table rejects a repeated lookup id and an unknown partner",
+       %{partner: partner} do
+    api_key = insert!(partner)
+
+    insert = fn partner_id, lookup_id ->
+      error_code(
+        "INSERT INTO api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, $2, 'x', 'Shop', now())",
+        [Ecto.UUID.dump!(partner_id), lookup_id]
+      )
+    end
+
+    assert insert.(partner, api_key.lookup_id) == :unique_violation
+    assert insert.(Ecto.UUID.generate(), "fresh") == :foreign_key_violation
+  end
+end

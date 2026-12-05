@@ -1,0 +1,130 @@
+defmodule LoyaltyEngineApi.ApiKeys.Controller do
+  @moduledoc """
+  The API keys of the current partner user's partner (D42, D47): list,
+  create, and revoke. Every action runs after `LoyaltyEngineApi.Auth`, which
+  admits a user's session or personal token and not an API key. A user of no
+  partner answers `403`.
+  """
+
+  use LoyaltyEngineApi, :controller
+  use OpenApiSpex.ControllerSpecs
+
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngineApi.ApiKeys.JSON
+  alias LoyaltyEngineApi.ApiKeys.OpenApi
+  alias LoyaltyEngineApi.JsonApi.Document
+  alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+  alias LoyaltyEngineApi.JsonApi.Query
+  alias LoyaltyEngineApi.JsonApi.Response
+
+  tags(["API keys"])
+
+  operation(:index,
+    operation_id: "listApiKeys",
+    summary: "List the partner's API keys",
+    description:
+      "Every key of the partner, revoked ones included, oldest first, without secrets.",
+    security: OpenApiSchema.security(),
+    responses:
+      [{200, OpenApiSchema.response("The partner's API keys", OpenApi.ApiKeyCollection)}] ++
+        OpenApiSchema.errors([400, 401, 403, 406])
+  )
+
+  operation(:create,
+    operation_id: "createApiKey",
+    summary: "Create an API key",
+    description: """
+    Creates a key for the partner's systems, sent as `Authorization: Bearer
+    <key>`, which acts as the partner. The secret is in the answer only; store
+    it then.
+    """,
+    parameters: [OpenApiSchema.csrf_token_parameter()],
+    security: OpenApiSchema.security(),
+    request_body:
+      {"An apiKeys document", OpenApiSchema.media_type(), OpenApi.ApiKeyCreation, required: true},
+    responses:
+      [{201, OpenApiSchema.response("The key and its secret", OpenApi.CreatedApiKeyDocument)}] ++
+        OpenApiSchema.errors([400, 401, 403, 406, 409, 415, 422])
+  )
+
+  operation(:revoke,
+    operation_id: "revokeApiKey",
+    summary: "Revoke an API key",
+    description:
+      "A revoked key never authenticates again; it stays in the list with its last use.",
+    parameters: [
+      OpenApiSchema.id_parameter(:id, "Public id of the key"),
+      OpenApiSchema.csrf_token_parameter()
+    ],
+    security: OpenApiSchema.security(),
+    responses:
+      [{200, OpenApiSchema.response("The revoked key", OpenApi.ApiKeyDocument)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
+  )
+
+  @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def index(conn, _params) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, api_keys} <- Identity.list_api_keys(conn.assigns.current_user) do
+      Response.send_document(conn, 200, JSON.index(api_keys))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def create(conn, params) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, attributes} <- Document.attributes(params, "apiKeys"),
+         {:ok, %{api_key: api_key, secret: secret}} <-
+           Identity.create_api_key(conn.assigns.current_user, %{name: attributes["name"]}) do
+      conn
+      |> put_resp_header("location", JSON.path(api_key))
+      |> Response.send_document(201, JSON.created(api_key, secret))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec revoke(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def revoke(conn, %{"id" => id}) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, api_key} <- Identity.revoke_api_key(conn.assigns.current_user, id) do
+      Response.send_document(conn, 200, JSON.show(api_key))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  defp send_error(conn, {:error, {:invalid, errors}}) do
+    errors =
+      for {field, code} <- errors,
+          do: Error.invalid_attribute(to_string(field), code, detail(field, code))
+
+    Response.send_errors(conn, 422, errors)
+  end
+
+  defp send_error(conn, {:error, :no_partner}) do
+    error =
+      Error.new(403,
+        code: "partner_user_required",
+        detail: "only a user of a partner manages its API keys"
+      )
+
+    Response.send_errors(conn, 403, [error])
+  end
+
+  defp send_error(conn, {:error, :conflict}),
+    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be apiKeys")])
+
+  defp send_error(conn, {:error, :client_generated_id}),
+    do: Response.send_errors(conn, 400, [Error.new(400)])
+
+  defp send_error(conn, {:error, reason}) when reason in [:bad_request, :not_found],
+    do: Response.send_common_error(conn, reason)
+
+  defp detail(field, :required), do: "#{field} is required"
+  defp detail(field, :too_long), do: "#{field} is longer than 100 characters"
+  defp detail(field, :invalid_format), do: "#{field} has an invalid format"
+end

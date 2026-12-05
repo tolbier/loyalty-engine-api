@@ -2,87 +2,20 @@
   "components": {
     "responses": {},
     "schemas": {
-      "Account": {
+      "ApiKeyDocument": {
         "additionalProperties": false,
-        "description": "The balance of a wallet in one program",
         "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "balance": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "currency": {
-                "description": "Currency of the program",
-                "type": "string"
-              }
-            },
-            "required": [
-              "balance",
-              "currency"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "relationships": {
-            "additionalProperties": false,
-            "properties": {
-              "wallet": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "additionalProperties": false,
-                    "nullable": false,
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "type": {
-                        "enum": [
-                          "wallets"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "type"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "wallet"
-            ],
-            "type": "object"
-          },
-          "type": {
-            "enum": [
-              "accounts"
-            ],
-            "type": "string"
+          "data": {
+            "$ref": "#/components/schemas/ApiKey"
           }
         },
         "required": [
-          "attributes",
-          "id",
-          "relationships",
-          "type"
+          "data"
         ],
-        "title": "Account",
+        "title": "ApiKeyDocument",
         "type": "object"
       },
-      "CreatedPersonalToken": {
+      "CreatedApiKey": {
         "additionalProperties": false,
         "properties": {
           "attributes": {
@@ -92,19 +25,36 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "key": {
+                "description": "The secret, shown only once",
+                "type": "string"
+              },
+              "lastUsedAt": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
               "name": {
                 "maxLength": 100,
                 "type": "string"
               },
-              "token": {
-                "description": "The secret, shown only once",
+              "prefix": {
+                "description": "The start of the key, `le_live_<id>`, to recognize it",
+                "type": "string"
+              },
+              "revokedAt": {
+                "format": "date-time",
+                "nullable": true,
                 "type": "string"
               }
             },
             "required": [
               "insertedAt",
+              "key",
+              "lastUsedAt",
               "name",
-              "token"
+              "prefix",
+              "revokedAt"
             ],
             "type": "object"
           },
@@ -114,7 +64,7 @@
           },
           "type": {
             "enum": [
-              "personalTokens"
+              "apiKeys"
             ],
             "type": "string"
           }
@@ -124,168 +74,290 @@
           "id",
           "type"
         ],
-        "title": "CreatedPersonalToken",
+        "title": "CreatedApiKey",
         "type": "object"
       },
-      "ErrorDocument": {
-        "additionalProperties": false,
+      "Reversal": {
         "properties": {
-          "errors": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "description": "Stable error code",
-                  "type": "string"
-                },
-                "detail": {
-                  "type": "string"
-                },
-                "source": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "header": {
-                      "type": "string"
-                    },
-                    "pointer": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "status",
-                "title"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "errors"
-        ],
-        "title": "ErrorDocument",
-        "type": "object"
-      },
-      "Member": {
-        "additionalProperties": false,
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
+          "data": {
             "properties": {
-              "customerReference": {
-                "maxLength": 100,
-                "type": "string"
+              "attributes": {
+                "properties": {
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "Reversal reason code",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
               },
-              "email": {
-                "format": "email",
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 100,
+              "type": {
+                "enum": [
+                  "transactions"
+                ],
                 "type": "string"
               }
             },
             "required": [
-              "customerReference",
-              "email",
-              "name"
+              "type",
+              "attributes"
             ],
             "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Reversal",
+        "type": "object"
+      },
+      "SignInLinkRequest": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "format": "email",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "signInLinks"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SignInLinkRequest",
+        "type": "object"
+      },
+      "ProgramCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            },
+            "type": "array"
           },
           "links": {
             "additionalProperties": false,
             "properties": {
-              "self": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
                 "type": "string"
               }
             },
             "required": [
-              "self"
+              "first",
+              "last",
+              "next",
+              "prev"
             ],
             "type": "object"
           },
-          "relationships": {
+          "meta": {
             "additionalProperties": false,
             "properties": {
-              "wallets": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "type": {
-                          "enum": [
-                            "wallets"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "links": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "related": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "related"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "data",
-                  "links"
-                ],
-                "type": "object"
+              "total": {
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
-              "wallets"
+              "total"
             ],
             "type": "object"
-          },
-          "type": {
-            "enum": [
-              "members"
-            ],
-            "type": "string"
           }
         },
         "required": [
-          "attributes",
-          "id",
+          "data",
           "links",
-          "relationships",
-          "type"
+          "meta"
         ],
-        "title": "Member",
+        "title": "ProgramCollection",
+        "type": "object"
+      },
+      "Movement": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "amount": {
+                    "example": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "description": "Currency of the program",
+                    "example": "DEMO",
+                    "type": "string"
+                  },
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "transactions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Movement",
+        "type": "object"
+      },
+      "ApiKeyCreation": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "example": "Shop",
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "apiKeys"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ApiKeyCreation",
+        "type": "object"
+      },
+      "TransactionCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "TransactionCollection",
         "type": "object"
       },
       "MemberCollection": {
@@ -352,6 +424,112 @@
         "title": "MemberCollection",
         "type": "object"
       },
+      "ErrorDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "Stable error code",
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "source": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "header": {
+                      "type": "string"
+                    },
+                    "pointer": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "title": "ErrorDocument",
+        "type": "object"
+      },
+      "ApiKey": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "lastUsedAt": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "prefix": {
+                "description": "The start of the key, `le_live_<id>`, to recognize it",
+                "type": "string"
+              },
+              "revokedAt": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "insertedAt",
+              "lastUsedAt",
+              "name",
+              "prefix",
+              "revokedAt"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "apiKeys"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "ApiKey",
+        "type": "object"
+      },
       "MemberDocument": {
         "additionalProperties": false,
         "properties": {
@@ -370,6 +548,123 @@
           "included"
         ],
         "title": "MemberDocument",
+        "type": "object"
+      },
+      "MemberIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Account"
+          }
+        ],
+        "title": "MemberIncluded"
+      },
+      "Wallet": {
+        "additionalProperties": false,
+        "description": "A member's wallet, with one account per program it holds points of",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "accounts": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "accounts"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "member": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "members"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accounts",
+              "member"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "wallets"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Wallet",
         "type": "object"
       },
       "MemberEnrolment": {
@@ -421,157 +716,6 @@
         "title": "MemberEnrolment",
         "type": "object"
       },
-      "MemberIncluded": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/Wallet"
-          },
-          {
-            "$ref": "#/components/schemas/Account"
-          }
-        ],
-        "title": "MemberIncluded"
-      },
-      "Movement": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "properties": {
-                  "amount": {
-                    "example": 100,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "currency": {
-                    "description": "Currency of the program",
-                    "example": "DEMO",
-                    "type": "string"
-                  },
-                  "externalReference": {
-                    "maxLength": 255,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "currency",
-                  "amount"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "transactions"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "Movement",
-        "type": "object"
-      },
-      "PersonalToken": {
-        "additionalProperties": false,
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "insertedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 100,
-                "type": "string"
-              }
-            },
-            "required": [
-              "insertedAt",
-              "name"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "personalTokens"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "type"
-        ],
-        "title": "PersonalToken",
-        "type": "object"
-      },
-      "PersonalTokenCollection": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/PersonalToken"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "PersonalTokenCollection",
-        "type": "object"
-      },
-      "PersonalTokenCreation": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "additionalProperties": false,
-                "properties": {
-                  "name": {
-                    "maxLength": 100,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "personalTokens"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "PersonalTokenCreation",
-        "type": "object"
-      },
       "PersonalTokenDocument": {
         "additionalProperties": false,
         "properties": {
@@ -585,159 +729,22 @@
         "title": "PersonalTokenDocument",
         "type": "object"
       },
-      "Program": {
-        "additionalProperties": false,
-        "description": "A partner's loyalty program and the currency of its points",
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "currency": {
-                "pattern": "^[A-Z0-9]{2,10}$",
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 100,
-                "type": "string"
-              }
-            },
-            "required": [
-              "currency",
-              "name"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "programs"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "type"
-        ],
-        "title": "Program",
-        "type": "object"
-      },
-      "ProgramCollection": {
+      "UserDocument": {
         "additionalProperties": false,
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/Program"
-            },
-            "type": "array"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "first": {
-                "type": "string"
-              },
-              "last": {
-                "type": "string"
-              },
-              "next": {
-                "nullable": true,
-                "type": "string"
-              },
-              "prev": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "first",
-              "last",
-              "next",
-              "prev"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/User"
           },
           "meta": {
             "additionalProperties": false,
             "properties": {
-              "total": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "total"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data",
-          "links",
-          "meta"
-        ],
-        "title": "ProgramCollection",
-        "type": "object"
-      },
-      "Readiness": {
-        "additionalProperties": false,
-        "properties": {
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "status": {
-                "enum": [
-                  "ok"
-                ],
+              "csrfToken": {
+                "description": "Send it in X-CSRF-Token with the cookie to change state",
                 "type": "string"
               }
             },
             "required": [
-              "status"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "meta"
-        ],
-        "title": "Readiness",
-        "type": "object"
-      },
-      "Reversal": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "properties": {
-                  "externalReference": {
-                    "maxLength": 255,
-                    "type": "string"
-                  },
-                  "reason": {
-                    "description": "Reversal reason code",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "transactions"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
+              "csrfToken"
             ],
             "type": "object"
           }
@@ -745,103 +752,7 @@
         "required": [
           "data"
         ],
-        "title": "Reversal",
-        "type": "object"
-      },
-      "SessionCreation": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "additionalProperties": false,
-                "properties": {
-                  "token": {
-                    "description": "The token of the emailed link",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "token"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "sessions"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "SessionCreation",
-        "type": "object"
-      },
-      "SignInLinkAccepted": {
-        "additionalProperties": false,
-        "properties": {
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "message"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "meta"
-        ],
-        "title": "SignInLinkAccepted",
-        "type": "object"
-      },
-      "SignInLinkRequest": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "additionalProperties": false,
-                "properties": {
-                  "email": {
-                    "format": "email",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "email"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "signInLinks"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "SignInLinkRequest",
+        "title": "UserDocument",
         "type": "object"
       },
       "Transaction": {
@@ -1011,88 +922,63 @@
         "title": "Transaction",
         "type": "object"
       },
-      "TransactionCollection": {
-        "additionalProperties": false,
+      "PersonalTokenCreation": {
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/Transaction"
-            },
-            "type": "array"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          },
-          "links": {
-            "additionalProperties": false,
             "properties": {
-              "first": {
-                "type": "string"
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
               },
-              "last": {
-                "type": "string"
-              },
-              "next": {
-                "nullable": true,
-                "type": "string"
-              },
-              "prev": {
-                "nullable": true,
+              "type": {
+                "enum": [
+                  "personalTokens"
+                ],
                 "type": "string"
               }
             },
             "required": [
-              "first",
-              "last",
-              "next",
-              "prev"
+              "type",
+              "attributes"
             ],
             "type": "object"
-          },
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PersonalTokenCreation",
+        "type": "object"
+      },
+      "SignInLinkAccepted": {
+        "additionalProperties": false,
+        "properties": {
           "meta": {
             "additionalProperties": false,
             "properties": {
-              "total": {
-                "minimum": 0,
-                "type": "integer"
+              "message": {
+                "type": "string"
               }
             },
             "required": [
-              "total"
+              "message"
             ],
             "type": "object"
           }
         },
         "required": [
-          "data",
-          "included",
-          "links",
           "meta"
         ],
-        "title": "TransactionCollection",
-        "type": "object"
-      },
-      "TransactionDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Transaction"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "data",
-          "included"
-        ],
-        "title": "TransactionDocument",
+        "title": "SignInLinkAccepted",
         "type": "object"
       },
       "User": {
@@ -1155,36 +1041,232 @@
         "title": "User",
         "type": "object"
       },
-      "UserDocument": {
+      "Readiness": {
         "additionalProperties": false,
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/User"
-          },
           "meta": {
             "additionalProperties": false,
             "properties": {
-              "csrfToken": {
-                "description": "Send it in X-CSRF-Token with the cookie to change state",
+              "status": {
+                "enum": [
+                  "ok"
+                ],
                 "type": "string"
               }
             },
             "required": [
-              "csrfToken"
+              "status"
             ],
             "type": "object"
           }
         },
         "required": [
-          "data"
+          "meta"
         ],
-        "title": "UserDocument",
+        "title": "Readiness",
         "type": "object"
       },
-      "Wallet": {
+      "PersonalTokenCollection": {
         "additionalProperties": false,
-        "description": "A member's wallet, with one account per program it holds points of",
         "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalToken"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PersonalTokenCollection",
+        "type": "object"
+      },
+      "CreatedPersonalToken": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "token": {
+                "description": "The secret, shown only once",
+                "type": "string"
+              }
+            },
+            "required": [
+              "insertedAt",
+              "name",
+              "token"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "personalTokens"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "CreatedPersonalToken",
+        "type": "object"
+      },
+      "CreatedApiKeyDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedApiKey"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CreatedApiKeyDocument",
+        "type": "object"
+      },
+      "Program": {
+        "additionalProperties": false,
+        "description": "A partner's loyalty program and the currency of its points",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "currency": {
+                "pattern": "^[A-Z0-9]{2,10}$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "name"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "programs"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "Program",
+        "type": "object"
+      },
+      "PersonalToken": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "insertedAt",
+              "name"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "personalTokens"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "PersonalToken",
+        "type": "object"
+      },
+      "TransactionDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "TransactionDocument",
+        "type": "object"
+      },
+      "Member": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "customerReference": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "customerReference",
+              "email",
+              "name"
+            ],
+            "type": "object"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1204,7 +1286,7 @@
           "relationships": {
             "additionalProperties": false,
             "properties": {
-              "accounts": {
+              "wallets": {
                 "additionalProperties": false,
                 "properties": {
                   "data": {
@@ -1216,7 +1298,7 @@
                         },
                         "type": {
                           "enum": [
-                            "accounts"
+                            "wallets"
                           ],
                           "type": "string"
                         }
@@ -1228,63 +1310,47 @@
                       "type": "object"
                     },
                     "type": "array"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              },
-              "member": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
+                  },
+                  "links": {
                     "additionalProperties": false,
-                    "nullable": false,
                     "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "type": {
-                        "enum": [
-                          "members"
-                        ],
+                      "related": {
                         "type": "string"
                       }
                     },
                     "required": [
-                      "id",
-                      "type"
+                      "related"
                     ],
                     "type": "object"
                   }
                 },
                 "required": [
-                  "data"
+                  "data",
+                  "links"
                 ],
                 "type": "object"
               }
             },
             "required": [
-              "accounts",
-              "member"
+              "wallets"
             ],
             "type": "object"
           },
           "type": {
             "enum": [
-              "wallets"
+              "members"
             ],
             "type": "string"
           }
         },
         "required": [
+          "attributes",
           "id",
           "links",
           "relationships",
           "type"
         ],
-        "title": "Wallet",
+        "title": "Member",
         "type": "object"
       },
       "WalletCollection": {
@@ -1351,6 +1417,102 @@
         "title": "WalletCollection",
         "type": "object"
       },
+      "Account": {
+        "additionalProperties": false,
+        "description": "The balance of a wallet in one program",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "balance": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "currency": {
+                "description": "Currency of the program",
+                "type": "string"
+              }
+            },
+            "required": [
+              "balance",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "wallet": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "wallets"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wallet"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "accounts"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "relationships",
+          "type"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "ApiKeyCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKey"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ApiKeyCollection",
+        "type": "object"
+      },
       "WalletDocument": {
         "additionalProperties": false,
         "properties": {
@@ -1370,11 +1532,48 @@
         ],
         "title": "WalletDocument",
         "type": "object"
+      },
+      "SessionCreation": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "description": "The token of the emailed link",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "sessions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SessionCreation",
+        "type": "object"
       }
     },
     "securitySchemes": {
       "bearerToken": {
-        "description": "A personal token, created by createPersonalToken",
+        "description": "A personal token, created by createPersonalToken, or a partner's API key, created by createApiKey",
         "scheme": "bearer",
         "type": "http"
       },
@@ -1434,6 +1633,300 @@
         "summary": "Check readiness",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/api/v1/api-keys": {
+      "get": {
+        "callbacks": {},
+        "description": "Every key of the partner, revoked ones included, oldest first, without secrets.",
+        "operationId": "listApiKeys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCollection"
+                }
+              }
+            },
+            "description": "The partner's API keys"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the partner's API keys",
+        "tags": [
+          "API keys"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "description": "Creates a key for the partner's systems, sent as `Authorization: Bearer\n<key>`, which acts as the partner. The secret is in the answer only; store\nit then.\n",
+        "operationId": "createApiKey",
+        "parameters": [
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyCreation"
+              }
+            }
+          },
+          "description": "An apiKeys document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKeyDocument"
+                }
+              }
+            },
+            "description": "The key and its secret"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Create an API key",
+        "tags": [
+          "API keys"
+        ]
+      }
+    },
+    "/api/v1/api-keys/{id}": {
+      "delete": {
+        "callbacks": {},
+        "description": "A revoked key never authenticates again; it stays in the list with its last use.",
+        "operationId": "revokeApiKey",
+        "parameters": [
+          {
+            "description": "Public id of the key",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyDocument"
+                }
+              }
+            },
+            "description": "The revoked key"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Revoke an API key",
+        "tags": [
+          "API keys"
         ]
       }
     },

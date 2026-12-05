@@ -12,7 +12,7 @@ The domain has four contexts, and each owns its tables:
 | --- | --- | --- |
 | `Members` | `members`, `enrolments` | Step 5.2 for `members`, step 7.7 for `enrolments` |
 | `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
-| `Identity` | `users`, `users_tokens` | Step 7.5 |
+| `Identity` | `users`, `users_tokens`, `api_keys` | Step 7.5; step 7.8 for `api_keys` |
 | `Partners` | `partners` | Step 7.6 |
 
 The domain enrols, lists, and fetches a partner's members, and lists and fetches
@@ -331,11 +331,31 @@ member comes with section 8.
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
 | `inserted_at` | timestamp | When it was issued, which decides its validity |
 
+### API key
+
+A partner's key for its systems (D42, D47). Its secret is
+`le_live_<lookup_id>_<random>`; the lookup id finds the key, and only the
+hash of the whole secret is stored.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigint | Internal |
+| `public_id` | UUID | Unique; the `id` of an `apiKeys` resource |
+| `partner_id` | UUID | Required, foreign key to `partners.public_id` with restricted deletion |
+| `lookup_id` | text | Unique, 16 lower-case base32 characters |
+| `secret_hash` | bytea | SHA-256 of the whole secret, compared in constant time |
+| `name` | text | Required, 1 to 100 code points (`api_keys_name_length`) |
+| `last_used_at` | timestamp | Set each time the key authenticates a request |
+| `revoked_at` | timestamp | Set once when revoked; a revoked key never authenticates |
+| `inserted_at` | timestamp | When it was created |
+
 ### Identity invariants
 
 - Secrets are never stored: only their hashes, and a secret leaves the API
   once, in the email, the cookie, or the answer that creates a personal
-  token.
+  token or an API key.
+- A partner lists and revokes only its own API keys; revoking keeps the key
+  and the time of its first revocation.
 - A sign-in link token is valid for 15 minutes and works once: redeeming it
   deletes it with one `DELETE ... RETURNING`, so concurrent requests cannot
   both use it.

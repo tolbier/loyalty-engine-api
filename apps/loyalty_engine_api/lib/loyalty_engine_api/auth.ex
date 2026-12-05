@@ -1,7 +1,10 @@
 defmodule LoyaltyEngineApi.Auth do
   @moduledoc """
-  Authenticates a request by a personal token in `Authorization: Bearer` or
-  by the session cookie, and assigns `:current_user` (D42). A bearer token is
+  Authenticates a request by a bearer token in `Authorization: Bearer` or by
+  the session cookie (D42). A personal token or the cookie assigns
+  `:current_user`. With `api_keys: true`, a partner's API key, recognized by
+  its `le_live_` prefix, assigns `:current_api_key` (D47); elsewhere a key
+  answers `403`, since keys do not manage keys or users. A bearer token is
   never ignored: when it is invalid, the cookie is not tried.
 
   With `optional: true`, a request without credentials goes on without
@@ -37,6 +40,7 @@ defmodule LoyaltyEngineApi.Auth do
     conn = conn |> fetch_cookies() |> put_resp_header("cache-control", "no-store")
 
     case credential(conn) do
+      {:api_key, secret} -> authenticate_api_key(conn, secret, opts[:api_keys])
       {:personal, secret} -> authenticate(conn, :personal, secret)
       {:session, secret} -> conn |> authenticate(:session, secret) |> check_csrf(secret)
       :none -> if opts[:optional], do: conn, else: unauthenticated(conn)
@@ -72,10 +76,30 @@ defmodule LoyaltyEngineApi.Auth do
 
   defp credential(conn) do
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> secret] -> {:personal, String.trim(secret)}
+      ["Bearer " <> secret] -> bearer(String.trim(secret))
       [_other | _rest] -> {:personal, nil}
       [] -> if secret = conn.req_cookies[@cookie], do: {:session, secret}, else: :none
     end
+  end
+
+  defp bearer(secret),
+    do: if(Identity.api_key?(secret), do: {:api_key, secret}, else: {:personal, secret})
+
+  defp authenticate_api_key(conn, secret, true) do
+    case Identity.authenticate_api_key(secret) do
+      {:ok, api_key} -> assign(conn, :current_api_key, api_key)
+      {:error, :unauthenticated} -> unauthenticated(conn)
+    end
+  end
+
+  defp authenticate_api_key(conn, _secret, _api_keys) do
+    error =
+      Error.new(403,
+        code: "api_key_not_allowed",
+        detail: "an API key cannot manage keys or users; send a partner user's credentials"
+      )
+
+    conn |> Response.send_errors(403, [error]) |> halt()
   end
 
   defp authenticate(conn, kind, secret) do
@@ -111,7 +135,7 @@ defmodule LoyaltyEngineApi.Auth do
     error =
       Error.new(401,
         code: "unauthenticated",
-        detail: "send a session cookie or a personal token in Authorization: Bearer"
+        detail: "send a session cookie, or a personal token or API key in Authorization: Bearer"
       )
 
     conn
