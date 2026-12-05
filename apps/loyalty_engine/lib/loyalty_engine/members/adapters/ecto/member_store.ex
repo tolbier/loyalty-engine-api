@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.Ports.MemberCatalog
   alias LoyaltyEngine.Members.Ports.MemberEnroller
 
   @impl true
@@ -82,19 +83,30 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
-  @spec list_all(Page.t()) :: Page.result(Member.t())
-  def list_all(page) do
+  @spec list_all(Page.t(), MemberCatalog.filter()) :: Page.result(Member.t())
+  def list_all(page, filter) do
+    members = filtered(filter)
+
     entries =
       Repo.all(
-        from m in Member,
+        from m in members,
           order_by: m.id,
           limit: ^page.size,
           offset: ^Page.offset(page),
           preload: [enrolments: ^by_enrolment()]
       )
 
-    %{entries: entries, total: Repo.aggregate(Member, :count)}
+    %{entries: entries, total: Repo.aggregate(members, :count)}
   end
+
+  # The members whose email contains the text, in any case; `%`, `_`, and `\`
+  # in it match themselves (D54).
+  defp filtered(%{email: text}),
+    do: from(m in Member, where: ilike(m.email, ^"%#{escape_like(text)}%"))
+
+  defp filtered(_filter), do: Member
+
+  defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
 
   @impl true
   @spec fetch_any(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}

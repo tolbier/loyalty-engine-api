@@ -11,11 +11,14 @@ defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
   @typedoc "A module that implements this port."
   @type t :: module()
 
+  @typedoc "Narrows the members: `email`, a text their email contains, in any case (D54)."
+  @type filter :: %{optional(:email) => String.t()}
+
   @doc """
-  Returns a page of every member, in the order of creation, each with their
-  enrolments, and the total number of members.
+  Returns a page of the members the filter keeps, every member with an empty
+  one, in the order of creation, each with their enrolments, and their total.
   """
-  @callback list_all(Page.t()) :: Page.result(Member.t())
+  @callback list_all(Page.t(), filter()) :: Page.result(Member.t())
 
   @doc "Returns the member with the public id and their enrolments, or `{:error, :not_found}`."
   @callback fetch_any(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}

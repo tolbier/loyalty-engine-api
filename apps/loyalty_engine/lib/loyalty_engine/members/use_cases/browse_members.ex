@@ -14,11 +14,14 @@ defmodule LoyaltyEngine.Members.UseCases.BrowseMembers do
   @typedoc "The members of a page, their total, and the page."
   @type listing :: %{entries: [Member.t()], total: non_neg_integer(), page: Page.t()}
 
-  @doc "Validates the page with `Page.new/1` and lists it through the `member_catalog`."
-  @spec list(term()) :: {:ok, listing()} | {:error, :invalid_page}
-  def list(page_attrs) do
+  @doc """
+  Validates the page with `Page.new/1` and lists it through the
+  `member_catalog`, narrowed by the filter (D54).
+  """
+  @spec list(term(), MemberCatalog.filter()) :: {:ok, listing()} | {:error, :invalid_page}
+  def list(page_attrs, filter) do
     with {:ok, page} <- Page.new(page_attrs),
-         do: {:ok, Map.put(member_catalog().list_all(page), :page, page)}
+         do: {:ok, Map.put(member_catalog().list_all(page, filter), :page, page)}
   end
 
   @doc "Fetches any member by public id; an id that is not a UUID is not found."

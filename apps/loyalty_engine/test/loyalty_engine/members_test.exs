@@ -152,7 +152,10 @@ defmodule LoyaltyEngine.MembersTest do
   describe "the operator's views of members" do
     test "[RM_7_10] lists every member of a valid page and rejects an invalid one" do
       member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
-      expect(MemberCatalogMock, :list_all, fn %{number: 1} -> %{entries: [member], total: 1} end)
+
+      expect(MemberCatalogMock, :list_all, fn %{number: 1}, %{} ->
+        %{entries: [member], total: 1}
+      end)
 
       assert {:ok, %{entries: [^member], total: 1}} = Members.list_all_members(%{})
       assert Members.list_all_members(%{size: 0}) == {:error, :invalid_page}
@@ -178,5 +181,16 @@ defmodule LoyaltyEngine.MembersTest do
     expect(MemberCatalogMock, :count, fn -> 7 end)
 
     assert Members.count_members() == 7
+  end
+
+  test "[RM_7_19] lists the members whose email contains a text, a page at a time" do
+    member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
+
+    expect(MemberCatalogMock, :list_all, fn %{number: 2, size: 5}, %{email: "ADA"} ->
+      %{entries: [member], total: 6}
+    end)
+
+    assert {:ok, %{entries: [^member], total: 6, page: %{number: 2}}} =
+             Members.list_all_members(%{number: 2, size: 5}, %{email: "ADA"})
   end
 end
