@@ -262,9 +262,10 @@ separate sign-in of each client planned in step 6.1.
   `/api/v1/operator/partners` and `/api/v1/operator/members`, with their
   detail: each partner's programs and number of members, and each member's
   enrolments and balances in every program, for operators only (D49).
-- [ ] **7.11** Summarize a partner's activity for its dashboard: members,
-  points earned, redeemed, and outstanding per program, and the latest
-  transactions, at one endpoint scoped to the partner.
+- [x] **7.11** Summarize a partner's activity for its dashboard at `GET
+  /api/v1/activity`: members, points earned, redeemed, and outstanding per
+  program, net of reversals, and the 10 latest transactions, scoped to the
+  partner (D50).
 - [x] **7.12** Install `libsctp1` in the release image, so `eval` and `rpc`
   commands on Fly.io stop warning that `libsctp.so.1` is missing, and add a
   fake members seed and the local and production setup guides.

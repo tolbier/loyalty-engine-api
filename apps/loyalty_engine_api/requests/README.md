@@ -78,6 +78,7 @@ The local server listens on `http://localhost:4000`, started with
 | `identity/` | `ManageApiKeys`, `AuthenticateApiKey` | `GET`, `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` |
 | `operator/` | `BrowsePartners`, `BrowseMembers` | `GET /api/v1/operator/partners`, `/members`, and `/:id` of each |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
+| `ledger/activity/` | `SummarizeActivity` | `GET /api/v1/activity` |
 | `ledger/wallets/` | `ListWallets` | `GET /api/v1/members/:member_id/wallets` |
 | `ledger/wallets/` | `FetchWallet` | `GET /api/v1/wallets/:id` |
 | `ledger/movements/` | `EarnPoints` | `POST /api/v1/wallets/:wallet_id/earn` |

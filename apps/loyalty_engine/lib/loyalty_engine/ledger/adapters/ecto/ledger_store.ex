@@ -2,7 +2,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
   Ecto store of the ledger's movements, which implements the `PointsEarner`,
   `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`,
-  `TransactionLister`, and `LedgerReconciler` ports. It is the only writer of
+  `TransactionLister`, `LedgerReconciler`, and `ActivitySummarizer` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -20,9 +20,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   has the reversed transaction and its entries loaded, each entry with its
   account, and each account with its program and wallet, so its balance is the
   current one. The reconciliation reads
-  the whole ledger and changes nothing (D34).
+  the whole ledger and changes nothing (D34). A partner's activity sums its
+  system and member accounts per program with one aggregate query (D50).
   """
 
+  @behaviour LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
   @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
   @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
   @behaviour LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
@@ -38,6 +40,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
   alias LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
   alias LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
   alias LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
@@ -115,6 +118,51 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
       {:ok, %{entries: entries, total: Repo.aggregate(query, :count)}}
     end
+  end
+
+  # An earn takes points from the issuance account and a redemption gives them
+  # to the redemption account, and a reversal undoes either, so the sums of
+  # their entries are the net points earned and redeemed.
+  @impl true
+  @spec totals_by_program(Ecto.UUID.t()) :: [ActivitySummarizer.program_totals()]
+  def totals_by_program(partner_id) do
+    moved =
+      from e in Entry,
+        group_by: e.account_id,
+        select: %{account_id: e.account_id, sum: sum(e.amount)}
+
+    from(p in Program,
+      join: a in Account,
+      on: a.program_id == p.id,
+      left_join: m in subquery(moved),
+      on: m.account_id == a.id,
+      where: p.partner_id == ^partner_id,
+      group_by: p.id,
+      order_by: p.id,
+      select: %{
+        program: p,
+        earned:
+          type(
+            fragment("-COALESCE(SUM(?) FILTER (WHERE ? = 'issuance'), 0)", m.sum, a.kind),
+            :integer
+          ),
+        redeemed:
+          type(
+            fragment("COALESCE(SUM(?) FILTER (WHERE ? = 'redemption'), 0)", m.sum, a.kind),
+            :integer
+          ),
+        outstanding: type(coalesce(sum(a.balance), 0), :integer)
+      }
+    )
+    |> Repo.all()
+  end
+
+  @impl true
+  @spec latest_transactions(Ecto.UUID.t(), pos_integer()) :: [Transaction.t()]
+  def latest_transactions(partner_id, limit) do
+    from(t in of_partner(partner_id), order_by: [desc: t.inserted_at, desc: t.id], limit: ^limit)
+    |> Repo.all()
+    |> Repo.preload(@loaded)
   end
 
   # The transactions with an entry in an account of one of the partner's

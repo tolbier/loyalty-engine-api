@@ -1,0 +1,32 @@
+# SummarizeActivity: GET /api/v1/activity (D50).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: the ??
+# lines check each response. Choose the local or prod environment
+# (requests/README.md). Every request sends the partner's API key, apiKey, and
+# summarizes that partner's activity, in its currency (D48).
+
+### Summarize the partner's activity
+# Expected: 200 with the partner's number of members, the net points of its
+# program, and its latest transactions, at most 10, newest first.
+GET {{baseUrl}}/api/v1/activity
+Authorization: Bearer {{apiKey}}
+Accept: application/vnd.api+json
+
+?? status == 200
+?? js response.parsedBody.data.type == activities
+?? js response.parsedBody.data.attributes.programs[0].currency == {{currency}}
+?? js response.parsedBody.data.relationships.latestTransactions.data.length <= 10
+
+### Summarize the activity with a query parameter
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/v1/activity?page[size]=5
+Authorization: Bearer {{apiKey}}
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request
+
+### Summarize the activity without credentials
+# Expected: 401 with code unauthenticated.
+GET {{baseUrl}}/api/v1/activity
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == unauthenticated

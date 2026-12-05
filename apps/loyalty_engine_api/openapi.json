@@ -296,6 +296,131 @@
         "title": "ApiKeyCreation",
         "type": "object"
       },
+      "Activity": {
+        "additionalProperties": false,
+        "description": "A partner's members, net points per program, and latest transactions; earned and redeemed are net of reversals",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "memberCount": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "programs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "earned": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "outstanding": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "redeemed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "earned",
+                    "name",
+                    "outstanding",
+                    "redeemed"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "memberCount",
+              "programs"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "latestTransactions": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "transactions"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "latestTransactions"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "activities"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Activity",
+        "type": "object"
+      },
       "TransactionCollection": {
         "additionalProperties": false,
         "properties": {
@@ -358,6 +483,26 @@
           "meta"
         ],
         "title": "TransactionCollection",
+        "type": "object"
+      },
+      "ActivityDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityIncluded"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "ActivityDocument",
         "type": "object"
       },
       "MemberCollection": {
@@ -1620,6 +1765,17 @@
         "title": "WalletCollection",
         "type": "object"
       },
+      "ActivityIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "$ref": "#/components/schemas/Account"
+          }
+        ],
+        "title": "ActivityIncluded"
+      },
       "PartnerDocument": {
         "additionalProperties": false,
         "properties": {
@@ -2015,6 +2171,68 @@
         "summary": "Check readiness",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "callbacks": {},
+        "description": "The partner's number of members, the net points earned, redeemed, and outstanding of each program, and its 10 latest transactions, newest first.",
+        "operationId": "getActivity",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDocument"
+                }
+              }
+            },
+            "description": "The partner's activity"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Summarize the partner's activity",
+        "tags": [
+          "Activity"
         ]
       }
     },

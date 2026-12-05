@@ -2377,3 +2377,40 @@ transactions keep the step small; activity per partner is step 7.11.
 - The views are read-only; onboarding partners from the API is a later step.
 - `operator/browse_platform.http` signs in as the operator once for both
   views, within the limit of 5 links per hour for one email.
+
+## D50. Summarize a partner's activity with net totals per program
+
+**Status.** Accepted in step 7.11.
+
+**Context.** The web client's dashboard could show only the number of
+members: the API exposed no points totals, and summing each wallet's history
+in the browser does not scale.
+
+**Decision.**
+
+- **One endpoint.** `GET /api/v1/activity`, in the `partner_scoped` pipeline,
+  answers one `activities` resource with the partner's id: `memberCount`,
+  `programs` with `name`, `currency`, `earned`, `redeemed`, and
+  `outstanding`, and the relationship `latestTransactions`, whose
+  transactions and member accounts are included.
+- **Net of reversals.** `earned` and `redeemed` are the sums of the entries
+  of the program's issuance and redemption accounts, so reversals subtract;
+  `outstanding` is the sum of the member balances.
+- **Aggregates.** One query groups the entries by account and the accounts
+  by program; another reads the 10 latest transactions. No wallet is read on
+  its own.
+- **A fixed number.** The 10 latest transactions, without pagination.
+- **Port.** `ActivitySummarizer`, implemented by `LedgerStore`, which already
+  scopes transactions to a partner's programs.
+
+**Reason.** Net totals keep the ledger's identity visible, `earned -
+redeemed = outstanding`, and come from the system accounts the double entry
+already keeps, without classifying transactions. A singleton resource fits a
+summary that is not a collection. A fixed short list matches the dashboard,
+and the wallet history covers the rest.
+
+**Consequences.**
+
+- Operators see the demo partner's activity here until the web client lets
+  them choose a partner (D48, D49).
+- A future expiration would add a column from the expiration account.

@@ -322,6 +322,32 @@ flowchart LR
 - Every response uses `Content-Type: application/vnd.api+json` without
   parameters, through `JsonApi.Response`, as the health endpoint does.
 
+### Activity endpoint
+
+Since step 7.11 `GET /api/v1/activity`, in the `partner_scoped` pipeline,
+summarizes the partner's activity in one `activities` resource whose id is the
+partner's (D50). The controller composes
+`Members.count_enrolments_by_partners/1` for `memberCount` and
+`Ledger.summarize_activity/1`, whose `ActivitySummarizer` port `LedgerStore`
+implements with two queries.
+
+```mermaid
+flowchart LR
+  C[Activity.Controller] -->|memberCount| M[Members.count_enrolments_by_partners]
+  C -->|programs, latest_transactions| L[Ledger.summarize_activity]
+  L --> T[totals_by_program: one aggregate over programs, accounts, and entries]
+  L --> X[latest_transactions: the 10 newest of the partner's programs]
+```
+
+- **Net totals.** Per program, `earned` is minus the sum of the entries of
+  its issuance account and `redeemed` the sum of its redemption account's, so
+  a reversal subtracts from what it reverses; `outstanding` is the sum of its
+  member balances, and `earned - redeemed = outstanding`.
+- **Latest transactions** are included with the member accounts they touch,
+  rendered as in the transaction endpoints; a wallet's history has the rest.
+- **Scope.** Only the partner's programs and the transactions with an entry
+  in them count, as for every partner route (D45).
+
 ### Ledger endpoints
 
 The ledger actions and the transactions they create follow
@@ -471,7 +497,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # list_wallets_by_members/2, earn_points/2,
                               # redeem_points/2, reverse_transaction/2,
                               # fetch_transaction/2, list_transactions/3,
-                              # create_program/2, list_programs/2;
+                              # create_program/2, list_programs/2,
+                              # summarize_activity/1;
                               # for the operator (D49):
                               # list_programs_by_partners/1,
                               # list_wallets_in_every_program/1
@@ -502,6 +529,8 @@ apps/loyalty_engine/lib/loyalty_engine/
       programs/
         create_program.ex     # with its system accounts
         list_programs.ex      # of one partner
+      activity/
+        summarize_activity.ex # the partner's dashboard (D50)
       reconciliation/
         reconcile_ledger.ex
       overview/
@@ -513,10 +542,12 @@ apps/loyalty_engine/lib/loyalty_engine/
       transactions/           # transaction_fetcher, transaction_lister
       programs/               # program_creator, program_lister
       reconciliation/         # ledger_reconciler
+      activity/               # activity_summarizer
       overview/               # program_overview, wallet_overview
     adapters/ecto/            # WalletStore, implements the three wallet ports
                               # and wallet_overview;
-                              # LedgerStore, the six ledger ports;
+                              # LedgerStore, the six ledger ports
+                              # and activity_summarizer;
                               # ProgramStore, the two program ports
                               # and program_overview
   partners.ex                 # facade: register/1, fetch_partner/1,
