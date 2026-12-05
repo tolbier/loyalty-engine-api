@@ -159,4 +159,63 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       struct?: false
     )
   end
+
+  defmodule PlatformSummary do
+    @moduledoc "OpenAPI schema of the `platformSummaries` resource."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    count = %Schema{type: :integer, minimum: 0}
+
+    program =
+      OpenApiSchema.object(%{
+        partnerId: %Schema{type: :string, format: :uuid},
+        partnerName: %Schema{type: :string},
+        name: %Schema{type: :string},
+        currency: %Schema{type: :string},
+        earned: count,
+        redeemed: count,
+        outstanding: count
+      })
+
+    resource =
+      OpenApiSchema.resource("platformSummaries",
+        attributes:
+          OpenApiSchema.object(%{
+            partnerCount: count,
+            memberCount: count,
+            programs: %Schema{type: :array, items: program}
+          }),
+        self_link?: true
+      )
+
+    OpenApiSpex.schema(
+      %Schema{
+        resource
+        | properties: %{resource.properties | id: %Schema{type: :string, enum: ["platform"]}},
+          title: "PlatformSummary",
+          description:
+            "The platform's partners, members, each counted once, and net points of every " <>
+              "program; earned and redeemed are net of reversals"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule PlatformSummaryDocument do
+    @moduledoc "OpenAPI schema of the document with the platform's summary."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Operator.OpenApi.PlatformSummary
+
+    OpenApiSpex.schema(
+      %{OpenApiSchema.object(%{data: PlatformSummary}) | title: "PlatformSummaryDocument"},
+      struct?: false
+    )
+  end
 end

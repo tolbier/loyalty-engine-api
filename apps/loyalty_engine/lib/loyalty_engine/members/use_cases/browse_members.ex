@@ -34,6 +34,10 @@ defmodule LoyaltyEngine.Members.UseCases.BrowseMembers do
     Map.new(partner_ids, &{&1, Map.get(counts, &1, 0)})
   end
 
+  @doc "The number of members, through the `member_catalog`."
+  @spec count() :: non_neg_integer()
+  def count, do: member_catalog().count()
+
   @spec member_catalog() :: MemberCatalog.t()
   defp member_catalog, do: Config.fetch!(LoyaltyEngine.Members, :member_catalog)
 end

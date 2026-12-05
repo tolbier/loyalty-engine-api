@@ -1,7 +1,9 @@
 # BrowsePartners and BrowseMembers: GET /api/v1/operator/partners,
 # /api/v1/operator/partners/:id, /api/v1/operator/members, and
 # /api/v1/operator/members/:id, the operator's views of every partner and
-# every member with their balances in every program (D49). Run with httpyac
+# every member with their balances in every program (D49), and
+# SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
+# partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
 # from top to bottom against the local or requests environment, which
 # sign_in.http describes: it signs in as the operator through the development
 # mailbox, once, since at most 5 links per hour go to one email.
@@ -123,3 +125,32 @@ GET {{baseUrl}}/api/v1/operator/members?page[size]=0
 Cookie: le_session={{session}}
 
 ?? status == 400
+
+### Summarize the platform
+# Expected: 200 with the number of partners and members and the net points of
+# every program, each with its partner.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/summary
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.partnerCount >= 1
+?? js response.parsedBody.data.attributes.programs.some((p) => p.partnerName === "Demo partner") == true
+
+### Summarize the platform with a query parameter
+# Expected: 400 bad_request.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/summary?page[size]=1
+Cookie: le_session={{session}}
+
+?? status == 400
+
+### Summarize one partner's activity
+# Expected: 200 with that partner's activity, as its own users see it.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/activity
+Cookie: le_session={{session}}
+X-Partner-Id: {{partners.data[0].id}}
+
+?? status == 200
+?? js response.parsedBody.data.id == {{partners.data[0].id}}

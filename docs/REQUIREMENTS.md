@@ -283,9 +283,10 @@ separate sign-in of each client planned in step 6.1.
   routes, with `X-Partner-Id`, instead of the demo partner, and record on every
   transaction the user or API key that recorded it, and on every API key the
   users who created and revoked it (D52).
-- [ ] **7.18** Summarize the whole platform for operators: partners, members,
-  and points earned, redeemed, and outstanding per program, and any partner's
-  activity as step 7.11 summarizes it.
+- [x] **7.18** Summarize the whole platform for operators at `GET
+  /api/v1/operator/summary`: partners, members, and points earned, redeemed,
+  and outstanding per program; any partner's activity is step 7.11's endpoint
+  with `X-Partner-Id` (D53).
 - [ ] **7.19** Let operators search members by email in their view of every
   member.
 - [ ] **7.20** Let operators run the ledger reconciliation (D34) and read its

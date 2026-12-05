@@ -2503,3 +2503,36 @@ extra writes; public ids keep the ledger free of Identity's internal ids.
   for.
 - Deleting a user or an API key that acted is restricted; neither is deleted
   today.
+
+## D53. Summarize the platform with the aggregates of a partner's activity
+
+**Status.** Accepted in step 7.18.
+
+**Context.** Operators see every partner and member one page at a time (D49)
+and act for a chosen partner (D52), but had no totals of the whole platform.
+A partner's activity already sums its programs' net points (D50).
+
+**Decision.**
+
+- **One resource.** `GET /api/v1/operator/summary` returns one
+  `platformSummaries` resource whose id is always `platform`: `partnerCount`,
+  `memberCount`, and `programs`, each with the net `earned`, `redeemed`, and
+  `outstanding` of D50 and its `partnerId` and `partnerName`, as an
+  operator's enrolments name their partner. It has no latest transactions,
+  which belong to a partner.
+- **Aggregate queries.** Partners and members are counted with one `COUNT`
+  each; a member counts once, however many partners enrolled them. The
+  programs' totals reuse the query of a partner's activity without its
+  partner filter, behind a `PlatformSummarizer` port of the operator's views.
+- **A partner's activity.** It is `GET /api/v1/activity` with `X-Partner-Id`,
+  the document partner users see, rather than a new operator route.
+
+**Reason.** One query per figure keeps the summary cheap whatever the size of
+the platform. Sharing the aggregate keeps a partner's totals and the
+platform's equal by construction. Reusing the activity endpoint avoids a
+second route and document for the same data.
+
+**Consequences.**
+
+- The web client's step 6.5 shows the summary in the Operator section and a
+  partner's activity through its client for that partner.

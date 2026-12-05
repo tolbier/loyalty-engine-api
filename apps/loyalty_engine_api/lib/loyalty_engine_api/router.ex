@@ -54,8 +54,8 @@ defmodule LoyaltyEngineApi.Router do
     post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
   end
 
-  # The operator's views of every partner and member (D49), and the
-  # onboarding of partners (D51).
+  # The operator's views of every partner and member (D49), the onboarding of
+  # partners (D51), and the platform's summary (D53).
   pipeline :operator do
     plug LoyaltyEngineApi.Auth
     plug LoyaltyEngineApi.RequireOperator
@@ -66,6 +66,7 @@ defmodule LoyaltyEngineApi.Router do
 
     resources "/partners", Partners.Controller, only: [:create, :index, :show]
     resources "/members", Members.Controller, only: [:index, :show]
+    get "/summary", Summary.Controller, :show
   end
 
   scope "/api/v1", LoyaltyEngineApi do

@@ -29,6 +29,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
     LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler,
     LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer,
+    LoyaltyEngine.Ledger.Ports.Overview.PlatformSummarizer,
     LoyaltyEngine.Identity.Ports.UserRegistrar,
     LoyaltyEngine.Identity.Ports.ApiKeyManager,
     LoyaltyEngine.Identity.Ports.ApiKeyVerifier,

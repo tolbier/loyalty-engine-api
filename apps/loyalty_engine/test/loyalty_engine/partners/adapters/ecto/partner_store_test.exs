@@ -40,4 +40,10 @@ defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStoreTest do
 
     assert PartnerStore.list_by_ids([acme.public_id, Ecto.UUID.generate()]) == [acme]
   end
+
+  test "[RM_7_18] counts every partner, the demo partner included" do
+    {:ok, _acme} = PartnerStore.register(Partner.create_changeset(%{name: "Count Acme"}))
+
+    assert PartnerStore.count() == 2
+  end
 end

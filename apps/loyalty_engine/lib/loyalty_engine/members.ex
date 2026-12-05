@@ -68,4 +68,8 @@ defmodule LoyaltyEngine.Members do
   @doc "The number of members each given partner enrolled, `0` for none."
   @spec count_enrolments_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => non_neg_integer()}
   defdelegate count_enrolments_by_partners(partner_ids), to: BrowseMembers, as: :count_by_partners
+
+  @doc "The number of members of the platform, each counted once, for the operator (D53)."
+  @spec count_members() :: non_neg_integer()
+  defdelegate count_members, to: BrowseMembers, as: :count
 end

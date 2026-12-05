@@ -143,6 +143,25 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     end
   end
 
+  describe "GET /api/v1/activity for an operator" do
+    test "[RM_7_18] gives any partner's activity to an operator who names it", %{
+      conn: conn,
+      acme: acme
+    } do
+      %{conn: operator_conn} = sign_in_operator(%{conn: Phoenix.ConnTest.build_conn()})
+      acme_id = acme.public_id
+
+      body =
+        operator_conn
+        |> put_req_header("x-partner-id", acme_id)
+        |> get(~p"/api/v1/activity")
+        |> json_response(200, @media_type)
+
+      assert body == conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
+      assert %{"data" => %{"id" => ^acme_id}} = body
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)

@@ -22,4 +22,7 @@ defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
 
   @doc "Returns the number of enrolments of each given partner that has any."
   @callback count_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => pos_integer()}
+
+  @doc "Returns the number of members, each counted once however many partners enrolled them."
+  @callback count() :: non_neg_integer()
 end
