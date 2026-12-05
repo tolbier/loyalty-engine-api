@@ -38,4 +38,27 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStoreTest do
     assert SignInLinkStore.redeem(expired, ago(900)) == {:error, :not_found}
     assert SignInLinkStore.redeem(session, ago(900)) == {:error, :not_found}
   end
+
+  test "[RM_7_13] redeems an invitation once within its validity, apart from sign-in links", %{
+    user: user
+  } do
+    invitation = hash()
+    :ok = SignInLinkStore.insert_invitation(user, invitation)
+
+    assert SignInLinkStore.redeem(invitation, ago(900)) == {:error, :not_found}
+    assert SignInLinkStore.redeem_invitation(invitation, ago(7 * 86_400)) == {:ok, user}
+    assert SignInLinkStore.redeem_invitation(invitation, ago(7 * 86_400)) == {:error, :not_found}
+  end
+
+  test "[RM_7_13] does not redeem an expired invitation", %{user: user} do
+    expired = hash()
+    :ok = SignInLinkStore.insert_invitation(user, expired)
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '8 days' WHERE token_hash = $1",
+      [expired]
+    )
+
+    assert SignInLinkStore.redeem_invitation(expired, ago(7 * 86_400)) == {:error, :not_found}
+  end
 end

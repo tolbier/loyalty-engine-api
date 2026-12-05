@@ -54,9 +54,9 @@ which `mix requests` creates as an operator, or, for the API keys, as
 `partner@example.com`, a user of the partner `Requests Partner` with its `REQ`
 program, and read the emailed token from the development mailbox at
 `/dev/mailbox`. Against the local server, create those users once with `mix
-loyalty_engine.create_user requests@example.com --operator`, `mix
-loyalty_engine.create_partner "Requests Partner" --currency REQ`, and `mix
-loyalty_engine.create_user partner@example.com --partner PARTNER_ID`. They do
+loyalty_engine.create_user requests@example.com --operator` and `mix
+loyalty_engine.create_partner "Requests Partner" --currency REQ --user
+partner@example.com`. They do
 not run against `prod`, which has no mailbox, and at most 5 links per hour go to
 one email, so restart the local server to run them more often.
 
@@ -77,6 +77,7 @@ The local server listens on `http://localhost:4000`, started with
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |
 | `identity/` | `ManageApiKeys`, `AuthenticateApiKey` | `GET`, `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` |
 | `operator/` | `BrowsePartners`, `BrowseMembers` | `GET /api/v1/operator/partners`, `/members`, and `/:id` of each |
+| `operator/` | `OnboardPartner` | `POST /api/v1/operator/partners` |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
 | `ledger/activity/` | `SummarizeActivity` | `GET /api/v1/activity` |
 | `ledger/wallets/` | `ListWallets` | `GET /api/v1/members/:member_id/wallets` |

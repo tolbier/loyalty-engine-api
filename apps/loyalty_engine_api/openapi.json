@@ -812,6 +812,62 @@
         "title": "Wallet",
         "type": "object"
       },
+      "PartnerOnboarding": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "currency": {
+                    "description": "The first program's currency, unique on the platform",
+                    "example": "GLOB",
+                    "pattern": "^[A-Z0-9]{2,10}$",
+                    "type": "string"
+                  },
+                  "name": {
+                    "example": "Globex",
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "programName": {
+                    "description": "The first program's name; the partner's by default",
+                    "example": "Globex Miles",
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "userEmail": {
+                    "description": "The first partner user's email, who is invited to sign in",
+                    "example": "hank@globex.com",
+                    "format": "email",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "currency"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "partners"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PartnerOnboarding",
+        "type": "object"
+      },
       "MemberEnrolment": {
         "properties": {
           "data": {
@@ -3530,6 +3586,127 @@
           }
         ],
         "summary": "List every partner",
+        "tags": [
+          "Operator"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "description": "Creates a partner, its first program, named after the partner unless `programName` is given, and, with `userEmail`, its first partner user, all or none. The user gets an invitation email with a sign-in link valid for 7 days. `Location` has the partner's path. Operators only.",
+        "operationId": "onboardPartner",
+        "parameters": [
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerOnboarding"
+              }
+            }
+          },
+          "description": "A partners document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerDocument"
+                }
+              }
+            },
+            "description": "The partner and its program"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Onboard a partner",
         "tags": [
           "Operator"
         ]

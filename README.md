@@ -25,7 +25,9 @@ activity for a dashboard. Every ledger
 operation acts for one partner: a signed-in partner user's, an API key's, which
 a partner user creates and revokes for the partner's systems (D47), or the demo
 partner for operators (D45). Operators also see every partner and every member
-with their balances across programs at `/api/v1/operator/*` (D49). Every
+with their balances across programs at `/api/v1/operator/*` (D49), and
+onboard a partner with its first program and user, who is invited by email
+(D51). Every
 endpoint except the health check, the API reference, and sign-in requires
 credentials (D48).
 
@@ -176,8 +178,7 @@ sign-in page exchanges its token for the session cookie:
 
 ```bash
 mix loyalty_engine.create_user ada@example.com --operator
-mix loyalty_engine.create_partner Acme --currency ACME
-mix loyalty_engine.create_user grace@acme.com --partner PARTNER_ID
+mix loyalty_engine.create_partner Acme --currency ACME --user grace@acme.com
 curl -i http://localhost:4000/api/v1/sign-in-links \
   -H 'Content-Type: application/vnd.api+json' \
   -d '{"data":{"type":"signInLinks","attributes":{"email":"ada@example.com"}}}'

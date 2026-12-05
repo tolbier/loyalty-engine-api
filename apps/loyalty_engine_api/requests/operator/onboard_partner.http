@@ -1,0 +1,116 @@
+# OnboardPartner: POST /api/v1/operator/partners, an operator creates a
+# partner, its first program, and its first partner user, who gets an
+# invitation email with a sign-in link valid for 7 days (D51). Run with httpyac
+# from top to bottom against the local or requests environment, which
+# sign_in.http describes: it signs in as the operator through the development
+# mailbox, once, since at most 5 links per hour go to one email.
+
+
+### Setup: request a link for the operator
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "requests@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("requests@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: sign in
+# @name signIn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### Onboard a partner with its first program and user
+# Expected: 201 with the partner and its program, and Location; the user is
+# emailed an invitation.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/operator/partners
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "partners", "attributes": {"name": "Globex {{$timestamp}}", "programName": "Globex Miles", "currency": "G{{$randomInt 10000000 99999999}}", "userEmail": "invited-{{$timestamp}}@example.com"}}}
+
+?? status == 201
+?? header location startsWith /api/v1/operator/partners/
+?? js response.parsedBody.included[0].attributes.name == Globex Miles
+
+{{
+  exports.invitedEmail = request.body.match(/invited-\d+@example\.com/)[0];
+}}
+
+### Setup: read the token of the invitation from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes(invitedEmail)));
+  exports.invitationToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### The invited user signs in with the invitation
+# Expected: 201 with the session cookie of the new partner user.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{invitationToken}}"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.email == {{invitedEmail}}
+?? js response.parsedBody.data.attributes.roles.includes("partner_user") == true
+
+### Onboard a partner with a currency that is taken
+# Expected: 422 taken at /data/attributes/currency; nothing is created.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/operator/partners
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "partners", "attributes": {"name": "Initech {{$timestamp}}", "currency": "DEMO"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].source.pointer == /data/attributes/currency
+
+### Onboard a partner without a name
+# Expected: 422 required at /data/attributes/name.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/operator/partners
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "partners", "attributes": {"currency": "NONAME"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == required
+
+### Onboard a partner with a partner's API key
+# Expected: 403 api_key_not_allowed.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/operator/partners
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "partners", "attributes": {"name": "Nope", "currency": "NOPE"}}}
+
+?? status == 403

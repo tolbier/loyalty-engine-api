@@ -70,13 +70,19 @@ fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.crea
 
 Leave out `, operator: true` for a user without roles.
 
-To add a partner, create it with its first program, whose currency code must
-be unused on the platform, then its users with the id it prints:
+To add a partner, an operator onboards it with `POST
+/api/v1/operator/partners`, which creates its first program and partner user
+and emails them an invitation valid for 7 days (D51). From a console, create
+it with its first program, whose currency code must be unused on the
+platform, and its first user, who is not emailed and asks for a sign-in link;
+add more users with the id it prints:
 
 ```bash
-fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner(\"Acme\", currency: \"ACME\", program: \"Acme Points\")'"
-fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@acme.com\", partner: \"PARTNER_ID\")'"
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner(\"Acme\", currency: \"ACME\", program: \"Acme Points\", user: \"you@acme.com\")'"
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"colleague@acme.com\", partner: \"PARTNER_ID\")'"
 ```
+
+A command that fails prints its reason, such as a currency already in use.
 
 A partner user reaches only their partner's programs, and requests without
 credentials answer `401` (D48). Operators see every partner and member in

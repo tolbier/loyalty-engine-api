@@ -5,6 +5,8 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   - `:sign_in_link`, the token of an emailed link, used once within 15
     minutes;
+  - `:invitation`, the token of a new user's emailed invitation, used once
+    within 7 days (D51);
   - `:session`, a session of the web client, valid for 60 days;
   - `:personal`, a named token for the user's tools, valid until revoked.
 
@@ -18,7 +20,7 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   alias LoyaltyEngine.Identity.User
 
-  @type context :: :sign_in_link | :session | :personal
+  @type context :: :sign_in_link | :invitation | :session | :personal
 
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
@@ -39,7 +41,7 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   schema "users_tokens" do
     field :public_id, Ecto.UUID, autogenerate: true
-    field :context, Ecto.Enum, values: [:sign_in_link, :session, :personal]
+    field :context, Ecto.Enum, values: [:sign_in_link, :invitation, :session, :personal]
     field :token_hash, :binary, redact: true
     field :name, :string
     belongs_to :user, User

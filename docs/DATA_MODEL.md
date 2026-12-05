@@ -326,7 +326,7 @@ member comes with section 8.
 | `id` | bigint | Internal |
 | `public_id` | UUID | Unique; the `id` of a `personalTokens` resource |
 | `user_id` | bigint | The user; deleting the user deletes their tokens |
-| `context` | text | `sign_in_link`, `session`, or `personal` (`users_tokens_context`) |
+| `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, or `personal` (`users_tokens_context`) |
 | `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
 | `inserted_at` | timestamp | When it was issued, which decides its validity |

@@ -4,10 +4,12 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartner do
   @moduledoc """
   Creates a partner and its first program, whose currency code is unique on
   the platform (D45). The program takes the partner's name unless `--program`
-  names it. Its users are created with `loyalty_engine.create_user --partner`.
+  names it. `--user` creates its first partner user in the same transaction,
+  without emailing them (D51); more users are created with
+  `loyalty_engine.create_user --partner`.
 
       mix loyalty_engine.create_partner Acme --currency ACME
-      mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points"
+      mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points" --user ada@acme.com
 
   A release has no Mix; it runs `LoyaltyEngine.Release.create_partner/2`.
   """
@@ -20,7 +22,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartner do
   @impl true
   @spec run([String.t()]) :: :ok
   def run(args) do
-    case OptionParser.parse(args, strict: [currency: :string, program: :string]) do
+    case OptionParser.parse(args, strict: [currency: :string, program: :string, user: :string]) do
       {opts, [name], []} -> if opts[:currency], do: report(name, opts), else: usage()
       _usage -> usage()
     end
@@ -36,5 +38,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartner do
   @spec usage() :: no_return()
   defp usage,
     do:
-      Mix.raise("Usage: mix loyalty_engine.create_partner NAME --currency CODE [--program NAME]")
+      Mix.raise(
+        "Usage: mix loyalty_engine.create_partner NAME --currency CODE [--program NAME] [--user EMAIL]"
+      )
 end

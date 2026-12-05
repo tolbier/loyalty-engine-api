@@ -39,12 +39,15 @@ a folder: `members`, `ledger`, `identity`, `partners`, and `health`. It also hol
 `LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where Mix
 is not available, and whose `create_user/2` creates a user there, as the
 `loyalty_engine.create_user` Mix task does in development, with `partner:` for a
-partner user. Its `create_partner/2` creates a partner and its first program
-together, as `loyalty_engine.create_partner` does. Its `seed_members/1` enrols
-fake customers of the demo partner, without notices, through the `Members`
-facade, as `loyalty_engine.seed_members` does in development; it skips those
-already enrolled, so it can run again. Shared modules that are not a capability
-live under `infrastructure/`: the Ecto repository,
+partner user. Its `create_partner/2` onboards a partner with its first program
+and, with `user:`, its first partner user, together, as
+`loyalty_engine.create_partner` does; neither emails the user (D51). Both
+commands print their errors to standard error and return them. Its
+`seed_members/1` enrols fake customers of the demo partner, without notices,
+through the `Members` facade, as `loyalty_engine.seed_members` does in
+development; it skips those already enrolled, so it can run again. Shared
+modules that are not a capability live under `infrastructure/`: the Ecto
+repository,
 `LoyaltyEngine.Infrastructure.Repo`, the configuration reader,
 `LoyaltyEngine.Infrastructure.Config`, and `Infrastructure.Mailer`, the Swoosh
 mailer of every email, from "Loyalty Engine" at `MAIL_FROM`. Migrations stay in
@@ -97,7 +100,8 @@ Each boundary exports its root module. The domain also exports the `Health`,
 them, but not internal modules such as `Repo`, ports, or adapters. Inside the
 domain, `Members`, `Ledger`, `Identity`, `Partners`, `Health`, and
 `Infrastructure` are boundaries too: `Members` depends on `Ledger`, `Partners`,
-and `Infrastructure`, `Ledger`, `Identity`, `Partners`, and `Health` only on
+and `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure`
+to onboard a partner (D51), `Ledger`, `Identity`, and `Health` only on
 `Infrastructure`, `Identity` exports its `User` and `UserToken` entities,
 `Ledger` its `Program`, `Wallet`, and `Discrepancy`, `Members` its `Member` and
 `Enrolment`, `Partners` its `Partner`, and `Infrastructure` exports `Repo`,
@@ -426,15 +430,18 @@ sequenceDiagram
 ### Operator views
 
 Since step 7.10 operators see every partner and member at
-`/api/v1/operator/*` (D49). The `operator` pipeline runs `Auth`, without API
-keys, then `RequireOperator`, which answers `403` `operator_required` to a user
-who is not an operator; an API key answers `403` `api_key_not_allowed` and
-missing credentials `401`. Each controller composes the facades, which read
-through ports of their own, separate from the partner-scoped ones.
+`/api/v1/operator/*` (D49), and since step 7.13 they onboard a partner with
+`POST /api/v1/operator/partners` (D51). The `operator` pipeline runs `Auth`,
+without API keys, then `RequireOperator`, which answers `403`
+`operator_required` to a user who is not an operator; an API key answers `403`
+`api_key_not_allowed` and missing credentials `401`. Each controller composes
+the facades, which read through ports of their own, separate from the
+partner-scoped ones.
 
 | Route | Facades | Document |
 | --- | --- | --- |
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
+| `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
 | `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included |
 
 ```mermaid
@@ -458,6 +465,33 @@ sequenceDiagram
   and `WalletOverview` serve only these views, and the Ecto stores implement
   them next to the partner-scoped ports, so a partner's routes cannot reach
   the unscoped queries (D46, D49).
+- **Onboarding.** `Partners.onboard/2` runs `OnboardPartner`: in one
+  transaction it registers the partner, creates its first program through
+  `Ledger.create_program/2`, and, given `userEmail`, registers the partner
+  user through `Identity.register_user/1`; after the commit it calls
+  `Identity.invite_user/2`, which emails a link valid once for 7 days. A
+  rejected part rolls back the others, and `422` names the attribute, such
+  as `taken` at `/data/attributes/currency` (D51).
+
+```mermaid
+sequenceDiagram
+  participant C as Operator client
+  participant T as Operator.Partners.Controller
+  participant Pa as Partners
+  participant L as Ledger
+  participant I as Identity
+  C->>T: POST /api/v1/operator/partners
+  T->>Pa: onboard(name, programName, currency, userEmail)
+  rect rgb(240, 240, 240)
+    Pa->>Pa: register the partner
+    Pa->>L: create_program(partner, program)
+    Pa->>I: register_user(email, partner)
+  end
+  Pa->>I: invite_user(user, partner name), after the commit
+  I-->>I: store the invitation token, email the link
+  T-->>C: 201 partners, program included, Location
+```
+
 - **Lookups per page.** A page of partners costs one query each for the
   partners, their programs, and their enrolment counts; a page of members one
   for the members with their enrolments, one for their wallets and accounts,
@@ -555,11 +589,11 @@ apps/loyalty_engine/lib/loyalty_engine/
   partners.ex                 # facade: register/1, fetch_partner/1,
                               # demo_partner_id/0 (D45); for the operator
                               # (D49): list_partners/1,
-                              # list_partners_by_ids/1
+                              # list_partners_by_ids/1, onboard/2 (D51)
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
     use_cases/                # register_partner.ex, fetch_partner.ex,
-                              # list_partners.ex
+                              # list_partners.ex, onboard_partner.ex
     ports/                    # partner_registrar, partner_fetcher,
                               # partner_catalog
     adapters/ecto/            # PartnerStore, implements the three ports
@@ -817,11 +851,12 @@ sequenceDiagram
 - **Domain.** `LoyaltyEngine.Identity` owns `User`, with its email, unique
   without regard to case, and its `operator` flag, and `UserToken`, which
   stores the SHA-256 hash of each secret with its context: a sign-in link,
-  valid once for 15 minutes; a session, valid for 60 days; or a named
+  valid once for 15 minutes; an invitation, valid once for 7 days (D51); a
+  session, valid for 60 days; or a named
   personal token, valid until revoked. Its ports follow their clients
   (D38): `UserRegistrar` and `UserFinder`, implemented by
   `Adapters.Ecto.UserStore`; one port per kind of token,
-  `SignInLinkStorer` for `RequestSignInLink` and `SignIn`, `SessionStorer`
+  `SignInLinkStorer` for `RequestSignInLink`, `InviteUser`, and `SignIn`, `SessionStorer`
   for `SignIn` and `Authenticate`, and `PersonalTokenStorer` for
   `ManagePersonalTokens` and `Authenticate`, implemented by the Ecto
   `SignInLinkStore`, `SessionStore`, and `PersonalTokenStore`, which share
@@ -836,7 +871,9 @@ sequenceDiagram
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
-  NAME --currency CODE` creates the partner first, with its first program.
+  NAME --currency CODE [--user EMAIL]` creates the partner first, with its
+  first program and partner user. An operator onboards one from the API too,
+  which invites the user by email (D51).
 - **`LoyaltyEngineApi.Auth`.** The plug of the `authenticated` pipeline reads
   `Authorization: Bearer` first and the cookie otherwise, and answers `401`
   with `WWW-Authenticate: Bearer` when neither authenticates; an invalid

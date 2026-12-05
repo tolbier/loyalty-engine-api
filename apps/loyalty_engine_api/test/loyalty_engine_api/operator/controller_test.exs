@@ -3,19 +3,25 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
   @moduletag :http
 
+  import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.SignInLinkSenderMock
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Partners
 
   @media_type "application/vnd.api+json"
+
+  setup :verify_on_exit!
 
   setup do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
           Identity.Adapters.Ecto.PersonalTokenStore,
           Identity.Adapters.Ecto.ApiKeyStore,
+          Identity.Adapters.Ecto.SignInLinkStore,
+          Identity.Adapters.Ecto.SessionStore,
           Partners.Adapters.Ecto.PartnerStore,
           Ledger.Adapters.Ecto.ProgramStore,
           Ledger.Adapters.Ecto.WalletStore,
@@ -164,6 +170,88 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
       assert %{"data" => %{"id" => ^member_id, "attributes" => %{"enrolments" => [_, _]}}} = body
       assert conn |> get(~p"/api/v1/operator/members/not-a-uuid") |> json_response(404)
+    end
+  end
+
+  describe "POST /api/v1/operator/partners" do
+    defp onboard(conn, attributes) do
+      conn
+      |> put_req_header("content-type", @media_type)
+      |> post(
+        ~p"/api/v1/operator/partners",
+        Jason.encode!(%{"data" => %{"type" => "partners", "attributes" => attributes}})
+      )
+    end
+
+    @onboarding %{
+      "name" => "Globex",
+      "programName" => "Globex Miles",
+      "currency" => "GLOB",
+      "userEmail" => "hank@globex.com"
+    }
+
+    test "[RM_7_13] is for operators only", %{conn: conn} = context do
+      %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
+
+      assert conn |> onboard(@onboarding) |> json_response(401)
+      assert key_conn |> onboard(@onboarding) |> json_response(403)
+      assert user_conn |> onboard(@onboarding) |> json_response(403)
+    end
+
+    test "[RM_7_13] onboards a partner with its first program and user, who is invited",
+         context do
+      %{conn: conn} = sign_in_operator(context)
+      test = self()
+
+      expect(SignInLinkSenderMock, :deliver_invitation, fn to, link, partner ->
+        send(test, {:invitation, to, link, partner})
+        :ok
+      end)
+
+      conn = onboard(conn, @onboarding)
+      body = json_response(conn, 201, @media_type)
+
+      assert %{
+               "data" => %{
+                 "id" => id,
+                 "type" => "partners",
+                 "attributes" => %{"name" => "Globex", "memberCount" => 0}
+               },
+               "included" => [
+                 %{"attributes" => %{"name" => "Globex Miles", "currency" => "GLOB"}}
+               ]
+             } = body
+
+      assert get_resp_header(conn, "location") == ["/api/v1/operator/partners/#{id}"]
+
+      assert_received {:invitation, "hank@globex.com", "https://app.test/sign-in#token=" <> token,
+                       "Globex"}
+
+      assert {:ok, %{user: %{partner_id: ^id}}} = Identity.sign_in(token)
+    end
+
+    test "[RM_7_13] rejects invalid and taken values, and creates nothing", context do
+      %{conn: conn} = sign_in_operator(context)
+      expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
+      {:ok, _user} = Identity.register_user(%{email: "taken@example.com"})
+
+      assert %{"errors" => [%{"source" => %{"pointer" => "/data/attributes/name"}}]} =
+               conn |> onboard(%{@onboarding | "name" => ""}) |> json_response(422, @media_type)
+
+      for {attribute, taken} <- [
+            {"name", "Acme"},
+            {"currency", "ACME"},
+            {"userEmail", "taken@example.com"}
+          ] do
+        body =
+          conn |> onboard(%{@onboarding | attribute => taken}) |> json_response(422, @media_type)
+
+        pointer = "/data/attributes/" <> attribute
+        assert %{"errors" => [%{"code" => "taken", "source" => %{"pointer" => ^pointer}}]} = body
+      end
+
+      assert %{"meta" => %{"total" => 2}} =
+               conn |> get(~p"/api/v1/operator/partners") |> json_response(200, @media_type)
     end
   end
 
