@@ -261,6 +261,9 @@ separate sign-in of each client planned in step 6.1.
 - [ ] **7.11** Summarize a partner's activity for its dashboard: members,
   points earned, redeemed, and outstanding per program, and the latest
   transactions, at one endpoint scoped to the partner.
+- [x] **7.12** Install `libsctp1` in the release image, so `eval` and `rpc`
+  commands on Fly.io stop warning that `libsctp.so.1` is missing, and add a
+  fake members seed and the local and production setup guides.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an

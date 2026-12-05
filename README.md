@@ -11,13 +11,15 @@ planned structure, [the data model](docs/DATA_MODEL.md) for the tables and
 invariants, [the use cases](docs/USE_CASES.md) for the domain operations and
 their order, [the ledger walkthrough](docs/LEDGER_WALKTHROUGH.md) for how each
 one changes the tables, [the design decisions](docs/DECISIONS.md) for their
-reasons, and [the deployment](docs/DEPLOYMENT.md) for the planned demo on
-Fly.io. The behavior below describes the intended result. Today the API
-exposes the readiness health endpoint, the member and wallet endpoints, and
-the ledger actions: create a member with their wallet, list and fetch members,
-list a member's wallets, fetch a wallet with its balance per program, earn,
-redeem, and reverse points, fetch a transaction, and list a wallet's
-transaction history.
+reasons, [the deployment](docs/DEPLOYMENT.md) for the planned demo on Fly.io,
+[the local setup](docs/SETUP_LOCAL.md) for running the API and the web client
+from scratch and resetting the database, and [the production
+setup](docs/SETUP_PROD.md) for operating the deployed demo. The behavior
+below describes the intended result. Today the API exposes the readiness
+health endpoint, the member and wallet endpoints, and the ledger actions:
+create a member with their wallet, list and fetch members, list a member's
+wallets, fetch a wallet with its balance per program, earn, redeem, and
+reverse points, fetch a transaction, and list a wallet's transaction history.
 
 ## How it works
 

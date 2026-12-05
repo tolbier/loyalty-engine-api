@@ -8,12 +8,23 @@ defmodule LoyaltyEngine.Release do
   An operator creates the first user, who can then sign in (D42):
 
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@example.com", operator: true)'
+
+  A demo fills the members list with fake members and their wallets:
+
+      bin/loyalty_engine_api eval "LoyaltyEngine.Release.seed_members(100)"
   """
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Members
 
   @app :loyalty_engine
+
+  @first_names ~w(Ada Grace Alan Barbara Edsger Margaret Donald Frances John Radia)
+  @last_names ~w(Lovelace Hopper Turing Liskov Dijkstra Hamilton Knuth Allen Backus Perlman)
+
+  @typedoc "How many fake members a seed created, and how many already existed."
+  @type seed_result :: %{created: non_neg_integer(), existing: non_neg_integer()}
 
   @doc "Runs the pending migrations of the repository and returns their versions."
   @spec migrate() :: [non_neg_integer()]
@@ -61,5 +72,48 @@ defmodule LoyaltyEngine.Release do
          "Invalid user: " <>
            Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)}
     end
+  end
+
+  @doc """
+  Registers fake members with their wallets from a release, with the
+  repository started only for it, and prints the result.
+  """
+  @spec seed_members(pos_integer()) :: :ok
+  def seed_members(count) do
+    Application.load(@app)
+
+    {:ok, result, _apps} =
+      Ecto.Migrator.with_repo(Repo, fn _repo -> register_fake_members(count) end)
+
+    IO.puts(describe_seed(result))
+  end
+
+  @doc """
+  Registers `count` fake members with their wallets, numbered from 1, with
+  emails such as `member-001@example.com`. A member whose email exists is
+  left as it is, so running it again creates only the missing ones. Used by
+  `seed_members/1` and the Mix task.
+  """
+  @spec register_fake_members(pos_integer()) :: seed_result()
+  def register_fake_members(count) when is_integer(count) and count > 0 do
+    Enum.reduce(1..count, %{created: 0, existing: 0}, fn number, totals ->
+      case Members.register(fake_member(number)) do
+        {:ok, _registered} -> Map.update!(totals, :created, &(&1 + 1))
+        {:error, :email_taken} -> Map.update!(totals, :existing, &(&1 + 1))
+      end
+    end)
+  end
+
+  @doc "Describes the result of a seed for a person."
+  @spec describe_seed(seed_result()) :: String.t()
+  def describe_seed(%{created: created, existing: existing}),
+    do: "Created #{created} fake members; #{existing} already existed"
+
+  defp fake_member(number) do
+    first = Enum.at(@first_names, rem(number - 1, length(@first_names)))
+    last = Enum.at(@last_names, rem(div(number - 1, length(@first_names)), length(@last_names)))
+    suffix = number |> Integer.to_string() |> String.pad_leading(3, "0")
+
+    %{name: "#{first} #{last} #{suffix}", email: "member-#{suffix}@example.com"}
   end
 end
