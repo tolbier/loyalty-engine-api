@@ -293,6 +293,9 @@ separate sign-in of each client planned in step 6.1.
   discrepancies from the API.
 - [ ] **7.21** Keep an audit log of the operators' and partner users' actions,
   who did what for which partner and when, and let operators read it.
+- [ ] **7.22** Require operators to name the partner they act for: a partner
+  route without `X-Partner-Id` answers `400` `partner_required` to an
+  operator, instead of acting for the demo partner (D52).
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
