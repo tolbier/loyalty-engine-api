@@ -33,7 +33,7 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
     {:ok, %{secret: key}} = Identity.create_api_key(user, %{name: "tests"})
 
-    %{wallet_id: wallet_id} =
+    %{member_id: member_id, wallet_id: wallet_id} =
       enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
 
     earn = fn amount, key ->
@@ -69,7 +69,12 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     # Another partner's activity, which Acme must not see.
     enrol_member!(%{name: "Lin", email: "lin@example.com"})
 
-    %{acme: acme, conn: put_req_header(conn, "authorization", "Bearer " <> key)}
+    %{
+      acme: acme,
+      member_id: member_id,
+      wallet_id: wallet_id,
+      conn: put_req_header(conn, "authorization", "Bearer " <> key)
+    }
   end
 
   describe "GET /api/v1/activity" do
@@ -116,6 +121,25 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     test "[RM_7_11] rejects query parameters and requests without credentials", %{conn: conn} do
       assert conn |> get(~p"/api/v1/activity?page[size]=5") |> response(400)
       assert build_conn() |> get(~p"/api/v1/activity") |> response(401)
+    end
+
+    test "[RM_7_16] includes each touched wallet once, leading to its member", %{
+      conn: conn,
+      member_id: member_id,
+      wallet_id: wallet_id
+    } do
+      body = conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
+
+      assert [wallet] = for(%{"type" => "wallets"} = w <- body["included"], do: w)
+      assert %{"id" => ^wallet_id} = wallet
+
+      assert wallet["relationships"]["member"]["data"] == %{
+               "type" => "members",
+               "id" => member_id
+             }
+
+      account_ids = for %{"type" => "accounts", "id" => id} <- body["included"], do: id
+      assert Enum.map(wallet["relationships"]["accounts"]["data"], & &1["id"]) == account_ids
     end
   end
 

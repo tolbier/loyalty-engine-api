@@ -2380,7 +2380,7 @@ transactions keep the step small; activity per partner is step 7.11.
 
 ## D50. Summarize a partner's activity with net totals per program
 
-**Status.** Accepted in step 7.11.
+**Status.** Accepted in step 7.11; amended in step 7.16.
 
 **Context.** The web client's dashboard could show only the number of
 members: the API exposed no points totals, and summing each wallet's history
@@ -2392,7 +2392,10 @@ in the browser does not scale.
   answers one `activities` resource with the partner's id: `memberCount`,
   `programs` with `name`, `currency`, `earned`, `redeemed`, and
   `outstanding`, and the relationship `latestTransactions`, whose
-  transactions and member accounts are included.
+  transactions and member accounts are included. Since step 7.16 the
+  accounts' wallets are included too, once each, with their `member` and the
+  touched `accounts`, so a client links a transaction to its member without a
+  request per wallet.
 - **Net of reversals.** `earned` and `redeemed` are the sums of the entries
   of the program's issuance and redemption accounts, so reversals subtract;
   `outstanding` is the sum of the member balances.

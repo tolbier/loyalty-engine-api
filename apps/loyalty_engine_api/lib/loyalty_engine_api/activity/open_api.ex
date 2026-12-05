@@ -47,9 +47,10 @@ defmodule LoyaltyEngineApi.Activity.OpenApi do
 
     alias LoyaltyEngineApi.Accounts.OpenApi.Account
     alias LoyaltyEngineApi.Transactions.OpenApi.Transaction
+    alias LoyaltyEngineApi.Wallets.OpenApi.Wallet
     alias OpenApiSpex.Schema
 
-    OpenApiSpex.schema(%Schema{title: "ActivityIncluded", oneOf: [Transaction, Account]},
+    OpenApiSpex.schema(%Schema{title: "ActivityIncluded", oneOf: [Transaction, Account, Wallet]},
       struct?: false
     )
   end

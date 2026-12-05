@@ -344,7 +344,9 @@ flowchart LR
   a reversal subtracts from what it reverses; `outstanding` is the sum of its
   member balances, and `earned - redeemed = outstanding`.
 - **Latest transactions** are included with the member accounts they touch,
-  rendered as in the transaction endpoints; a wallet's history has the rest.
+  rendered as in the transaction endpoints, and since step 7.16 with those
+  accounts' wallets, once each, whose `member` relationship names the member;
+  a wallet's history has the rest.
 - **Scope.** Only the partner's programs and the transactions with an entry
   in them count, as for every partner route (D45).
 
