@@ -46,6 +46,19 @@ fly logs
 The health check returns `200` when the database answers. The machine stops
 when idle, so the first request afterwards takes a few seconds while it starts.
 
+`fly ssh console` needs a started machine and does not start one: with the
+machine stopped, it fails with `app loyalty-engine-api has no started VMs`.
+Before the `fly ssh` commands below, wake it with a request, or start it, and
+wait until `fly status` shows it `started`:
+
+```bash
+curl -s https://api.loyalty-engine.tolbier.com/api/health
+fly machine start   # alternative: pick the machine when asked
+```
+
+The machine stops again after a few idle minutes, so wake it again before a
+later command.
+
 ## Users
 
 Nobody signs up. Create a user, who then signs in with a link sent to that
