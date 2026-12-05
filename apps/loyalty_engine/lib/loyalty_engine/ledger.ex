@@ -17,6 +17,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Ledger.UseCases.Activity.SummarizeActivity
   alias LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction
@@ -159,6 +160,14 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec list_programs(partner_id(), term()) :: {:ok, program_listing()} | {:error, :invalid_page}
   defdelegate list_programs(partner_id, page_attrs), to: ListPrograms, as: :call
+
+  @doc """
+  Summarizes the partner's activity for its dashboard (D50): the net points
+  earned, redeemed, and outstanding of each program, and the 10 latest
+  transactions, newest first.
+  """
+  @spec summarize_activity(partner_id()) :: SummarizeActivity.summary()
+  defdelegate summarize_activity(partner_id), to: SummarizeActivity, as: :call
 
   @doc "The programs of each given partner, `[]` for one without any, for the operator (D49)."
   @spec list_programs_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Program.t()]}

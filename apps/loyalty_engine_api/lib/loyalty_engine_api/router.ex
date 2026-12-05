@@ -36,6 +36,7 @@ defmodule LoyaltyEngineApi.Router do
   scope "/api/v1", LoyaltyEngineApi do
     pipe_through [:api, :partner_scoped]
 
+    get "/activity", Activity.Controller, :show
     get "/programs", Programs.Controller, :index
     resources "/members", Members.Controller, only: [:index, :show, :create]
     get "/members/:member_id/wallets", Wallets.Controller, :index

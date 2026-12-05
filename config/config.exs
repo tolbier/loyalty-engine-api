@@ -36,6 +36,7 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   transaction_reverser: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
   transaction_fetcher: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
   transaction_lister: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  activity_summarizer: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
   ledger_reconciler: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
 
 config :loyalty_engine, LoyaltyEngine.Identity,

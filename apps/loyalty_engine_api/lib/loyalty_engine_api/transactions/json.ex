@@ -30,7 +30,9 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
     %{data: resource(transaction), included: included(transaction)}
   end
 
-  defp included(transaction) do
+  @doc "The member accounts of a transaction, to include in a document."
+  @spec included(transaction()) :: [map()]
+  def included(transaction) do
     Enum.map(member_accounts(transaction), &Accounts.JSON.resource(&1, &1.wallet.public_id))
   end
 
@@ -57,7 +59,9 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
   @spec path(String.t()) :: String.t()
   def path(public_id), do: ~p"/api/v1/transactions/#{public_id}"
 
-  defp resource(transaction) do
+  @doc "The JSON:API resource of a transaction."
+  @spec resource(transaction()) :: map()
+  def resource(transaction) do
     %{
       type: "transactions",
       id: transaction.public_id,

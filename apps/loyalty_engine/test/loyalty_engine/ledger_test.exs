@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.LedgerTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.ActivitySummarizerMock
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.LedgerReconcilerMock
   alias LoyaltyEngine.Ledger.MovementRequest
@@ -331,5 +332,18 @@ defmodule LoyaltyEngine.LedgerTest do
 
       assert Ledger.list_wallets_in_every_program([ada, lin]) == %{ada => [wallet], lin => []}
     end
+  end
+
+  test "[RM_7_11] summarizes the partner's activity with its 10 latest transactions" do
+    partner = Ecto.UUID.generate()
+    totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
+    transaction = %Transaction{type: :earn}
+    expect(ActivitySummarizerMock, :totals_by_program, fn ^partner -> totals end)
+    expect(ActivitySummarizerMock, :latest_transactions, fn ^partner, 10 -> [transaction] end)
+
+    assert Ledger.summarize_activity(partner) == %{
+             programs: totals,
+             latest_transactions: [transaction]
+           }
   end
 end
