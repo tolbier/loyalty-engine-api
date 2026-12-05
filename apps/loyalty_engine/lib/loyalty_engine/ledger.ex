@@ -20,6 +20,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Overview.BrowseLedger
   alias LoyaltyEngine.Ledger.UseCases.Programs.CreateProgram
   alias LoyaltyEngine.Ledger.UseCases.Programs.ListPrograms
   alias LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger
@@ -158,4 +159,16 @@ defmodule LoyaltyEngine.Ledger do
   """
   @spec list_programs(partner_id(), term()) :: {:ok, program_listing()} | {:error, :invalid_page}
   defdelegate list_programs(partner_id, page_attrs), to: ListPrograms, as: :call
+
+  @doc "The programs of each given partner, `[]` for one without any, for the operator (D49)."
+  @spec list_programs_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Program.t()]}
+  defdelegate list_programs_by_partners(partner_ids), to: BrowseLedger, as: :programs_by_partners
+
+  @doc """
+  The wallets of each given member with the accounts of every partner's
+  programs, `[]` for a member without any, for the operator (D49).
+  """
+  @spec list_wallets_in_every_program([Wallet.member_id()]) ::
+          %{Wallet.member_id() => [Wallet.t()]}
+  defdelegate list_wallets_in_every_program(member_ids), to: BrowseLedger, as: :wallets_by_members
 end

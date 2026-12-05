@@ -23,8 +23,10 @@ per program, earn, redeem, and reverse points, fetch a transaction, list a
 wallet's transaction history, and list the partner's programs. Every ledger
 operation acts for one partner: a signed-in partner user's, an API key's, which
 a partner user creates and revokes for the partner's systems (D47), or the demo
-partner for operators until their own views exist (D45). Every endpoint except
-the health check, the API reference, and sign-in requires credentials (D48).
+partner for operators (D45). Operators also see every partner and every member
+with their balances across programs at `/api/v1/operator/*` (D49). Every
+endpoint except the health check, the API reference, and sign-in requires
+credentials (D48).
 
 ## How it works
 

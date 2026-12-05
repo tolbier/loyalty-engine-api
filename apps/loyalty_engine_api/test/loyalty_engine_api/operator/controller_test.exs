@@ -1,0 +1,176 @@
+defmodule LoyaltyEngineApi.Operator.ControllerTest do
+  use LoyaltyEngineApi.ConnCase, async: true
+
+  @moduletag :http
+
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Partners
+
+  @media_type "application/vnd.api+json"
+
+  setup do
+    for store <- [
+          Identity.Adapters.Ecto.UserStore,
+          Identity.Adapters.Ecto.PersonalTokenStore,
+          Identity.Adapters.Ecto.ApiKeyStore,
+          Partners.Adapters.Ecto.PartnerStore,
+          Ledger.Adapters.Ecto.ProgramStore,
+          Ledger.Adapters.Ecto.WalletStore,
+          Ledger.Adapters.Ecto.LedgerStore,
+          LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+          LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
+        ],
+        do: stub_with_adapter(store)
+
+    {:ok, acme} = Partners.register(%{name: "Acme"})
+
+    {:ok, _program} =
+      Ledger.create_program(acme.public_id, %{name: "Acme Points", currency: "ACME"})
+
+    attrs = %{name: "Ada", email: "ada@example.com"}
+
+    %{member_id: member_id, wallet_id: wallet_id} =
+      enrol_member!(Map.put(attrs, :customer_reference, "A-1"), acme.public_id)
+
+    enrol_member!(Map.put(attrs, :customer_reference, "D-1"))
+
+    {:ok, _earned} =
+      Ledger.earn_points(acme.public_id, %{
+        wallet_id: wallet_id,
+        currency: "ACME",
+        amount: 30,
+        idempotency_key: "operator-test"
+      })
+
+    %{acme: acme, member_id: member_id}
+  end
+
+  defp partner_user(%{conn: conn, acme: acme}) do
+    {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    {:ok, %{secret: key}} = Identity.create_api_key(user, %{name: "tests"})
+
+    %{
+      user_conn: put_req_header(conn, "authorization", "Bearer " <> secret),
+      key_conn: put_req_header(conn, "authorization", "Bearer " <> key)
+    }
+  end
+
+  @routes [
+    "/api/v1/operator/partners",
+    "/api/v1/operator/partners/00000000-0000-4000-8000-000000000001",
+    "/api/v1/operator/members",
+    "/api/v1/operator/members/00000000-0000-4000-8000-000000000001"
+  ]
+
+  describe "the operator role" do
+    setup :partner_user
+
+    test "[RM_7_10] is required: no credentials get 401, an API key or a partner user 403", %{
+      conn: conn,
+      user_conn: user_conn,
+      key_conn: key_conn
+    } do
+      for route <- @routes do
+        assert %{"errors" => [%{"status" => "401"}]} = conn |> get(route) |> json_response(401)
+
+        assert %{"errors" => [%{"code" => "api_key_not_allowed"}]} =
+                 key_conn |> get(route) |> json_response(403)
+
+        assert %{"errors" => [%{"code" => "operator_required"}]} =
+                 user_conn |> get(route) |> json_response(403)
+      end
+    end
+  end
+
+  describe "GET /api/v1/operator/partners" do
+    setup :sign_in_operator
+
+    test "[RM_7_10] lists every partner with its programs and number of members", %{
+      conn: conn,
+      acme: acme
+    } do
+      conn = get(conn, ~p"/api/v1/operator/partners")
+      body = conn |> json_response(200, @media_type)
+
+      assert %{"meta" => %{"total" => 2}} = body
+      acme_id = acme.public_id
+      [demo, acme_resource] = body["data"]
+
+      assert demo["id"] == Partners.demo_partner_id()
+      assert demo["attributes"]["memberCount"] == 1
+
+      assert %{
+               "type" => "partners",
+               "id" => ^acme_id,
+               "attributes" => %{"name" => "Acme", "memberCount" => 1},
+               "relationships" => %{"programs" => %{"data" => [%{"type" => "programs"}]}}
+             } = acme_resource
+
+      assert "ACME" in Enum.map(body["included"], & &1["attributes"]["currency"])
+    end
+
+    test "[RM_7_10] fetches one partner, and an unknown one is not found", %{
+      conn: conn,
+      acme: acme
+    } do
+      body =
+        conn
+        |> get(~p"/api/v1/operator/partners/#{acme.public_id}")
+        |> json_response(200, @media_type)
+
+      assert %{"data" => %{"attributes" => %{"name" => "Acme"}}, "included" => [%{"id" => _}]} =
+               body
+
+      assert conn
+             |> get(~p"/api/v1/operator/partners/#{Ecto.UUID.generate()}")
+             |> json_response(404)
+
+      assert conn |> get(~p"/api/v1/operator/partners?page[size]=0") |> json_response(400)
+    end
+  end
+
+  describe "GET /api/v1/operator/members" do
+    setup :sign_in_operator
+
+    test "[RM_7_10] lists every member with every enrolment and their balances in every program",
+         %{conn: conn, member_id: member_id} do
+      conn = get(conn, ~p"/api/v1/operator/members")
+      body = conn |> json_response(200, @media_type)
+
+      assert %{"meta" => %{"total" => 1}, "data" => [member]} = body
+      assert %{"id" => ^member_id, "attributes" => %{"email" => "ada@example.com"}} = member
+
+      assert member["attributes"]["enrolments"]
+             |> Enum.map(&{&1["partnerName"], &1["customerReference"]})
+             |> Enum.sort() == [{"Acme", "A-1"}, {"Demo partner", "D-1"}]
+
+      balances =
+        for %{"type" => "accounts", "attributes" => attributes} <- body["included"],
+            do: {attributes["currency"], attributes["balance"]}
+
+      assert balances == [{"ACME", 30}]
+    end
+
+    test "[RM_7_10] fetches one member, and an unknown one is not found", %{
+      conn: conn,
+      member_id: member_id
+    } do
+      body =
+        conn |> get(~p"/api/v1/operator/members/#{member_id}") |> json_response(200, @media_type)
+
+      assert %{"data" => %{"id" => ^member_id, "attributes" => %{"enrolments" => [_, _]}}} = body
+      assert conn |> get(~p"/api/v1/operator/members/not-a-uuid") |> json_response(404)
+    end
+  end
+
+  defp json_response(conn, status, media_type) do
+    assert conn.status == status
+    assert_documented(conn)
+    assert get_resp_header(conn, "content-type") == [media_type]
+    Jason.decode!(conn.resp_body)
+  end
+end

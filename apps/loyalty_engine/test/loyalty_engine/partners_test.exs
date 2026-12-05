@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.PartnersTest do
 
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Partner
+  alias LoyaltyEngine.Partners.PartnerCatalogMock
   alias LoyaltyEngine.Partners.PartnerFetcherMock
   alias LoyaltyEngine.Partners.PartnerRegistrarMock
 
@@ -44,5 +45,28 @@ defmodule LoyaltyEngine.PartnersTest do
 
   test "[RM_7_6] names the demo partner that owns the demo program" do
     assert {:ok, _uuid} = Ecto.UUID.cast(Partners.demo_partner_id())
+  end
+
+  describe "the operator's views of partners" do
+    test "[RM_7_10] lists every partner of a valid page and rejects an invalid one" do
+      partner = %Partner{public_id: Ecto.UUID.generate(), name: "Acme"}
+
+      expect(PartnerCatalogMock, :list, fn %{number: 2, size: 5} ->
+        %{entries: [partner], total: 6}
+      end)
+
+      assert {:ok, %{entries: [^partner], total: 6, page: %{number: 2}}} =
+               Partners.list_partners(%{number: 2, size: 5})
+
+      assert Partners.list_partners(%{number: 0}) == {:error, :invalid_page}
+    end
+
+    test "[RM_7_10] finds the partners of some ids, by id, skipping ids that are not UUIDs" do
+      id = Ecto.UUID.generate()
+      partner = %Partner{public_id: id, name: "Acme"}
+      expect(PartnerCatalogMock, :list_by_ids, fn [^id] -> [partner] end)
+
+      assert Partners.list_partners_by_ids([id, "42", id]) == %{id => partner}
+    end
   end
 end

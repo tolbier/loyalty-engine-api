@@ -1,0 +1,125 @@
+# BrowsePartners and BrowseMembers: GET /api/v1/operator/partners,
+# /api/v1/operator/partners/:id, /api/v1/operator/members, and
+# /api/v1/operator/members/:id, the operator's views of every partner and
+# every member with their balances in every program (D49). Run with httpyac
+# from top to bottom against the local or requests environment, which
+# sign_in.http describes: it signs in as the operator through the development
+# mailbox, once, since at most 5 links per hour go to one email.
+
+### Setup: enrol a customer of the API key's partner
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"customerReference": "OP-{{$timestamp}}", "name": "Ada", "email": "operator-{{$timestamp}}@example.com"}}}
+
+?? status == 201
+
+### Setup: request a link for the operator
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "requests@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("requests@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: sign in
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### List every partner
+# Expected: 200 with each partner's programs and number of members.
+# @name partners
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/partners
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.some((p) => p.attributes.name === "Demo partner") == true
+
+### Fetch one partner
+# Expected: 200 with the partner and its programs included.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/partners/{{partners.data[0].id}}
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.type == partners
+
+### Fetch an unknown partner
+# Expected: 404 not_found.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/partners/00000000-0000-4000-8000-0000000000ff
+Cookie: le_session={{session}}
+
+?? status == 404
+
+### List every partner with a partner's API key
+# Expected: 403 api_key_not_allowed: only an operator's credentials see every partner.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/partners
+Authorization: Bearer {{apiKey}}
+
+?? status == 403
+
+### List every partner without credentials
+# Expected: 401 unauthenticated.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/partners
+
+?? status == 401
+
+### List every member
+# Expected: 200 with each member's enrolments, wallets, and accounts.
+# @name members
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?page[size]=100
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.meta.total >= 1
+
+### Fetch one member
+# Expected: 200 with the member's enrolments and their partner's name.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members/{{members.data[0].id}}
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.enrolments.length >= 1
+
+### Fetch a member with an id that is not a UUID
+# Expected: 404 not_found.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members/42
+Cookie: le_session={{session}}
+
+?? status == 404
+
+### List every member with a page size of 0
+# Expected: 400 bad_request.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?page[size]=0
+Cookie: le_session={{session}}
+
+?? status == 400

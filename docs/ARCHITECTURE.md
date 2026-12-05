@@ -381,8 +381,8 @@ sequenceDiagram
 ```
 
 - **Who acts.** An API key and a partner user act for their partner. A user
-  of no partner, such as an operator, acts for the demo partner until step
-  7.10 gives operators their own views (D48).
+  of no partner, such as an operator, acts for the demo partner on these
+  routes (D48); the operator's own views see every partner (D49).
 - **Credentials are required.** Since step 7.9 a request without credentials,
   or with an invalid bearer token or session, answers `401` with
   `WWW-Authenticate: Bearer`, and a write with the session cookie needs its
@@ -395,6 +395,46 @@ sequenceDiagram
   programs, and its history only their transactions.
 - **Responses** of these routes are `no-store`, since they depend on who asks.
 
+### Operator views
+
+Since step 7.10 operators see every partner and member at
+`/api/v1/operator/*` (D49). The `operator` pipeline runs `Auth`, without API
+keys, then `RequireOperator`, which answers `403` `operator_required` to a user
+who is not an operator; an API key answers `403` `api_key_not_allowed` and
+missing credentials `401`. Each controller composes the facades, which read
+through ports of their own, separate from the partner-scoped ones.
+
+| Route | Facades | Document |
+| --- | --- | --- |
+| `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
+| `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included |
+
+```mermaid
+sequenceDiagram
+  participant C as Operator client
+  participant P as Auth and RequireOperator
+  participant T as Operator.Members.Controller
+  participant M as Members
+  participant L as Ledger
+  participant Pa as Partners
+  C->>P: GET /api/v1/operator/members
+  P-->>C: 401 without credentials, 403 for an API key or another role
+  P->>T: current_user, an operator
+  T->>M: list_all_members(page), each with every enrolment
+  T->>L: list_wallets_in_every_program(member_ids)
+  T->>Pa: list_partners_by_ids(enrolment partner_ids)
+  T-->>C: members with enrolments named by partner, wallets and accounts included
+```
+
+- **Ports per reader.** `PartnerCatalog`, `MemberCatalog`, `ProgramOverview`,
+  and `WalletOverview` serve only these views, and the Ecto stores implement
+  them next to the partner-scoped ports, so a partner's routes cannot reach
+  the unscoped queries (D46, D49).
+- **Lookups per page.** A page of partners costs one query each for the
+  partners, their programs, and their enrolment counts; a page of members one
+  for the members with their enrolments, one for their wallets and accounts,
+  and one for the partners' names.
+
 ### Members and Ledger contexts
 
 `LoyaltyEngine.Members` owns members and `LoyaltyEngine.Ledger` owns wallets
@@ -405,7 +445,10 @@ The tables and invariants are in [the data model](DATA_MODEL.md).
 ```text
 apps/loyalty_engine/lib/loyalty_engine/
   members.ex                  # facade, scoped by partner_id first (D46):
-                              # enrol/3, list_members/2, fetch_member/2
+                              # enrol/3, list_members/2, fetch_member/2;
+                              # for the operator (D49): list_all_members/1,
+                              # fetch_any_member/1,
+                              # count_enrolments_by_partners/1
   members/
     member.ex                 # global entity and Ecto schema: the email
     enrolment.ex              # a partner's customer and its rules
@@ -413,11 +456,14 @@ apps/loyalty_engine/lib/loyalty_engine/
       enrol_member.ex         # opens the transaction, then notifies
       list_members.ex
       fetch_member.ex
+      browse_members.ex       # the operator's views (D49)
     ports/
       member_enroller.ex      # for EnrolMember: link_member/1, enrol/2
       member_directory.ex     # for the readers: list/2, fetch/2
+      member_catalog.ex       # for BrowseMembers: list_all/1,
+                              # fetch_any/1, count_by_partners/1
       enrolment_notifier.ex   # for EnrolMember, by email
-    adapters/ecto/            # MemberStore, implements both store ports
+    adapters/ecto/            # MemberStore, implements the store ports
     adapters/swoosh/          # EnrolmentMailer, the notifier
   ledger.ex                   # facade: open_wallet/1, reconcile/0, and,
                               # scoped by partner_id first (D45),
@@ -425,7 +471,10 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # list_wallets_by_members/2, earn_points/2,
                               # redeem_points/2, reverse_transaction/2,
                               # fetch_transaction/2, list_transactions/3,
-                              # create_program/2, list_programs/2
+                              # create_program/2, list_programs/2;
+                              # for the operator (D49):
+                              # list_programs_by_partners/1,
+                              # list_wallets_in_every_program/1
   ledger/
     wallet.ex                 # entity and Ecto schema
     program.ex, account.ex    # ledger schemas (D24); a program has its
@@ -455,6 +504,8 @@ apps/loyalty_engine/lib/loyalty_engine/
         list_programs.ex      # of one partner
       reconciliation/
         reconcile_ledger.ex
+      overview/
+        browse_ledger.ex      # the operator's views (D49)
     ports/                    # the same capability folders
       wallets/                # wallet_opener, wallet_fetcher, wallet_lister
       movements/              # points_earner, points_redeemer,
@@ -462,16 +513,23 @@ apps/loyalty_engine/lib/loyalty_engine/
       transactions/           # transaction_fetcher, transaction_lister
       programs/               # program_creator, program_lister
       reconciliation/         # ledger_reconciler
-    adapters/ecto/            # WalletStore, implements the three wallet ports;
+      overview/               # program_overview, wallet_overview
+    adapters/ecto/            # WalletStore, implements the three wallet ports
+                              # and wallet_overview;
                               # LedgerStore, the six ledger ports;
                               # ProgramStore, the two program ports
+                              # and program_overview
   partners.ex                 # facade: register/1, fetch_partner/1,
-                              # demo_partner_id/0 (D45)
+                              # demo_partner_id/0 (D45); for the operator
+                              # (D49): list_partners/1,
+                              # list_partners_by_ids/1
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
-    use_cases/                # register_partner.ex, fetch_partner.ex
-    ports/                    # partner_registrar, partner_fetcher
-    adapters/ecto/            # PartnerStore, implements both ports
+    use_cases/                # register_partner.ex, fetch_partner.ex,
+                              # list_partners.ex
+    ports/                    # partner_registrar, partner_fetcher,
+                              # partner_catalog
+    adapters/ecto/            # PartnerStore, implements the three ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
 ```
@@ -699,7 +757,8 @@ token recognized by its `le_live_` prefix: on the partner's routes, the
 active key by its lookup id, compares the hash of the secret in constant
 time, records its use, and assigns `:current_api_key`; `PartnerScope` then
 acts for the key's partner. On the user's routes, a key answers `403`
-`api_key_not_allowed`, so keys never manage keys or users. A user of no
+`api_key_not_allowed`, so keys never manage keys or users nor reach the
+operator's views (D49). A user of no
 partner answers `403` `partner_user_required` on the key routes, and a
 revoked or unknown key `401`.
 
@@ -1068,8 +1127,9 @@ flowchart LR
   the session cookie with CSRF protection, and personal tokens exist since
   step 7.5, and partners, their programs and users, and the scope of the
   ledger to a partner since step 7.6 (D45). Enrolled customers, partner API
-  keys, and required credentials exist since steps 7.7 to 7.9 (D46 to D48);
-  the operator's views and onboarding of partners come next.
+  keys, and required credentials exist since steps 7.7 to 7.9 (D46 to D48),
+  and the operator's views of every partner and member since step 7.10
+  (D49); the onboarding of partners comes next.
 
 ```mermaid
 flowchart LR

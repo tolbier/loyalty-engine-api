@@ -204,4 +204,42 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
                {:error, :not_found}
     end
   end
+
+  describe "the catalog of every member" do
+    test "[RM_7_10] lists every member with their enrolments, one page at a time" do
+      acme = insert_partner!("Members Acme")
+      globex = insert_partner!("Members Globex")
+      enrol!(acme, "A-1", "ada@catalog.example")
+      enrol!(globex, "G-1", "ada@catalog.example")
+      enrol!(acme, "A-2", "grace@catalog.example")
+
+      assert %{entries: [ada], total: 2} = MemberStore.list_all(%Page{number: 1, size: 1})
+      assert ada.email == "ada@catalog.example"
+
+      assert ada.enrolments |> Enum.map(& &1.partner_id) |> Enum.sort() ==
+               Enum.sort([acme, globex])
+
+      assert %{entries: [%Member{email: "grace@catalog.example", enrolments: [_one]}]} =
+               MemberStore.list_all(%Page{number: 2, size: 1})
+    end
+
+    test "[RM_7_10] fetches any member with their enrolments, or not found" do
+      acme = insert_partner!("Fetch Acme")
+      %Enrolment{member: member} = enrol!(acme, "A-1", "lin@catalog.example")
+
+      assert {:ok, %Member{enrolments: [%Enrolment{customer_reference: "A-1"}]}} =
+               MemberStore.fetch_any(member.public_id)
+
+      assert MemberStore.fetch_any(Ecto.UUID.generate()) == {:error, :not_found}
+    end
+
+    test "[RM_7_10] counts the enrolments of some partners" do
+      acme = insert_partner!("Count Acme")
+      empty = insert_partner!("Count Empty")
+      enrol!(acme, "A-1", "one@catalog.example")
+      enrol!(acme, "A-2", "two@catalog.example")
+
+      assert MemberStore.count_by_partners([acme, empty]) == %{acme => 2}
+    end
+  end
 end

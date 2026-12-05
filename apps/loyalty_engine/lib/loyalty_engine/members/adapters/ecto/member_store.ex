@@ -1,14 +1,16 @@
 defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   @moduledoc """
   Ecto store of members and their enrolments, which implements the
-  `MemberEnroller` and `MemberDirectory` ports. It links a
+  `MemberEnroller`, `MemberDirectory`, and `MemberCatalog` ports. It links a
   member by email with an insert that does nothing on the unique email index,
   translates the enrolment indexes into errors, and reads a partner's members
-  only through its enrolments (D46).
+  only through its enrolments (D46); the operator reads every member with all
+  their enrolments (D49).
   """
 
   @behaviour LoyaltyEngine.Members.Ports.MemberEnroller
   @behaviour LoyaltyEngine.Members.Ports.MemberDirectory
+  @behaviour LoyaltyEngine.Members.Ports.MemberCatalog
 
   import Ecto.Query, only: [from: 2]
 
@@ -78,6 +80,47 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
       nil -> {:error, :not_found}
     end
   end
+
+  @impl true
+  @spec list_all(Page.t()) :: Page.result(Member.t())
+  def list_all(page) do
+    entries =
+      Repo.all(
+        from m in Member,
+          order_by: m.id,
+          limit: ^page.size,
+          offset: ^Page.offset(page),
+          preload: [enrolments: ^by_enrolment()]
+      )
+
+    %{entries: entries, total: Repo.aggregate(Member, :count)}
+  end
+
+  @impl true
+  @spec fetch_any(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
+  def fetch_any(member_id) do
+    query =
+      from m in Member, where: m.public_id == ^member_id, preload: [enrolments: ^by_enrolment()]
+
+    case Repo.one(query) do
+      %Member{} = member -> {:ok, member}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
+  @spec count_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => pos_integer()}
+  def count_by_partners(partner_ids) do
+    from(e in Enrolment,
+      where: e.partner_id in ^partner_ids,
+      group_by: e.partner_id,
+      select: {e.partner_id, count(e.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  defp by_enrolment, do: from(e in Enrolment, order_by: e.id)
 
   defp of_partner(partner_id), do: from(e in Enrolment, where: e.partner_id == ^partner_id)
 

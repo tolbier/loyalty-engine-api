@@ -10,7 +10,7 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.Auth
   end
 
-  # Answers anonymous callers as the demo partner until step 7.9 (D45).
+  # Operators act for the demo partner until the web client uses their views.
   pipeline :partner_scoped do
     plug LoyaltyEngineApi.Auth, api_keys: true
     plug LoyaltyEngineApi.PartnerScope
@@ -45,6 +45,19 @@ defmodule LoyaltyEngineApi.Router do
     get "/wallets/:wallet_id/transactions", Transactions.Controller, :index
     get "/transactions/:id", Transactions.Controller, :show
     post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
+  end
+
+  # The operator's views of every partner and member (D49).
+  pipeline :operator do
+    plug LoyaltyEngineApi.Auth
+    plug LoyaltyEngineApi.RequireOperator
+  end
+
+  scope "/api/v1/operator", LoyaltyEngineApi.Operator do
+    pipe_through [:api, :operator]
+
+    resources "/partners", Partners.Controller, only: [:index, :show]
+    resources "/members", Members.Controller, only: [:index, :show]
   end
 
   scope "/api/v1", LoyaltyEngineApi do

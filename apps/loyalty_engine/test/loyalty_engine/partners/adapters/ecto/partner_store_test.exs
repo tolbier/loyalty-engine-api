@@ -3,6 +3,7 @@ defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStoreTest do
 
   @moduletag :integration
 
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
   alias LoyaltyEngine.Partners.Partner
 
@@ -21,5 +22,22 @@ defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStoreTest do
              PartnerStore.fetch(LoyaltyEngine.Partners.demo_partner_id())
 
     assert PartnerStore.fetch(Ecto.UUID.generate()) == {:error, :not_found}
+  end
+
+  test "[RM_7_10] lists every partner one page at a time, in the order of registration" do
+    {:ok, acme} = PartnerStore.register(Partner.create_changeset(%{name: "Catalog Acme"}))
+    {:ok, _globex} = PartnerStore.register(Partner.create_changeset(%{name: "Catalog Globex"}))
+
+    assert %{entries: [demo, ^acme], total: 3} = PartnerStore.list(%Page{number: 1, size: 2})
+    assert demo.public_id == LoyaltyEngine.Partners.demo_partner_id()
+
+    assert %{entries: [%Partner{name: "Catalog Globex"}]} =
+             PartnerStore.list(%Page{number: 2, size: 2})
+  end
+
+  test "[RM_7_10] lists the partners of some ids, ignoring unknown ones" do
+    {:ok, acme} = PartnerStore.register(Partner.create_changeset(%{name: "Ids Acme"}))
+
+    assert PartnerStore.list_by_ids([acme.public_id, Ecto.UUID.generate()]) == [acme]
   end
 end

@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.MembersTest do
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.EnrolmentNotifierMock
   alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.MemberCatalogMock
   alias LoyaltyEngine.Members.MemberDirectoryMock
   alias LoyaltyEngine.Members.MemberEnrollerMock
   alias LoyaltyEngine.Partners.Partner
@@ -146,5 +147,30 @@ defmodule LoyaltyEngine.MembersTest do
 
   test "[RM_7_7] returns not found for an id that is not a UUID, without reading members" do
     assert Members.fetch_member(@partner_id, "42") == {:error, :not_found}
+  end
+
+  describe "the operator's views of members" do
+    test "[RM_7_10] lists every member of a valid page and rejects an invalid one" do
+      member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
+      expect(MemberCatalogMock, :list_all, fn %{number: 1} -> %{entries: [member], total: 1} end)
+
+      assert {:ok, %{entries: [^member], total: 1}} = Members.list_all_members(%{})
+      assert Members.list_all_members(%{size: 0}) == {:error, :invalid_page}
+    end
+
+    test "[RM_7_10] fetches any member, and an id that is not a UUID is not found" do
+      id = Ecto.UUID.generate()
+      expect(MemberCatalogMock, :fetch_any, fn ^id -> {:error, :not_found} end)
+
+      assert Members.fetch_any_member(id) == {:error, :not_found}
+      assert Members.fetch_any_member("42") == {:error, :not_found}
+    end
+
+    test "[RM_7_10] counts the enrolments of partners, 0 for one without any" do
+      [acme, empty] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+      expect(MemberCatalogMock, :count_by_partners, fn [^acme, ^empty] -> %{acme => 3} end)
+
+      assert Members.count_enrolments_by_partners([acme, empty]) == %{acme => 3, empty => 0}
+    end
   end
 end

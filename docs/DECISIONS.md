@@ -2336,3 +2336,44 @@ the web client before the operator views exist.
   it needs no change.
 - Running the request files against the local server or the demo needs an API
   key of one of your partners and its currency.
+
+## D49. Give operators read-only views across partners
+
+**Status.** Accepted in step 7.10.
+
+**Context.** Every route acted for one partner (D45), and operators, who have
+no partner, acted for the demo partner (D48). An operator needs to see the
+whole platform: which partners exist, their programs and size, and a member's
+enrolments and balances across partners.
+
+**Decision.**
+
+- **Routes.** `GET /api/v1/operator/partners`, `/partners/:id`, `/members`,
+  and `/members/:id`, in an `operator` pipeline: `Auth` without API keys, then
+  `RequireOperator`, which answers `403` `operator_required` to other users.
+- **Summaries.** A partner shows its name, its programs included, and
+  `memberCount`, the number of customers it enrolled. A member shows the
+  email, every enrolment with the partner's id and name, the customer
+  reference, and the name the partner gave, and their wallets with the
+  accounts of every program.
+- **Ports per reader.** The views read through new ports, `PartnerCatalog`,
+  `MemberCatalog`, `ProgramOverview`, and `WalletOverview`, implemented by the
+  existing Ecto stores, and new facade functions; the partner-scoped ports
+  keep their partner argument.
+- **Paginated lists** with detail endpoints, as the other collections (D18).
+- **The demo partner stays.** Operators keep acting for the demo partner on
+  the partner routes until the web client's step 6.1 gives them these views.
+
+**Reason.** Separate routes and ports keep the unscoped reads out of the
+partner's paths, so a bug in a partner route cannot widen its scope. Composing
+facades in the controller, as the members endpoint does, keeps each context
+the owner of its data without a new cross-context query. Summaries without
+transactions keep the step small; activity per partner is step 7.11.
+
+**Consequences.**
+
+- An API key never reaches the operator views, even one of an operator, since
+  keys belong to partners (D47).
+- The views are read-only; onboarding partners from the API is a later step.
+- `operator/browse_platform.http` signs in as the operator once for both
+  views, within the limit of 5 links per hour for one email.

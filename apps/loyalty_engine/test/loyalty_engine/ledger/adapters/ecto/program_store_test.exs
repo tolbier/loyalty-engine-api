@@ -42,4 +42,16 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStoreTest do
     assert %{entries: [%Program{currency: "DEMO"}], total: 1} =
              ProgramStore.list_by_partner(LoyaltyEngine.Partners.demo_partner_id(), page)
   end
+
+  test "[RM_7_10] lists the programs of some partners, by partner", %{partner: partner} do
+    other = insert_partner!("Program Globex")
+    {:ok, acme} = ProgramStore.create(changeset(partner, "PSACME"))
+    {:ok, globex} = ProgramStore.create(changeset(other, "PSGLOB"))
+    empty = insert_partner!("Program Empty")
+
+    assert ProgramStore.list_by_partners([partner, other, empty]) == %{
+             partner => [acme],
+             other => [globex]
+           }
+  end
 end

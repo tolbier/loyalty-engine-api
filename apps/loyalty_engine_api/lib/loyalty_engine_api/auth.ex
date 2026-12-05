@@ -4,7 +4,8 @@ defmodule LoyaltyEngineApi.Auth do
   the session cookie (D42). A personal token or the cookie assigns
   `:current_user`. With `api_keys: true`, a partner's API key, recognized by
   its `le_live_` prefix, assigns `:current_api_key` (D47); elsewhere a key
-  answers `403`, since keys do not manage keys or users. A bearer token is
+  answers `403`, since keys only act for their partner's systems: they do
+  not manage keys or users nor reach the operator's views. A bearer token is
   never ignored: when it is invalid, the cookie is not tried.
 
   Since step 7.9 every route that uses it requires credentials, and a request
@@ -95,7 +96,7 @@ defmodule LoyaltyEngineApi.Auth do
     error =
       Error.new(403,
         code: "api_key_not_allowed",
-        detail: "an API key cannot manage keys or users; send a partner user's credentials"
+        detail: "an API key only acts for its partner's systems; send a user's credentials"
       )
 
     conn |> Response.send_errors(403, [error]) |> halt()

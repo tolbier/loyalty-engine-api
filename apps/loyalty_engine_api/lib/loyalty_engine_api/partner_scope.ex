@@ -2,8 +2,9 @@ defmodule LoyaltyEngineApi.PartnerScope do
   @moduledoc """
   Assigns `:partner_id`, the partner whose programs a request reaches (D45):
   the partner of an API key (D47) or of a signed-in partner user, or the demo
-  partner for a user of no partner, such as an operator, until step 7.10
-  gives operators their own views. It runs after `LoyaltyEngineApi.Auth`,
+  partner for a user of no partner, such as an operator, who sees every
+  partner in the operator's views (D49) and acts for the demo partner here
+  until the web client lets them choose one. It runs after `LoyaltyEngineApi.Auth`,
   which requires credentials since step 7.9 (D48).
   """
 
