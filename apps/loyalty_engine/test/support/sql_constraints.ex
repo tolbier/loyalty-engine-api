@@ -65,12 +65,24 @@ defmodule LoyaltyEngine.SqlConstraints do
     )
   end
 
-  def insert_program!(currency) do
+  # A program belongs to the demo partner unless the test gives another.
+  def insert_program!(currency, partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
     one!(
-      "INSERT INTO programs (public_id, name, currency, inserted_at) " <>
-        "VALUES (gen_random_uuid(), 'Program', $1, now()) RETURNING id",
-      [currency]
+      "INSERT INTO programs (public_id, partner_id, name, currency, inserted_at) " <>
+        "VALUES (gen_random_uuid(), $2, 'Program', $1, now()) RETURNING id",
+      [currency, Ecto.UUID.dump!(partner_id)]
     )
+  end
+
+  def insert_partner!(name) do
+    %{rows: [[public_id]]} =
+      Repo.query!(
+        "INSERT INTO partners (public_id, name, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, now()) RETURNING public_id",
+        [name]
+      )
+
+    Ecto.UUID.load!(public_id)
   end
 
   def insert_member_account!(program_id, wallet_id, balance \\ 0) do

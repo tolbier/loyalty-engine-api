@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.Identity.UseCases.RegisterUser do
   alias LoyaltyEngine.Infrastructure.Config
 
   @typedoc "Why a registration fails."
-  @type error :: {:invalid, User.errors()} | :email_taken
+  @type error :: {:invalid, User.errors()} | :email_taken | :partner_not_found
 
   @doc "Registers a user through the configured `user_registrar`."
   @spec call(term()) :: {:ok, User.t()} | {:error, error()}

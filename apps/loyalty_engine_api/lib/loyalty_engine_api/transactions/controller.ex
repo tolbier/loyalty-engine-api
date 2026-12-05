@@ -101,16 +101,16 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   )
 
   @spec earn(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/1)
+  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/2)
 
   @spec redeem(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/1)
+  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/2)
 
   @spec reverse(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def reverse(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.reversal(params, idempotency_keys(conn)),
-         {:ok, transaction} <- Ledger.reverse_transaction(attrs) do
+         {:ok, transaction} <- Ledger.reverse_transaction(conn.assigns.partner_id, attrs) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)
@@ -120,7 +120,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, %{"wallet_id" => wallet_id}) do
     with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, listing} <- Ledger.list_transactions(wallet_id, page) do
+         {:ok, listing} <- Ledger.list_transactions(conn.assigns.partner_id, wallet_id, page) do
       Response.send_document(conn, 200, JSON.index(listing))
     else
       error -> send_error(conn, error)
@@ -130,7 +130,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, transaction} <- Ledger.fetch_transaction(id) do
+         {:ok, transaction} <- Ledger.fetch_transaction(conn.assigns.partner_id, id) do
       Response.send_document(conn, 200, JSON.show(transaction))
     else
       error -> send_error(conn, error)
@@ -140,7 +140,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   defp move(conn, params, action) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.movement(params, idempotency_keys(conn)),
-         {:ok, transaction} <- action.(attrs) do
+         {:ok, transaction} <- action.(conn.assigns.partner_id, attrs) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)

@@ -44,4 +44,16 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
       CreateUser.run([])
     end
   end
+
+  test "[RM_7_6] creates a partner user with --partner" do
+    partner = LoyaltyEngine.Partners.demo_partner_id()
+    CreateUser.run(["ada@example.com", "--partner", partner])
+
+    assert_received {:mix_shell, :info,
+                     ["Created the user ada@example.com with roles: partner_user"]}
+
+    assert_raise Mix.Error, "The partner does not exist", fn ->
+      CreateUser.run(["grace@example.com", "--partner", Ecto.UUID.generate()])
+    end
+  end
 end

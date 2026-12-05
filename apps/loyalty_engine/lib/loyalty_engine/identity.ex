@@ -18,8 +18,10 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.UserToken
 
   @doc """
-  Registers a user from an `:email` and an optional `:operator` flag. Users
-  are created by an operator's task, not by signing up (D42).
+  Registers a user from an `:email`, an optional `:operator` flag, and an
+  optional `:partner_id`, the public id of the partner whose staff the user
+  is. Users are created by an operator's task, not by signing up (D42).
+  Returns `{:error, :partner_not_found}` for a partner that does not exist.
   """
   @spec register_user(term()) :: {:ok, User.t()} | {:error, RegisterUser.error()}
   defdelegate register_user(attrs), to: RegisterUser, as: :call

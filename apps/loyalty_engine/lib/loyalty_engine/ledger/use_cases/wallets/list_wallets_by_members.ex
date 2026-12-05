@@ -16,9 +16,9 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWalletsByMembers do
   `LoyaltyEngine.Ledger`. Every given member has a key, with an empty list
   when it has no wallets.
   """
-  @spec call([Wallet.member_id()]) :: wallets_by_member()
-  def call(member_ids) do
-    found = wallet_lister().list_by_members(member_ids)
+  @spec call(Ecto.UUID.t(), [Wallet.member_id()]) :: wallets_by_member()
+  def call(partner_id, member_ids) do
+    found = wallet_lister().list_by_members(partner_id, member_ids)
     Map.new(member_ids, &{&1, Map.get(found, &1, [])})
   end
 

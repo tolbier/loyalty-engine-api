@@ -14,10 +14,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
   @type error :: {:invalid, ReversalRequest.errors()} | TransactionReverser.error()
 
   @doc "Reverses through the `transaction_reverser` configured for `LoyaltyEngine.Ledger`."
-  @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
-  def call(attrs) do
+  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, error()}
+  def call(partner_id, attrs) do
     with {:ok, request} <- ReversalRequest.parse(attrs) do
-      transaction_reverser().reverse(request)
+      transaction_reverser().reverse(partner_id, request)
     end
   end
 

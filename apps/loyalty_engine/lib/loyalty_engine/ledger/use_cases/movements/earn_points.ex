@@ -14,10 +14,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
   @type error :: {:invalid, MovementRequest.errors()} | PointsEarner.error()
 
   @doc "Earns through the `points_earner` configured for `LoyaltyEngine.Ledger`."
-  @spec call(term()) :: {:ok, Transaction.t()} | {:error, error()}
-  def call(attrs) do
+  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, error()}
+  def call(partner_id, attrs) do
     with {:ok, request} <- MovementRequest.parse(:earn, attrs) do
-      points_earner().earn(request)
+      points_earner().earn(partner_id, request)
     end
   end
 

@@ -11,5 +11,6 @@ defmodule LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher do
   @type t :: module()
 
   @doc "Fetches a transaction, or returns `{:error, :not_found}`."
-  @callback fetch_transaction(Ecto.UUID.t()) :: {:ok, Transaction.t()} | {:error, :not_found}
+  @callback fetch_transaction(Ecto.UUID.t(), Ecto.UUID.t()) ::
+              {:ok, Transaction.t()} | {:error, :not_found}
 end

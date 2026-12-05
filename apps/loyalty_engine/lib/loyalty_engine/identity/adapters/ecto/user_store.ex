@@ -14,11 +14,13 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
   alias LoyaltyEngine.Infrastructure.Repo
 
   @impl true
-  @spec register(Ecto.Changeset.t()) :: {:ok, User.t()} | {:error, :email_taken}
+  @spec register(Ecto.Changeset.t()) ::
+          {:ok, User.t()} | {:error, :email_taken | :partner_not_found}
   def register(changeset) do
     case Repo.insert(changeset) do
       {:ok, user} -> {:ok, user}
       {:error, %Ecto.Changeset{errors: [email: _unique]}} -> {:error, :email_taken}
+      {:error, %Ecto.Changeset{errors: [partner_id: _foreign]}} -> {:error, :partner_not_found}
     end
   end
 

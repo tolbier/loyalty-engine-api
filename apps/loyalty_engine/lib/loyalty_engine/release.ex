@@ -9,6 +9,12 @@ defmodule LoyaltyEngine.Release do
 
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@example.com", operator: true)'
 
+  An operator creates a partner with its first program, and its users
+  (D45):
+
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner("Acme", currency: "ACME")'
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@acme.com", partner: "<partner id>")'
+
   A demo fills the members list with fake members and their wallets:
 
       bin/loyalty_engine_api eval "LoyaltyEngine.Release.seed_members(100)"
@@ -16,7 +22,9 @@ defmodule LoyaltyEngine.Release do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
+  alias LoyaltyEngine.Partners
 
   @app :loyalty_engine
 
@@ -52,12 +60,19 @@ defmodule LoyaltyEngine.Release do
   end
 
   @doc """
-  Registers a user, as an operator with `operator: true`, and describes the
-  result for a person. Used by `create_user/2` and the Mix task.
+  Registers a user, as an operator with `operator: true` and as the staff of
+  a partner with `partner: id`, and describes the result for a person. Used
+  by `create_user/2` and the Mix task.
   """
   @spec register_user(String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def register_user(email, opts) do
-    case Identity.register_user(%{email: email, operator: Keyword.get(opts, :operator, false)}) do
+    attrs = %{
+      email: email,
+      operator: Keyword.get(opts, :operator, false),
+      partner_id: Keyword.get(opts, :partner)
+    }
+
+    case Identity.register_user(attrs) do
       {:ok, user} ->
         roles = user |> Identity.roles() |> Enum.map_join(", ", &to_string/1)
 
@@ -67,12 +82,71 @@ defmodule LoyaltyEngine.Release do
       {:error, :email_taken} ->
         {:error, "The email is already used by another user"}
 
+      {:error, :partner_not_found} ->
+        {:error, "The partner does not exist"}
+
       {:error, {:invalid, errors}} ->
         {:error,
          "Invalid user: " <>
            Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)}
     end
   end
+
+  @doc """
+  Creates a partner and its first program from a release, with the
+  repository started only for it, and prints the result.
+  """
+  @spec create_partner(String.t(), keyword()) :: :ok | {:error, String.t()}
+  def create_partner(name, opts) do
+    Application.load(@app)
+
+    {:ok, result, _apps} =
+      Ecto.Migrator.with_repo(Repo, fn _repo -> register_partner(name, opts) end)
+
+    case result do
+      {:ok, message} -> IO.puts(message)
+      {:error, message} -> {:error, message}
+    end
+  end
+
+  @doc """
+  Registers a partner and its first program together, or neither, from the
+  partner's name, the program's `:currency`, and an optional `:program` name,
+  the partner's by default, and describes the result for a person. Used by
+  `create_partner/2` and the Mix task.
+  """
+  @spec register_partner(String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  def register_partner(name, opts) do
+    program = %{name: Keyword.get(opts, :program, name), currency: Keyword.get(opts, :currency)}
+
+    result =
+      Repo.transact(fn ->
+        with {:ok, partner} <- Partners.register(%{name: name}),
+             {:ok, program} <- Ledger.create_program(partner.public_id, program) do
+          {:ok, {partner, program}}
+        end
+      end)
+
+    case result do
+      {:ok, {partner, program}} ->
+        {:ok,
+         "Created the partner #{partner.name} (#{partner.public_id}) " <>
+           "with the program #{program.name} in #{program.currency}"}
+
+      {:error, reason} ->
+        {:error, describe_partner_error(reason)}
+    end
+  end
+
+  defp describe_partner_error(:name_taken), do: "The name is already used by another partner"
+
+  defp describe_partner_error(:currency_taken),
+    do: "The currency is already used by another program"
+
+  defp describe_partner_error({:invalid, errors}),
+    do:
+      "Invalid partner: " <>
+        Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)
 
   @doc """
   Registers fake members with their wallets from a release, with the

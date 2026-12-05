@@ -27,5 +27,6 @@ defmodule LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser do
           | :insufficient_balance
 
   @doc "Reverses a transaction, or returns the reversal already recorded under the key."
-  @callback reverse(ReversalRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
+  @callback reverse(Ecto.UUID.t(), ReversalRequest.t()) ::
+              {:ok, Transaction.t()} | {:error, error()}
 end

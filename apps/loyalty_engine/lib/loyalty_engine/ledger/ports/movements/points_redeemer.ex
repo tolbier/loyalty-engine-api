@@ -22,5 +22,6 @@ defmodule LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer do
           :wallet_not_found | :program_not_found | :idempotency_key_reused | :insufficient_balance
 
   @doc "Redeems points, or returns the transaction already redeemed under the key."
-  @callback redeem(MovementRequest.t()) :: {:ok, Transaction.t()} | {:error, error()}
+  @callback redeem(Ecto.UUID.t(), MovementRequest.t()) ::
+              {:ok, Transaction.t()} | {:error, error()}
 end

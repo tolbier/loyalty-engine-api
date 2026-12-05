@@ -26,11 +26,12 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
   Validates the page with `Page.new/1` and lists it through the `wallet_lister`
   configured for `LoyaltyEngine.Ledger`.
   """
-  @spec call(term(), term()) :: {:ok, listing()} | {:error, :invalid_page | :not_found}
-  def call(member_id, page_attrs) do
+  @spec call(Ecto.UUID.t(), term(), term()) ::
+          {:ok, listing()} | {:error, :invalid_page | :not_found}
+  def call(partner_id, member_id, page_attrs) do
     with {:ok, member_id} <- PublicId.cast(member_id),
          {:ok, page} <- Page.new(page_attrs) do
-      listing = wallet_lister().list_by_member(member_id, page)
+      listing = wallet_lister().list_by_member(partner_id, member_id, page)
       {:ok, Map.merge(listing, %{page: page, member_id: member_id})}
     end
   end

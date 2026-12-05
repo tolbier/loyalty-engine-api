@@ -25,7 +25,13 @@ config :loyalty_engine, LoyaltyEngine.Members,
   member_lister: LoyaltyEngine.Members.MemberListerMock,
   member_fetcher: LoyaltyEngine.Members.MemberFetcherMock
 
+config :loyalty_engine, LoyaltyEngine.Partners,
+  partner_registrar: LoyaltyEngine.Partners.PartnerRegistrarMock,
+  partner_fetcher: LoyaltyEngine.Partners.PartnerFetcherMock
+
 config :loyalty_engine, LoyaltyEngine.Ledger,
+  program_creator: LoyaltyEngine.Ledger.ProgramCreatorMock,
+  program_lister: LoyaltyEngine.Ledger.ProgramListerMock,
   wallet_opener: LoyaltyEngine.Ledger.WalletOpenerMock,
   wallet_fetcher: LoyaltyEngine.Ledger.WalletFetcherMock,
   wallet_lister: LoyaltyEngine.Ledger.WalletListerMock,

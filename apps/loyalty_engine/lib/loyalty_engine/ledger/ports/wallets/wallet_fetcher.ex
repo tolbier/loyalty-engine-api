@@ -7,5 +7,5 @@ defmodule LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher do
   @type t :: module()
 
   @doc "Returns the wallet with the public id, or `{:error, :not_found}`."
-  @callback fetch(Ecto.UUID.t()) :: {:ok, Wallet.t()} | {:error, :not_found}
+  @callback fetch(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Wallet.t()} | {:error, :not_found}
 end

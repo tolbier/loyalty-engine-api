@@ -1,0 +1,25 @@
+defmodule LoyaltyEngine.Partners.Adapters.Ecto.PartnerStoreTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  @moduletag :integration
+
+  alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.Partners.Partner
+
+  test "[RM_7_6] registers a partner and rejects a name taken in any case" do
+    assert {:ok, %Partner{public_id: id, name: "Acme"}} =
+             PartnerStore.register(Partner.create_changeset(%{name: "Acme"}))
+
+    assert {:ok, %Partner{name: "Acme"}} = PartnerStore.fetch(id)
+
+    assert {:error, :name_taken} =
+             PartnerStore.register(Partner.create_changeset(%{name: "ACME"}))
+  end
+
+  test "[RM_7_6] fetches the demo partner, and an unknown one is not found" do
+    assert {:ok, %Partner{name: "Demo partner"}} =
+             PartnerStore.fetch(LoyaltyEngine.Partners.demo_partner_id())
+
+    assert PartnerStore.fetch(Ecto.UUID.generate()) == {:error, :not_found}
+  end
+end

@@ -2130,3 +2130,60 @@ and a stateless CSRF token fits an API that keeps no session state.
 - Expired tokens remain as rows until a cleanup is added.
 - Request files that sign in run only where the development mailbox exists,
   not against the deployed API.
+
+## D45. Scope the ledger to partners from a Partners context
+
+**Status.** Accepted in step 7.6.
+
+**Context.** D42 decided that every partner operation is scoped to the
+partner of the user or the key, but the ledger had one demo program, no
+partners, and public endpoints until step 7.9. Step 7.6 also bundled the
+operator's onboarding of partners and the invitations of their users.
+
+**Decision.**
+
+- **Split.** Step 7.6 adds partners, programs owned by a partner, users linked
+  to one partner, the scope, and `GET /api/v1/programs`. Partners and their
+  users are created with tasks, as the first operator is. The operator's
+  onboarding with an invitation email becomes step 7.13, and the invitations
+  of colleagues step 7.14, so the existing step numbers and tickets keep
+  theirs.
+- **A Partners context.** `LoyaltyEngine.Partners` owns the `partners` table.
+  Programs in `Ledger` and users in `Identity` store the partner's public id,
+  as a wallet stores its member's (D19), with a foreign key and restricted
+  deletion, so neither context depends on `Partners`. A user with a partner
+  has the `partner_user` role.
+- **Currencies unique on the platform.** A currency code names one program in
+  every view: a member's wallet holds accounts of several partners, operators
+  see them all, and exchanges between programs (section 11) name both. Two
+  partners cannot use the same code, and a taken code answers
+  `currency_taken`.
+- **The scope is an argument.** Every `Ledger` operation but opening a wallet
+  and the reconciliation takes the partner's public id first. The stores
+  filter by `programs.partner_id`: another partner's currency is not found,
+  as are its transactions, and a wallet, global like its member, shows only
+  the accounts of the partner's programs. Members stay global until step 7.7
+  enrols them by partner.
+- **Who acts until step 7.9.** The ledger and member routes authenticate
+  optionally. A partner user acts for their partner. An anonymous caller and
+  a user of no partner, such as an operator, act for the demo partner, which
+  a migration creates with a fixed public id to own the demo program.
+  Credentials that are sent are still checked, including the CSRF token of a
+  cookie write, so the web client sends `X-CSRF-Token` on every write.
+
+**Reason.** An explicit argument keeps the scope visible in every signature
+and testable without a connection, and filtering in the stores keeps another
+partner's data from ever being loaded. Answering anonymous callers as the
+demo partner keeps the deployed web client and the request files working
+until step 7.9 requires credentials. A platform-wide currency code avoids
+showing members and operators two programs under the same name, at the cost
+of partners competing for codes.
+
+**Consequences.**
+
+- `mix loyalty_engine.create_partner NAME --currency CODE` creates a partner
+  with its first program, and `create_user --partner ID` its users; releases
+  run `Release.create_partner/2` and `create_user/2`.
+- A taken currency code tells a partner that another program uses it.
+- Step 7.9 replaces the demo partner fallback with a rejection, and step 7.10
+  gives operators their own views instead of the demo partner's.

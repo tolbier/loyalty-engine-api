@@ -1,18 +1,27 @@
 defmodule LoyaltyEngine.Ledger do
   @moduledoc """
-  Public facade of the ledger context, which owns the members' wallets and
-  their points movements.
+  Public facade of the ledger context, which owns the partners' programs,
+  the members' wallets, and their points movements.
+
+  Every operation but opening a wallet and the reconciliation acts for one
+  partner, given first by its public id (D45). It reaches only the partner's
+  programs: a currency, a transaction, or an account of another partner's
+  program is not found, and a wallet shows only the accounts of the partner's
+  programs.
   """
 
   # Ledger depends on no other context.
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Discrepancy, Wallet]
+  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Discrepancy, Program, Wallet]
 
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest
+  alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Programs.CreateProgram
+  alias LoyaltyEngine.Ledger.UseCases.Programs.ListPrograms
   alias LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger
   alias LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions
@@ -21,6 +30,12 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.Wallets.OpenWallet
   alias LoyaltyEngine.Ledger.Wallet
+
+  @typedoc "A partner's public id, which scopes an operation to its programs."
+  @type partner_id :: Ecto.UUID.t()
+
+  @typedoc "The programs of a page, their total number, and the page."
+  @type program_listing :: ListPrograms.listing()
 
   @typedoc "The transactions of a page, their total number, the page, and the wallet."
   @type transaction_listing :: ListTransactions.listing()
@@ -42,8 +57,8 @@ defmodule LoyaltyEngine.Ledger do
   and the balance together, or nothing. A retry with the same key and request
   returns the original transaction and earns nothing (D28).
   """
-  @spec earn_points(term()) :: {:ok, Transaction.t()} | {:error, EarnPoints.error()}
-  defdelegate earn_points(attrs), to: EarnPoints, as: :call
+  @spec earn_points(partner_id(), term()) :: {:ok, Transaction.t()} | {:error, EarnPoints.error()}
+  defdelegate earn_points(partner_id, attrs), to: EarnPoints, as: :call
 
   @doc """
   Redeems points of a wallet in the program of the given currency, with the
@@ -53,8 +68,9 @@ defmodule LoyaltyEngine.Ledger do
   and never makes it negative. A retry with the same key and request returns
   the original transaction and redeems nothing (D28).
   """
-  @spec redeem_points(term()) :: {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
-  defdelegate redeem_points(attrs), to: RedeemPoints, as: :call
+  @spec redeem_points(partner_id(), term()) ::
+          {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
+  defdelegate redeem_points(partner_id, attrs), to: RedeemPoints, as: :call
 
   @doc """
   Reverses an earn or a redemption with a compensating transaction, with the
@@ -64,9 +80,9 @@ defmodule LoyaltyEngine.Ledger do
   reversed at most once. Reversing an earn whose points were already spent
   returns `{:error, :insufficient_balance}`.
   """
-  @spec reverse_transaction(term()) ::
+  @spec reverse_transaction(partner_id(), term()) ::
           {:ok, Transaction.t()} | {:error, ReverseTransaction.error()}
-  defdelegate reverse_transaction(attrs), to: ReverseTransaction, as: :call
+  defdelegate reverse_transaction(partner_id, attrs), to: ReverseTransaction, as: :call
 
   @doc """
   Reconciles the whole ledger: checks that the entries of every transaction
@@ -82,8 +98,8 @@ defmodule LoyaltyEngine.Ledger do
   returns `{:error, :not_found}`. The balances of the accounts are the current
   ones.
   """
-  @spec fetch_transaction(term()) :: {:ok, Transaction.t()} | {:error, :not_found}
-  defdelegate fetch_transaction(public_id), to: FetchTransaction, as: :call
+  @spec fetch_transaction(partner_id(), term()) :: {:ok, Transaction.t()} | {:error, :not_found}
+  defdelegate fetch_transaction(partner_id, public_id), to: FetchTransaction, as: :call
 
   @doc """
   Lists the transaction history of the wallet with the given public id, newest
@@ -92,17 +108,19 @@ defmodule LoyaltyEngine.Ledger do
   (D18); invalid ones return `{:error, :invalid_page}`. An unknown wallet, or
   an id that is not a UUID, returns `{:error, :not_found}`.
   """
-  @spec list_transactions(term(), term()) ::
+  @spec list_transactions(partner_id(), term(), term()) ::
           {:ok, transaction_listing()} | {:error, :invalid_page | :not_found}
-  defdelegate list_transactions(wallet_id, page_attrs), to: ListTransactions, as: :call
+  defdelegate list_transactions(partner_id, wallet_id, page_attrs),
+    to: ListTransactions,
+    as: :call
 
   @doc "The largest amount of one earn or redemption (step 6.16)."
   @spec max_amount() :: pos_integer()
   defdelegate max_amount(), to: MovementRequest
 
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
-  @spec fetch_wallet(term()) :: {:ok, Wallet.t()} | {:error, :not_found}
-  defdelegate fetch_wallet(public_id), to: FetchWallet, as: :call
+  @spec fetch_wallet(partner_id(), term()) :: {:ok, Wallet.t()} | {:error, :not_found}
+  defdelegate fetch_wallet(partner_id, public_id), to: FetchWallet, as: :call
 
   @doc """
   Lists the wallets of the member with the given public id, one page at a
@@ -110,15 +128,34 @@ defmodule LoyaltyEngine.Ledger do
   return `{:error, :invalid_page}`. An id that is not a UUID returns
   `{:error, :not_found}`; an unknown member has no wallets.
   """
-  @spec list_wallets(term(), term()) ::
+  @spec list_wallets(partner_id(), term(), term()) ::
           {:ok, wallet_listing()} | {:error, :invalid_page | :not_found}
-  defdelegate list_wallets(member_id, page_attrs), to: ListWallets, as: :call
+  defdelegate list_wallets(partner_id, member_id, page_attrs), to: ListWallets, as: :call
 
   @doc """
   Returns the wallets of each of the members with the given public ids, with
   one lookup. A member without wallets maps to `[]`.
   """
-  @spec list_wallets_by_members([Wallet.member_id()]) ::
+  @spec list_wallets_by_members(partner_id(), [Wallet.member_id()]) ::
           ListWalletsByMembers.wallets_by_member()
-  defdelegate list_wallets_by_members(member_ids), to: ListWalletsByMembers, as: :call
+  defdelegate list_wallets_by_members(partner_id, member_ids),
+    to: ListWalletsByMembers,
+    as: :call
+
+  @doc """
+  Creates a program of the partner with its system accounts, from a `:name`
+  and a `:currency` code unique on the platform. Returns
+  `{:error, {:invalid, errors}}`, `{:error, :currency_taken}`, or
+  `{:error, :partner_not_found}` for an id that is not a UUID.
+  """
+  @spec create_program(term(), term()) :: {:ok, Program.t()} | {:error, CreateProgram.error()}
+  defdelegate create_program(partner_id, attrs), to: CreateProgram, as: :call
+
+  @doc """
+  Lists the partner's programs one page at a time, in a stable order by
+  insertion. The page has optional `:number` and `:size` values (D18); invalid
+  ones return `{:error, :invalid_page}`.
+  """
+  @spec list_programs(partner_id(), term()) :: {:ok, program_listing()} | {:error, :invalid_page}
+  defdelegate list_programs(partner_id, page_attrs), to: ListPrograms, as: :call
 end

@@ -13,8 +13,9 @@ them, table by table.
 - A **partner** is a company that uses the platform through its API, such as an
   airline or a retailer.
 - A **program** is a loyalty program of a partner, with its own rules and its
-  own **currency** of points. A partner can have several programs. Points of
-  different programs are never added together.
+  own **currency** of points, whose code is unique on the platform (D45). A
+  partner can have several programs. Points of different programs are never
+  added together.
 - A **member** is a person, global to the platform. Several partners can award
   points to the same member, and each partner identifies the member by its own
   customer reference.
