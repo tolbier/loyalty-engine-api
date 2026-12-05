@@ -114,16 +114,6 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     end
   end
 
-  test "[RM_7_8] a user of no partner manages no keys", %{operator: operator} do
-    for conn <- [
-          operator |> bearer() |> get(~p"/api/v1/api-keys"),
-          operator |> bearer() |> create_key()
-        ] do
-      assert %{"errors" => [%{"code" => "partner_user_required"}]} =
-               json_response(conn, 403, @media_type)
-    end
-  end
-
   test "[RM_7_8] revokes only the partner's keys", %{token: token} do
     {:ok, other} = Partners.register(%{name: "Other Keys Inc"})
     %{token: other_token} = user_token!("grace@other.example", partner_id: other.public_id)
@@ -157,6 +147,24 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     conn = "le_live_unknown_secret" |> bearer() |> get(~p"/api/v1/programs")
 
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
+  end
+
+  test "[RM_7_17] an operator manages the demo partner's keys, and a user without roles none",
+       %{operator: operator} do
+    assert operator |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    assert %{"data" => [_key]} =
+             operator |> bearer() |> get(~p"/api/v1/api-keys") |> json_response(200, @media_type)
+
+    %{token: nobody} = user_token!("nobody@keys.example", [])
+
+    for conn <- [
+          nobody |> bearer() |> get(~p"/api/v1/api-keys"),
+          nobody |> bearer() |> create_key()
+        ] do
+      assert %{"errors" => [%{"code" => "partner_user_required"}]} =
+               json_response(conn, 403, @media_type)
+    end
   end
 
   defp json_response(conn, status, media_type) do

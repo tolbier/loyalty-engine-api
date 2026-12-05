@@ -143,6 +143,8 @@ erDiagram
     bytea request_fingerprint
     bigint reverses_id FK
     text reason FK
+    uuid acted_by_user_id FK
+    uuid acted_by_api_key_id FK
   }
   REVERSAL_REASONS {
     text code PK
@@ -185,7 +187,7 @@ which was a virtual `0` until then, and the API renders the accounts as
 | --- | --- | --- |
 | `programs` | A partner's loyalty program and its currency | Belongs to a partner by its public id; currency code unique on the platform (D45); the demo program belongs to the demo partner |
 | `accounts` | A balance in one program's currency | Kind `member` with a wallet, or a system kind without one; one member account per wallet and program; one system account per program and kind; only member accounts have a `balance`, at zero or above |
-| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a reversal gives a reason from the catalog; a unique idempotency key with the request's fingerprint, kept forever (D28) |
+| `transactions` | One business operation: `earn`, `redeem`, or `reversal` | Immutable; a transaction is reversed at most once; a reversal gives a reason from the catalog; a unique idempotency key with the request's fingerprint, kept forever (D28); since step 7.17, at most one of `acted_by_user_id` and `acted_by_api_key_id`, the public ids of who recorded it (D52) |
 | `entries` | A signed amount moved into or out of one account | Immutable; non-zero; the entries of a transaction sum to zero per currency |
 | `reversal_reasons` | The catalog of reasons a reversal can give, by code | Code of lowercase letters and underscores; added by migrations, never renamed or deleted (D32) |
 
@@ -240,6 +242,7 @@ this table.
 | A reversal, and only a reversal, gives a reason from the catalog | `Transaction.record_changeset/1`; the store returns `unknown_reason` | Check `transactions_reason`, foreign key to `reversal_reasons` |
 | An idempotency key is 1 to 255 printable ASCII characters and is used once | `Transaction.record_changeset/1` | Check `transactions_idempotency_key_format`, unique index |
 | A request fingerprint is a SHA-256 hash | `Transaction.record_changeset/1` | Check `transactions_request_fingerprint_length` |
+| A transaction is recorded by at most one user or API key, which exists; earlier ones by none | The use cases set the API's actor outside the fingerprint (D52) | Check `transactions_one_actor`, foreign keys to `users.public_id` and `api_keys.public_id` with restricted deletion |
 | An entry's amount is a non-zero integer | `Entry.record_changeset/2` | Check `entries_amount_not_zero` |
 | A transaction has entries, and they sum to zero per currency | `Transaction.record_changeset/1`, with each entry's currency | Deferred constraint triggers `transactions_balanced` and `entries_balanced`, checked at commit |
 | Transactions and entries are never updated, deleted, or truncated | — | Triggers `transactions_immutable`, `entries_immutable`, and their `_not_truncated` triggers |
@@ -347,6 +350,8 @@ hash of the whole secret is stored.
 | `name` | text | Required, 1 to 100 code points (`api_keys_name_length`) |
 | `last_used_at` | timestamp | Set each time the key authenticates a request |
 | `revoked_at` | timestamp | Set once when revoked; a revoked key never authenticates |
+| `created_by_user_id` | UUID | The user who created it, foreign key to `users.public_id`; empty before step 7.17 (D52) |
+| `revoked_by_user_id` | UUID | The user who revoked it, set with `revoked_at` and kept on a later revocation (D52) |
 | `inserted_at` | timestamp | When it was created |
 
 ### Identity invariants

@@ -8,15 +8,17 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
+  alias LoyaltyEngine.Ledger.RequestFields
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc "Why a redemption fails."
   @type error :: {:invalid, MovementRequest.errors()} | PointsRedeemer.error()
 
   @doc "Redeems through the `points_redeemer` configured for `LoyaltyEngine.Ledger`."
-  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, error()}
-  def call(partner_id, attrs) do
-    with {:ok, request} <- MovementRequest.parse(:redeem, attrs) do
+  @spec call(Ecto.UUID.t(), term(), RequestFields.actor()) ::
+          {:ok, Transaction.t()} | {:error, error()}
+  def call(partner_id, attrs, actor \\ nil) do
+    with {:ok, request} <- RequestFields.put_actor(MovementRequest.parse(:redeem, attrs), actor) do
       points_redeemer().redeem(partner_id, request)
     end
   end

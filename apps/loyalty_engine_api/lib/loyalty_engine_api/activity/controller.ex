@@ -23,10 +23,11 @@ defmodule LoyaltyEngineApi.Activity.Controller do
     description:
       "The partner's number of members, the net points earned, redeemed, and outstanding " <>
         "of each program, and its 10 latest transactions, newest first.",
+    parameters: [OpenApiSchema.partner_parameter()],
     security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("The partner's activity", OpenApi.ActivityDocument)}] ++
-        OpenApiSchema.errors([400, 401, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()

@@ -22,14 +22,25 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
   def list(partner_id), do: Repo.all(from k in of_partner(partner_id), order_by: k.id)
 
   @impl true
-  @spec revoke(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
+  @spec revoke(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t(), Ecto.UUID.t()) ::
           {:ok, ApiKey.t()} | {:error, :not_found}
-  def revoke(partner_id, public_id, now) do
+  def revoke(partner_id, public_id, now, revoked_by_user_id) do
     query =
       from k in of_partner(partner_id),
         where: k.public_id == ^public_id,
         select: k,
-        update: [set: [revoked_at: fragment("coalesce(?, ?)", k.revoked_at, ^now)]]
+        update: [
+          set: [
+            revoked_at: fragment("coalesce(?, ?)", k.revoked_at, ^now),
+            revoked_by_user_id:
+              fragment(
+                "CASE WHEN ? IS NULL THEN ? ELSE ? END",
+                k.revoked_at,
+                type(^revoked_by_user_id, Ecto.UUID),
+                k.revoked_by_user_id
+              )
+          ]
+        ]
 
     case Repo.update_all(query, []) do
       {1, [api_key]} -> {:ok, api_key}

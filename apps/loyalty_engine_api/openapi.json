@@ -62,6 +62,74 @@
             "format": "uuid",
             "type": "string"
           },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "createdBy": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "users"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "revokedBy": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "users"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "createdBy",
+              "revokedBy"
+            ],
+            "type": "object"
+          },
           "type": {
             "enum": [
               "apiKeys"
@@ -72,6 +140,7 @@
         "required": [
           "attributes",
           "id",
+          "relationships",
           "type"
         ],
         "title": "CreatedApiKey",
@@ -660,6 +729,74 @@
             "format": "uuid",
             "type": "string"
           },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "createdBy": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "users"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "revokedBy": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "users"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "createdBy",
+              "revokedBy"
+            ],
+            "type": "object"
+          },
           "type": {
             "enum": [
               "apiKeys"
@@ -670,6 +807,7 @@
         "required": [
           "attributes",
           "id",
+          "relationships",
           "type"
         ],
         "title": "ApiKey",
@@ -1273,6 +1411,37 @@
                 ],
                 "type": "object"
               },
+              "actor": {
+                "additionalProperties": false,
+                "description": "The user or API key that recorded it (D52); empty before step 7.17",
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "users",
+                          "apiKeys"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
               "reverses": {
                 "additionalProperties": false,
                 "properties": {
@@ -1305,6 +1474,7 @@
             },
             "required": [
               "accounts",
+              "actor",
               "reverses"
             ],
             "type": "object"
@@ -2238,7 +2408,17 @@
         "callbacks": {},
         "description": "The partner's number of members, the net points earned, redeemed, and outstanding of each program, and its 10 latest transactions, newest first.",
         "operationId": "getActivity",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2270,6 +2450,26 @@
             },
             "description": "Unauthorized"
           },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "406": {
             "content": {
               "application/vnd.api+json": {
@@ -2300,7 +2500,17 @@
         "callbacks": {},
         "description": "Every key of the partner, revoked ones included, oldest first, without secrets.",
         "operationId": "listApiKeys",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2342,6 +2552,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "406": {
             "content": {
               "application/vnd.api+json": {
@@ -2371,6 +2591,15 @@
         "description": "Creates a key for the partner's systems, sent as `Authorization: Bearer\n<key>`, which acts as the partner. The secret is in the answer only; store\nit then.\n",
         "operationId": "createApiKey",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "The CSRF token of the session, required with the session cookie",
             "in": "header",
@@ -2433,6 +2662,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "406": {
             "content": {
               "application/vnd.api+json": {
@@ -2494,6 +2733,15 @@
         "description": "A revoked key never authenticates again; it stays in the list with its last use.",
         "operationId": "revokeApiKey",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Public id of the key",
             "in": "path",
@@ -2932,6 +3180,15 @@
         "operationId": "listMembers",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Page number, from 1",
             "in": "query",
             "name": "page[number]",
@@ -2981,6 +3238,26 @@
             },
             "description": "Unauthorized"
           },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "406": {
             "content": {
               "application/vnd.api+json": {
@@ -3010,6 +3287,15 @@
         "description": "Enrols the partner's customer, linked to the member with the same email, who is created with a wallet when there is none, and emails them a notice. `Location` has the member's path.",
         "operationId": "enrolMember",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "The CSRF token of the session, required with the session cookie",
             "in": "header",
@@ -3071,6 +3357,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "406": {
             "content": {
@@ -3143,6 +3439,15 @@
         "operationId": "fetchMember",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Public id of the member",
             "in": "path",
             "name": "id",
@@ -3182,6 +3487,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -3223,6 +3538,15 @@
         "callbacks": {},
         "operationId": "listWallets",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Public id of the member",
             "in": "path",
@@ -3281,6 +3605,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -3811,6 +4145,15 @@
         "operationId": "listPrograms",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Page number, from 1",
             "in": "query",
             "name": "page[number]",
@@ -3859,6 +4202,26 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "406": {
             "content": {
@@ -4136,6 +4499,15 @@
         "operationId": "fetchTransaction",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Public id of the transaction",
             "in": "path",
             "name": "id",
@@ -4175,6 +4547,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -4217,6 +4599,15 @@
         "description": "Posts the opposite entries of an earn or a redemption, once.",
         "operationId": "reverseTransaction",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Public id of the transaction to reverse",
             "in": "path",
@@ -4368,6 +4759,15 @@
         "operationId": "fetchWallet",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Public id of the wallet",
             "in": "path",
             "name": "id",
@@ -4407,6 +4807,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -4449,6 +4859,15 @@
         "description": "Credits points of a program's currency to a wallet.",
         "operationId": "earnPoints",
         "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Public id of the wallet",
             "in": "path",
@@ -4601,6 +5020,15 @@
         "operationId": "redeemPoints",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Public id of the wallet",
             "in": "path",
             "name": "wallet_id",
@@ -4751,6 +5179,15 @@
         "operationId": "listTransactions",
         "parameters": [
           {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Public id of the wallet",
             "in": "path",
             "name": "wallet_id",
@@ -4808,6 +5245,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {

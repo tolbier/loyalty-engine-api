@@ -86,7 +86,8 @@ A command that fails prints its reason, such as a currency already in use.
 
 A partner user reaches only their partner's programs, and requests without
 credentials answer `401` (D48). Operators see every partner and member in
-their own views (D49), and act for the demo partner on the partner routes.
+their own views (D49), and act on the partner routes for the partner named by
+the `X-Partner-Id` header, or the demo partner without it (D52).
 
 ## Fake members
 

@@ -77,7 +77,7 @@ The local server listens on `http://localhost:4000`, started with
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |
 | `identity/` | `ManageApiKeys`, `AuthenticateApiKey` | `GET`, `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` |
 | `operator/` | `BrowsePartners`, `BrowseMembers` | `GET /api/v1/operator/partners`, `/members`, and `/:id` of each |
-| `operator/` | `OnboardPartner` | `POST /api/v1/operator/partners` |
+| `operator/` | `OnboardPartner`, `ActForPartner` | `POST /api/v1/operator/partners`, then the partner routes with `X-Partner-Id` |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
 | `ledger/activity/` | `SummarizeActivity` | `GET /api/v1/activity` |
 | `ledger/wallets/` | `ListWallets` | `GET /api/v1/members/:member_id/wallets` |

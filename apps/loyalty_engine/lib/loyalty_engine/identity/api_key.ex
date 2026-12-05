@@ -22,6 +22,8 @@ defmodule LoyaltyEngine.Identity.ApiKey do
           name: String.t() | nil,
           last_used_at: DateTime.t() | nil,
           revoked_at: DateTime.t() | nil,
+          created_by_user_id: Ecto.UUID.t() | nil,
+          revoked_by_user_id: Ecto.UUID.t() | nil,
           inserted_at: DateTime.t() | nil
         }
 
@@ -44,6 +46,8 @@ defmodule LoyaltyEngine.Identity.ApiKey do
     field :name, :string
     field :last_used_at, :utc_datetime_usec
     field :revoked_at, :utc_datetime_usec
+    field :created_by_user_id, Ecto.UUID
+    field :revoked_by_user_id, Ecto.UUID
 
     timestamps()
   end
@@ -89,13 +93,25 @@ defmodule LoyaltyEngine.Identity.ApiKey do
 
   @doc """
   Casts, trims, and validates a new key of a partner with its `name`, with the
-  lookup id and hash of a generated secret.
+  lookup id and hash of a generated secret and the public id of the user who
+  creates it (D52).
   """
-  @spec create_changeset(Ecto.UUID.t(), generated(), term()) :: Ecto.Changeset.t()
-  def create_changeset(partner_id, %{lookup_id: lookup_id, secret_hash: secret_hash}, attrs) do
+  @spec create_changeset(Ecto.UUID.t(), generated(), Ecto.UUID.t(), term()) ::
+          Ecto.Changeset.t()
+  def create_changeset(
+        partner_id,
+        %{lookup_id: lookup_id, secret_hash: secret_hash},
+        created_by_user_id,
+        attrs
+      ) do
     attrs = if is_map(attrs), do: attrs, else: %{}
 
-    %__MODULE__{partner_id: partner_id, lookup_id: lookup_id, secret_hash: secret_hash}
+    %__MODULE__{
+      partner_id: partner_id,
+      lookup_id: lookup_id,
+      secret_hash: secret_hash,
+      created_by_user_id: created_by_user_id
+    }
     |> cast(attrs, [:name])
     |> update_change(:name, &String.trim/1)
     |> validate_required([:name])

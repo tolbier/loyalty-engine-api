@@ -22,14 +22,14 @@ defmodule LoyaltyEngineApi.Programs.Controller do
     description:
       "The programs of the partner of the API key or the partner user, or of the demo " <>
         "partner for a user of no partner, such as an operator.",
-    parameters: OpenApiSchema.page_parameters(),
+    parameters: [OpenApiSchema.partner_parameter() | OpenApiSchema.page_parameters()],
     security: OpenApiSchema.security(),
     responses:
       [
         {200,
          OpenApiSchema.response("A page of the partner's programs", OpenApi.ProgramCollection)}
       ] ++
-        OpenApiSchema.errors([400, 401, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()

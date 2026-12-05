@@ -303,6 +303,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       external_reference: request.external_reference,
       idempotency_key: request.idempotency_key,
       request_fingerprint: request.request_fingerprint,
+      acted_by_user_id: request.acted_by_user_id,
+      acted_by_api_key_id: request.acted_by_api_key_id,
       entries: [
         %{account_id: system_account_id, currency: request.currency, amount: -member_amount},
         %{account_id: member_account_id, currency: request.currency, amount: member_amount}
@@ -338,6 +340,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       external_reference: request.external_reference,
       idempotency_key: request.idempotency_key,
       request_fingerprint: request.request_fingerprint,
+      acted_by_user_id: request.acted_by_user_id,
+      acted_by_api_key_id: request.acted_by_api_key_id,
       entries:
         Enum.map(original.entries, fn entry ->
           %{

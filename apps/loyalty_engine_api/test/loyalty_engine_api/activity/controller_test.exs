@@ -31,7 +31,7 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
       Ledger.create_program(acme.public_id, %{name: "Acme Points", currency: "ACME"})
 
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
-    {:ok, %{secret: key}} = Identity.create_api_key(user, %{name: "tests"})
+    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
 
     %{member_id: member_id, wallet_id: wallet_id} =
       enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)

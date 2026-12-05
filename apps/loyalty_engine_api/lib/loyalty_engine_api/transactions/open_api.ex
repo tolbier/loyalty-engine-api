@@ -38,7 +38,11 @@ defmodule LoyaltyEngineApi.Transactions.OpenApi do
             }),
           relationships: %{
             accounts: OpenApiSchema.to_many("accounts"),
-            reverses: OpenApiSchema.to_one("transactions", true)
+            reverses: OpenApiSchema.to_one("transactions", true),
+            actor: %{
+              OpenApiSchema.to_one(["users", "apiKeys"], true)
+              | description: "The user or API key that recorded it (D52); empty before step 7.17"
+            }
           },
           self_link?: true
         )

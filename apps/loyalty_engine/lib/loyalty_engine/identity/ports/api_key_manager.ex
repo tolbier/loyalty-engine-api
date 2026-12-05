@@ -16,10 +16,15 @@ defmodule LoyaltyEngine.Identity.Ports.ApiKeyManager do
   @callback list(partner_id :: Ecto.UUID.t()) :: [ApiKey.t()]
 
   @doc """
-  Revokes a partner's key by public id at the given time, keeping the time of
-  an earlier revocation. Returns `{:error, :not_found}` for a key of another
-  partner or none.
+  Revokes a partner's key by public id at the given time, by the user with
+  the given public id, keeping the time and user of an earlier revocation.
+  Returns `{:error, :not_found}` for a key of another partner or none.
   """
-  @callback revoke(partner_id :: Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
+  @callback revoke(
+              partner_id :: Ecto.UUID.t(),
+              Ecto.UUID.t(),
+              DateTime.t(),
+              revoked_by_user_id :: Ecto.UUID.t()
+            ) ::
               {:ok, ApiKey.t()} | {:error, :not_found}
 end
