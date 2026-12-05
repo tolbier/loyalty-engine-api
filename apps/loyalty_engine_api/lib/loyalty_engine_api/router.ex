@@ -12,7 +12,7 @@ defmodule LoyaltyEngineApi.Router do
 
   # Answers anonymous callers as the demo partner until step 7.9 (D45).
   pipeline :partner_scoped do
-    plug LoyaltyEngineApi.Auth, optional: true, api_keys: true
+    plug LoyaltyEngineApi.Auth, api_keys: true
     plug LoyaltyEngineApi.PartnerScope
   end
 

@@ -20,11 +20,16 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   setup :verify_on_exit!
 
   setup do
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore)
+
     for adapter <- [MemberStore, WalletStore, PartnerStore, EnrolmentMailer],
         do: stub_with_adapter(adapter)
 
     :ok
   end
+
+  setup :sign_in_operator
 
   describe "POST /api/v1/members" do
     test "[RM_7_3] POST /api/v1/members returns one 422 error per invalid attribute",
@@ -211,7 +216,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     {:ok, %{member: member}} = LoyaltyEngine.Members.fetch_member(Partners.demo_partner_id(), id)
 
     wallets =
-      json_response(get(build_conn(), ~p"/api/v1/members/#{id}/wallets"), 200, @media_type)
+      json_response(get(conn, ~p"/api/v1/members/#{id}/wallets"), 200, @media_type)
 
     [%{"id" => wallet_id}] = wallets["data"]
 
@@ -221,7 +226,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
           "/api/v1/members/#{id}/wallets",
           "/api/v1/wallets/#{wallet_id}"
         ] do
-      body = get(build_conn(), path).resp_body
+      body = get(conn, path).resp_body
 
       refute body =~ ~s("id":#{member.id})
       refute body =~ ~s("member_id")
@@ -235,12 +240,12 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     id = json_response(created, 201, @media_type)["data"]["id"]
 
     wallets =
-      json_response(get(build_conn(), ~p"/api/v1/members/#{id}/wallets"), 200, @media_type)
+      json_response(get(conn, ~p"/api/v1/members/#{id}/wallets"), 200, @media_type)
 
     [%{"id" => wallet_id}] = wallets["data"]
 
     for path_id <- [id, String.upcase(id)] do
-      document = json_response(get(build_conn(), "/api/v1/members/#{path_id}"), 200, @media_type)
+      document = json_response(get(conn, "/api/v1/members/#{path_id}"), 200, @media_type)
 
       assert document["data"]["id"] == id
 
@@ -255,13 +260,13 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   test "[RM_7_3] GET /api/v1/members identifies and includes each member's wallets", %{conn: conn} do
     for n <- 1..2, do: post_member(conn, %{"name" => "M#{n}", "email" => "m#{n}@example.com"})
 
-    document = json_response(get(build_conn(), ~p"/api/v1/members"), 200, @media_type)
+    document = json_response(get(conn, ~p"/api/v1/members"), 200, @media_type)
     data = document["data"]
 
     for member <- data do
       wallets =
         json_response(
-          get(build_conn(), member["relationships"]["wallets"]["links"]["related"]),
+          get(conn, member["relationships"]["wallets"]["links"]["related"]),
           200,
           @media_type
         )
@@ -285,7 +290,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     created = conn |> post_member(%{"name" => "Ada", "email" => "ada@example.com"})
     %{"data" => %{"id" => id}} = document = json_response(created, 201, @media_type)
 
-    conn = get(build_conn(), ~p"/api/v1/members/#{id}")
+    conn = get(conn, ~p"/api/v1/members/#{id}")
 
     assert json_response(conn, 200, @media_type) == document
   end
@@ -364,7 +369,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert get_resp_header(conn, "location") == ["/api/v1/members/#{id}"]
     assert {:ok, _uuid} = Ecto.UUID.cast(id)
 
-    wallets_conn = get(build_conn(), ~p"/api/v1/members/#{id}/wallets")
+    wallets_conn = get(conn, ~p"/api/v1/members/#{id}/wallets")
 
     assert %{"data" => [%{"type" => "wallets", "id" => wallet_id}], "meta" => %{"total" => 1}} =
              json_response(wallets_conn, 200, @media_type)
@@ -398,7 +403,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     })
 
     conn =
-      post_member(build_conn(), %{
+      post_member(conn, %{
         "customerReference" => "C-2",
         "name" => "Other",
         "email" => "ADA@example.com"
@@ -418,7 +423,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     })
 
     conn =
-      post_member(build_conn(), %{
+      post_member(conn, %{
         "customerReference" => "C-1",
         "name" => "Grace",
         "email" => "grace@example.com"
@@ -456,11 +461,11 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
 
     assert %{"data" => [%{"attributes" => %{"name" => "Ada"}}], "meta" => %{"total" => 1}} =
-             json_response(get(build_conn(), ~p"/api/v1/members"), 200, @media_type)
+             json_response(get(conn, ~p"/api/v1/members"), 200, @media_type)
 
     for path <- ["/api/v1/members/#{other_id}", "/api/v1/members/#{other_id}/wallets"] do
       assert %{"errors" => [%{"code" => "not_found"}]} =
-               build_conn() |> get(path) |> Map.get(:resp_body) |> Jason.decode!()
+               conn |> get(path) |> Map.get(:resp_body) |> Jason.decode!()
     end
   end
 

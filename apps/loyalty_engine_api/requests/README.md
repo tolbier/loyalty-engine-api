@@ -17,13 +17,28 @@ starts a server on port 4100 against a throwaway database, runs every file, and
 removes both, so your development database on port 4000 stays as it was. CI
 runs it on every pull request. Options after the command go to httpyac.
 
+Since step 7.9 the requests of `members/` and `ledger/` send a partner's API
+key in `Authorization: Bearer` and use that partner's currency (D48), from the
+variables `apiKey` and `currency`. `mix requests` creates the partner `Requests
+Partner` with its `REQ` program and an API key of it, and passes both. Against
+another server, create a key for one of your partners, with `POST
+/api/v1/api-keys` as one of its users, and pass the variables yourself, or put
+them in `http-client.private.env.json` at the repository root, which Git
+ignores and httpyac merges with `http-client.env.json`:
+
+```json
+{ "local": { "apiKey": "le_live_...", "currency": "ACME" } }
+```
+
 ```sh
 # Every file, against a throwaway server and database
 mix requests
 # The local server, which keeps what the requests create
-npx httpyac send --env local --all 'apps/loyalty_engine_api/requests/**/*.http'
+npx httpyac send --env local --all 'apps/loyalty_engine_api/requests/**/*.http' \
+  --var apiKey=le_live_... --var currency=ACME
 # The Fly.io demo
-npx httpyac send --env prod --all 'apps/loyalty_engine_api/requests/**/*.http'
+npx httpyac send --env prod --all 'apps/loyalty_engine_api/requests/**/*.http' \
+  --var apiKey=le_live_... --var currency=ACME
 ```
 
 In VS Code, choose the environment in the status bar, in the *Environments*
@@ -34,16 +49,16 @@ file. New
 environments, such as a local server on another port, go in
 `http-client.env.json`.
 
-The files of `identity/` sign in as `requests@example.com`, which `mix
-requests` creates as an operator, or, for the API keys, as
-`partner@example.com`, a user of the partner `Requests Partner` with its `REQ`
-program, and read the emailed token from the development mailbox at
-`/dev/mailbox`. Against the local server, create those users once with `mix
-loyalty_engine.create_user requests@example.com --operator`, `mix
-loyalty_engine.create_partner "Requests Partner" --currency REQ`, and `mix
-loyalty_engine.create_user partner@example.com --partner PARTNER_ID`. They do not run against `prod`, which has no mailbox, and at
-most 5 links per hour go to one email, so restart the local server to run
-them more often.
+The files of `identity/` sign in as `requests@example.com`, which `mix requests`
+creates as an operator, or, for the API keys, as `partner@example.com`, a user
+of the partner `Requests Partner` with its `REQ` program, and read the emailed
+token from the development mailbox at `/dev/mailbox`. Against the local server,
+create those users once with `mix loyalty_engine.create_user
+requests@example.com --operator`, `mix loyalty_engine.create_partner "Requests
+Partner" --currency REQ`, and `mix loyalty_engine.create_user
+partner@example.com --partner PARTNER_ID`. They do not run against `prod`, which
+has no mailbox, and at most 5 links per hour go to one email, so restart the
+local server to run them more often.
 
 The terminal run reports every failed assertion, so it checks the deployed API
 too, with `--env prod`. The unavailable database case of `check_readiness.http`

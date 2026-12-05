@@ -360,32 +360,35 @@ D35 lists how each domain error maps to a status and a code. A missing
 
 Since step 7.6 every ledger operation acts for one partner (D45). The
 members, wallets, programs, and transactions routes run the
-`partner_scoped` pipeline: `Auth` with `optional: true`, then
-`PartnerScope`, which assigns `:partner_id`. Each controller passes it as the
+`partner_scoped` pipeline: `Auth` with `api_keys: true`, which requires
+credentials since step 7.9 (D48), then `PartnerScope`, which assigns
+`:partner_id`. Each controller passes it as the
 first argument of the `Ledger` facade.
 
 ```mermaid
 sequenceDiagram
   participant C as Client
-  participant A as Auth, optional
+  participant A as Auth
   participant S as PartnerScope
   participant T as Controller
   participant L as LoyaltyEngine.Ledger
-  C->>A: request, with or without credentials
-  A-->>C: 401 for invalid credentials, 403 for a cookie write without X-CSRF-Token
-  A->>S: current_user, or none
-  S->>T: partner_id: the user's partner, or the demo partner
+  C->>A: request with a session cookie, a personal token, or an API key
+  A-->>C: 401 without valid credentials, 403 for a cookie write without X-CSRF-Token
+  A->>S: current_user or current_api_key
+  S->>T: partner_id: the key's or the user's partner, or the demo partner
   T->>L: operation(partner_id, ...)
   L-->>T: only the partner's programs and their accounts
 ```
 
-- **Who acts.** A partner user acts for their partner. An anonymous caller,
-  and a user of no partner, such as an operator, act for the demo partner
-  until step 7.9 requires credentials and step 7.10 gives operators their own
-  views.
-- **Credentials sent are checked.** An invalid bearer token or session answers
-  `401`, and a write with the session cookie needs its `X-CSRF-Token`, as on
-  the authenticated routes, so a cookie never acts for its user without it.
+- **Who acts.** An API key and a partner user act for their partner. A user
+  of no partner, such as an operator, acts for the demo partner until step
+  7.10 gives operators their own views (D48).
+- **Credentials are required.** Since step 7.9 a request without credentials,
+  or with an invalid bearer token or session, answers `401` with
+  `WWW-Authenticate: Bearer`, and a write with the session cookie needs its
+  `X-CSRF-Token`, so a cookie never acts for its user without it. Only the
+  health check, the API reference, and the sign-in endpoints answer without
+  credentials.
 - **Not found outside the scope.** A currency of another partner's program
   answers `422` `unknown_currency`; its transactions answer `404`; a wallet,
   which is global like its member, shows only the accounts of the partner's
@@ -673,8 +676,9 @@ flowchart LR
 Step 7.5 implements the sign-in of
 [D42](DECISIONS.md#d42-sign-people-in-with-magic-links-and-partner-systems-with-api-keys),
 with the choices of
-[D44](DECISIONS.md#d44-implement-sign-in-in-an-identity-context). Until step
-7.9 these endpoints only identify people: every other endpoint stays public.
+[D44](DECISIONS.md#d44-implement-sign-in-in-an-identity-context). Since step
+7.9 every other endpoint, except the health check and the API reference,
+requires these credentials or an API key (D48).
 
 | Method and path | Operation | Credentials | Success |
 | --- | --- | --- | --- |
@@ -1064,9 +1068,8 @@ flowchart LR
   the session cookie with CSRF protection, and personal tokens exist since
   step 7.5, and partners, their programs and users, and the scope of the
   ledger to a partner since step 7.6 (D45). Enrolled customers, partner API
-  keys, and the operator's onboarding of partners come next. Until step 7.9,
-  every endpoint except the current user's answers anonymous callers, as the
-  demo partner.
+  keys, and required credentials exist since steps 7.7 to 7.9 (D46 to D48);
+  the operator's views and onboarding of partners come next.
 
 ```mermaid
 flowchart LR

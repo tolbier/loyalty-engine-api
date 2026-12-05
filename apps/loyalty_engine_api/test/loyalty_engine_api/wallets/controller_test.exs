@@ -15,6 +15,9 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
   setup :verify_on_exit!
 
   setup do
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore)
+
     stub_with_adapter(MemberStore)
     stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
     stub_with_adapter(LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer)
@@ -22,6 +25,8 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
     enrol_member!(%{name: "Ada", email: "ada@example.com"})
   end
+
+  setup :sign_in_operator
 
   describe "GET /api/v1/wallets/:id" do
     for id <- [Ecto.UUID.generate(), "42"] do

@@ -90,15 +90,6 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
                json_response(conn, 200, @media_type)
     end
 
-    test "[RM_7_6] lists the demo partner's programs to an anonymous caller", %{conn: conn} do
-      conn = get(conn, ~p"/api/v1/programs?page[size]=1")
-
-      assert currencies(conn) == ["DEMO"]
-
-      assert %{"meta" => %{"total" => 1}, "links" => %{"next" => nil}} =
-               json_response(conn, 200, @media_type)
-    end
-
     test "[RM_7_6] rejects credentials that are sent but invalid", %{conn: conn} do
       conn = conn |> put_req_header("authorization", "Bearer nope") |> get(~p"/api/v1/programs")
 
@@ -108,7 +99,27 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   end
 
   describe "the partner's scope over HTTP" do
-    test "[RM_7_6] a partner user earns only in their partner's programs, and sees only them",
+    test "[RM_7_6] a write with the session cookie needs its CSRF token",
+         %{session: session, wallet_id: wallet_id} do
+      conn = session |> signed_in() |> earn(wallet_id, "ACME", "order-1")
+
+      assert %{"errors" => [%{"code" => "invalid_csrf_token"}]} =
+               json_response(conn, 403, @media_type)
+    end
+  end
+
+  describe "required authentication" do
+    test "[RM_7_9] lists the demo partner's programs to an operator" do
+      %{conn: conn} = sign_in_operator(%{conn: build_conn()})
+      conn = get(conn, ~p"/api/v1/programs?page[size]=1")
+
+      assert currencies(conn) == ["DEMO"]
+
+      assert %{"meta" => %{"total" => 1}, "links" => %{"next" => nil}} =
+               json_response(conn, 200, @media_type)
+    end
+
+    test "[RM_7_9] a partner user earns only in their partner's programs, and an operator does not see them",
          %{session: session, wallet_id: wallet_id} do
       token = csrf(session)
       as_partner = fn -> session |> signed_in() |> put_req_header("x-csrf-token", token) end
@@ -138,18 +149,33 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
 
       assert [%{"attributes" => %{"currency" => "ACME", "balance" => 10}}] = wallet["included"]
 
-      anonymous = build_conn() |> get(~p"/api/v1/transactions/#{transaction_id}")
+      %{conn: operator} = sign_in_operator(%{conn: build_conn()})
+      conn = get(operator, ~p"/api/v1/transactions/#{transaction_id}")
 
-      assert %{"errors" => [%{"code" => "not_found"}]} =
-               json_response(anonymous, 404, @media_type)
+      assert %{"errors" => [%{"code" => "not_found"}]} = json_response(conn, 404, @media_type)
     end
 
-    test "[RM_7_6] a write with the session cookie needs its CSRF token",
-         %{session: session, wallet_id: wallet_id} do
-      conn = session |> signed_in() |> earn(wallet_id, "ACME", "order-1")
+    for {method, path} <- [
+          get: "/api/v1/programs",
+          get: "/api/v1/members",
+          post: "/api/v1/members",
+          get: "/api/v1/members/42/wallets",
+          get: "/api/v1/wallets/42",
+          post: "/api/v1/wallets/42/earn",
+          post: "/api/v1/wallets/42/redeem",
+          get: "/api/v1/wallets/42/transactions",
+          get: "/api/v1/transactions/42",
+          post: "/api/v1/transactions/42/reversal"
+        ] do
+      test "[RM_7_9] #{method |> to_string() |> String.upcase()} #{path} rejects a request without credentials",
+           %{conn: conn} do
+        conn = dispatch(conn, @endpoint, unquote(method), unquote(path), nil)
 
-      assert %{"errors" => [%{"code" => "invalid_csrf_token"}]} =
-               json_response(conn, 403, @media_type)
+        assert %{"errors" => [%{"code" => "unauthenticated"}]} =
+                 json_response(conn, 401, @media_type)
+
+        assert get_resp_header(conn, "www-authenticate") == ["Bearer"]
+      end
     end
   end
 

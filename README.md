@@ -23,8 +23,8 @@ per program, earn, redeem, and reverse points, fetch a transaction, list a
 wallet's transaction history, and list the partner's programs. Every ledger
 operation acts for one partner: a signed-in partner user's, an API key's, which
 a partner user creates and revokes for the partner's systems (D47), or the demo
-partner for anonymous callers and operators until authentication is required
-(D45).
+partner for operators until their own views exist (D45). Every endpoint except
+the health check, the API reference, and sign-in requires credentials (D48).
 
 ## How it works
 
@@ -167,18 +167,6 @@ curl -i http://localhost:4000/api/health
 It returns `200` with `{"meta":{"status":"ok"}}`, or `503` with a
 `service_unavailable` error when the database is unavailable.
 
-Enrol a customer of the demo partner, which emails them a notice, and read
-their wallets:
-
-```bash
-curl -i http://localhost:4000/api/v1/members \
-  -H 'Content-Type: application/vnd.api+json' \
-  -d '{"data":{"type":"members","attributes":{"customerReference":"C-1","name":"Ada","email":"ada@example.com"}}}'
-curl -i http://localhost:4000/api/v1/members
-curl -i http://localhost:4000/api/v1/members/<id>/wallets
-curl -i http://localhost:4000/api/v1/wallets/<wallet-id>
-```
-
 Sign in with a magic link. Create a user, ask for a link, and open the email in
 the local mailbox at <http://localhost:4000/dev/mailbox>; the web client's
 sign-in page exchanges its token for the session cookie:
@@ -190,6 +178,20 @@ mix loyalty_engine.create_user grace@acme.com --partner PARTNER_ID
 curl -i http://localhost:4000/api/v1/sign-in-links \
   -H 'Content-Type: application/vnd.api+json' \
   -d '{"data":{"type":"signInLinks","attributes":{"email":"ada@example.com"}}}'
+```
+
+A partner user creates an API key with `POST /api/v1/api-keys`, and the
+partner's systems send it to enrol a customer, which emails them a notice, and
+read their wallets:
+
+```bash
+KEY=le_live_...
+curl -i http://localhost:4000/api/v1/members \
+  -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/vnd.api+json' \
+  -d '{"data":{"type":"members","attributes":{"customerReference":"C-1","name":"Ada","email":"ada@example.com"}}}'
+curl -i http://localhost:4000/api/v1/members -H "Authorization: Bearer $KEY"
+curl -i http://localhost:4000/api/v1/members/<id>/wallets -H "Authorization: Bearer $KEY"
 ```
 
 The files in `apps/loyalty_engine_api/requests/` have a request for every

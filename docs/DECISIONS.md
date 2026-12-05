@@ -2295,3 +2295,44 @@ exception of D42 a property of the routes, not of each controller.
 - Step 7.9 makes credentials required on the partner's routes, so a key
   becomes the way a partner's systems reach them.
 - The web client manages the keys in its step 5.5.
+
+## D48. Require credentials on every endpoint but health, reference, and sign-in
+
+**Status.** Accepted in step 7.9.
+
+**Context.** Until step 7.9 the members, wallets, programs, and transactions
+routes answered anonymous callers as the demo partner (D45), so anyone could
+enrol members and move points in the deployed demo.
+
+**Decision.**
+
+- **Required everywhere.** `Auth` no longer has an optional mode: every route
+  that uses it answers `401` `unauthenticated`, with `WWW-Authenticate:
+  Bearer`, without a valid session cookie, personal token, or, on the partner
+  routes, API key. The health check, the API reference, and the requests that
+  sign in stay open.
+- **Operators keep the demo partner.** A user of no partner, such as an
+  operator, still acts for the demo partner on the partner routes, so the web
+  client's Partner section keeps working for operators until step 7.10 gives
+  them their own views.
+- **OpenAPI.** Every partner operation declares the `sessionCookie` and
+  `bearerToken` schemes and `401`, and its writes the `X-CSRF-Token` header.
+- **Requests.** `mix requests` creates an API key of `Requests Partner`, and
+  the files of `members/` and `ledger/` send it with the partner's currency,
+  from the variables `apiKey` and `currency`.
+
+**Reason.** Closing the public writes is the point of the step; an optional
+mode left in `Auth` would only invite a route to forget its credentials.
+Sending an API key from the request files exercises the credential that a
+partner's systems use. Keeping operators on the demo partner avoids breaking
+the web client before the operator views exist.
+
+**Consequences.**
+
+- The HTTP tests sign in an operator with `ConnCase.sign_in_operator/1`, which
+  keeps their demo-partner data; those changes are mechanical and keep their
+  `[RM_X_Y]` prefixes.
+- The web client already sends visitors to sign in before a section opens, so
+  it needs no change.
+- Running the request files against the local server or the demo needs an API
+  key of one of your partners and its currency.

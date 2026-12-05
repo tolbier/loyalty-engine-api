@@ -15,6 +15,9 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
   setup :verify_on_exit!
 
   setup do
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore)
+
     stub_with_adapter(MemberStore)
     stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
     stub_with_adapter(LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer)
@@ -24,6 +27,8 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     %{wallet_id: wallet_id} = enrol_member!(%{name: "Ada", email: "ada@example.com"})
     %{wallet_id: wallet_id}
   end
+
+  setup :sign_in_operator
 
   defp movement(attributes) do
     %{"data" => %{"type" => "transactions", "attributes" => attributes}}
@@ -107,7 +112,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     test "[RM_7_3] answers a retry as the first attempt, without earning twice",
          %{conn: conn, wallet_id: wallet_id} do
       first = earn(conn, wallet_id)
-      retry = earn(build_conn(), wallet_id)
+      retry = earn(conn, wallet_id)
 
       assert json_response(retry, 201, @media_type)["data"]["id"] ==
                json_response(first, 201, @media_type)["data"]["id"]
@@ -120,7 +125,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
 
     test "[RM_7_3] rejects a key reused for another request", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
-      conn = earn(build_conn(), wallet_id, %{"amount" => 50})
+      conn = earn(conn, wallet_id, %{"amount" => 50})
 
       assert error_codes(conn, 422) == ["idempotency_key_reused"]
     end
@@ -136,7 +141,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                |> json_response(400, @media_type)
                |> Map.fetch!("errors")
 
-      assert error_codes(earn(build_conn(), wallet_id, %{}, "é"), 400) ==
+      assert error_codes(earn(conn, wallet_id, %{}, "é"), 400) ==
                ["invalid_idempotency_key"]
     end
 
@@ -177,18 +182,18 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
 
       assert error_codes(post_action(conn, path, wrong_type, "k"), 409) == ["conflict"]
 
-      assert error_codes(post_action(build_conn(), path, with_id, "k"), 403) == [
+      assert error_codes(post_action(conn, path, with_id, "k"), 403) == [
                "client_generated_id"
              ]
 
-      assert error_codes(post_action(build_conn(), path, %{}, "k"), 400) == ["bad_request"]
+      assert error_codes(post_action(conn, path, %{}, "k"), 400) == ["bad_request"]
     end
   end
 
   describe "POST /api/v1/wallets/:id/redeem" do
     test "[RM_7_3] redeems and returns the lower balance", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
-      conn = redeem(build_conn(), wallet_id, 30, "discount-7")
+      conn = redeem(conn, wallet_id, 30, "discount-7")
 
       assert %{
                "data" => %{"attributes" => %{"kind" => "redeem"}},
@@ -199,7 +204,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     test "[RM_7_3] rejects more points than the balance", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
 
-      assert error_codes(redeem(build_conn(), wallet_id, 101, "discount-7"), 422) ==
+      assert error_codes(redeem(conn, wallet_id, 101, "discount-7"), 422) ==
                ["insufficient_balance"]
     end
   end
@@ -209,8 +214,8 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
       %{earn_id: json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]}
     end
 
-    test "[RM_7_3] reverses a transaction with a reason", %{earn_id: earn_id} do
-      conn = reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-42")
+    test "[RM_7_3] reverses a transaction with a reason", %{conn: conn, earn_id: earn_id} do
+      conn = reverse(conn, earn_id, %{"reason" => "refund"}, "undo-42")
 
       assert %{
                "data" => %{
@@ -224,14 +229,14 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
 
     test "[RM_7_3] rejects a second reversal, a reversal of a reversal, and an unknown reason",
-         %{earn_id: earn_id} do
-      reversal = reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-1")
+         %{conn: conn, earn_id: earn_id} do
+      reversal = reverse(conn, earn_id, %{"reason" => "refund"}, "undo-1")
       reversal_id = json_response(reversal, 201, @media_type)["data"]["id"]
 
-      assert error_codes(reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo-2"), 422) ==
+      assert error_codes(reverse(conn, earn_id, %{"reason" => "refund"}, "undo-2"), 422) ==
                ["already_reversed"]
 
-      assert error_codes(reverse(build_conn(), reversal_id, %{"reason" => "refund"}, "u3"), 422) ==
+      assert error_codes(reverse(conn, reversal_id, %{"reason" => "refund"}, "u3"), 422) ==
                ["not_reversible"]
 
       assert [
@@ -240,16 +245,16 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                  "source" => %{"pointer" => "/data/attributes/reason"}
                }
              ] =
-               reverse(build_conn(), earn_id, %{"reason" => "whim"}, "u4")
+               reverse(conn, earn_id, %{"reason" => "whim"}, "u4")
                |> json_response(422, @media_type)
                |> Map.fetch!("errors")
     end
 
     test "[RM_7_3] rejects reversing an earn whose points were spent",
-         %{earn_id: earn_id, wallet_id: wallet_id} do
-      redeem(build_conn(), wallet_id, 30, "discount-7")
+         %{conn: conn, earn_id: earn_id, wallet_id: wallet_id} do
+      redeem(conn, wallet_id, 30, "discount-7")
 
-      assert error_codes(reverse(build_conn(), earn_id, %{"reason" => "refund"}, "undo"), 422) ==
+      assert error_codes(reverse(conn, earn_id, %{"reason" => "refund"}, "undo"), 422) ==
                ["insufficient_balance"]
     end
 
@@ -264,7 +269,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
       created = earn(conn, wallet_id)
       [location] = get_resp_header(created, "location")
 
-      assert json_response(get(build_conn(), location), 200, @media_type) ==
+      assert json_response(get(conn, location), 200, @media_type) ==
                json_response(created, 201, @media_type)
     end
 
@@ -295,7 +300,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              json_response(conn, 422, @media_type)["errors"]
 
     assert json_response(
-             get(build_conn(), "/api/v1/wallets/#{wallet_id}/transactions"),
+             get(conn, "/api/v1/wallets/#{wallet_id}/transactions"),
              200,
              @media_type
            )["meta"] == %{"total" => 0}
@@ -304,7 +309,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
   describe "GET /api/v1/wallets/:id/transactions" do
     setup %{conn: conn, wallet_id: wallet_id} do
       earn = json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]
-      redeem = json_response(redeem(build_conn(), wallet_id, 30, "d-7"), 201, @media_type)
+      redeem = json_response(redeem(conn, wallet_id, 30, "d-7"), 201, @media_type)
       %{ids: [redeem["data"]["id"], earn]}
     end
 

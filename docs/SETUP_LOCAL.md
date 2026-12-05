@@ -76,8 +76,9 @@ mix loyalty_engine.create_user you@example.com --operator
 2. Open the email in the local mailbox at <http://localhost:4000/dev/mailbox>.
 3. Follow its link, which returns to the web client signed in.
 
-An operator, and an anonymous caller, act for the demo partner until the API
-requires credentials (D45). To work as a partner user, create a partner with
+Every API endpoint except the health check, the API reference, and sign-in
+requires credentials (D48). An operator acts for the demo partner until the
+operator views exist. To work as a partner user, create a partner with
 its first program, then a user of that partner with the id it prints:
 
 ```bash
