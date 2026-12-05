@@ -55,7 +55,8 @@ defmodule LoyaltyEngineApi.Router do
   end
 
   # The operator's views of every partner and member (D49), the onboarding of
-  # partners (D51), and the platform's summary (D53).
+  # partners (D51), the platform's summary (D53), and the reconciliation of the
+  # ledger (D55).
   pipeline :operator do
     plug LoyaltyEngineApi.Auth
     plug LoyaltyEngineApi.RequireOperator
@@ -67,6 +68,7 @@ defmodule LoyaltyEngineApi.Router do
     resources "/partners", Partners.Controller, only: [:create, :index, :show]
     resources "/members", Members.Controller, only: [:index, :show]
     get "/summary", Summary.Controller, :show
+    get "/reconciliation", Reconciliation.Controller, :show
   end
 
   scope "/api/v1", LoyaltyEngineApi do

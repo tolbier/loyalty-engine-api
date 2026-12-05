@@ -218,4 +218,63 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       struct?: false
     )
   end
+
+  defmodule Reconciliation do
+    @moduledoc "OpenAPI schema of the `reconciliations` resource."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    discrepancy =
+      OpenApiSchema.object(%{
+        kind: %Schema{type: :string, enum: ["unbalanced_transaction", "balance_mismatch"]},
+        subject:
+          OpenApiSchema.object(%{
+            type: %Schema{type: :string, enum: ["transactions", "accounts"]},
+            id: %Schema{type: :string, format: :uuid, nullable: true}
+          }),
+        currency: %Schema{type: :string, nullable: true},
+        expected: %Schema{type: :integer},
+        actual: %Schema{type: :integer}
+      })
+
+    resource =
+      OpenApiSchema.resource("reconciliations",
+        attributes:
+          OpenApiSchema.object(%{
+            reconciled: %Schema{type: :boolean},
+            discrepancies: %Schema{type: :array, items: discrepancy}
+          }),
+        self_link?: true
+      )
+
+    OpenApiSpex.schema(
+      %Schema{
+        resource
+        | properties: %{resource.properties | id: %Schema{type: :string, enum: ["ledger"]}},
+          title: "Reconciliation",
+          description:
+            "Whether the ledger reconciles, and each unbalanced transaction, whose entries " <>
+              "sum to `actual` instead of 0, and each member account whose stored balance " <>
+              "`actual` differs from the sum of its entries, `expected`"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule ReconciliationDocument do
+    @moduledoc "OpenAPI schema of the document with the reconciliation of the ledger."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Operator.OpenApi.Reconciliation
+
+    OpenApiSpex.schema(
+      %{OpenApiSchema.object(%{data: Reconciliation}) | title: "ReconciliationDocument"},
+      struct?: false
+    )
+  end
 end

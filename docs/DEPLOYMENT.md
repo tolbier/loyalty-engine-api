@@ -222,7 +222,8 @@ so they do not run against the demo.
 
 Reconcile the deployed ledger (D34) whenever a manual change touched the
 database, after an incident, or before trusting the balances for a demo. It
-only reads:
+only reads. An operator signed in to the web client or with a personal token
+runs it with `GET /api/v1/operator/reconciliation` (D55); without the API:
 
 ```sh
 fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Ledger.reconcile())'"
