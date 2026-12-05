@@ -78,8 +78,9 @@ fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.crea
 fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user(\"you@acme.com\", partner: \"PARTNER_ID\")'"
 ```
 
-A partner user reaches only their partner's programs. Operators and anonymous
-callers act for the demo partner until the API requires credentials.
+A partner user reaches only their partner's programs, and requests without
+credentials answer `401` (D48). Operators act for the demo partner until the
+operator views exist.
 
 ## Fake members
 

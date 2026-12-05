@@ -254,7 +254,7 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.8** Let a partner user create, list, and revoke API keys for the
   partner's systems, stored as hashes, and authenticate the partner's routes
   with them (D47).
-- [ ] **7.9** Require authentication on every endpoint except the health
+- [x] **7.9** Require authentication on every endpoint except the health
   check and the API reference, closing the public write access of the demo,
   with authorization tests per role, security schemes in the OpenAPI
   document, and credentials seeded by `mix requests`.

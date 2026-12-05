@@ -7,6 +7,7 @@
 # Expected: 200 with data, each member's wallets included, links
 # first/prev/next/last, and meta.total.
 GET {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
 Accept: application/vnd.api+json
 
 ?? status == 200
@@ -14,12 +15,14 @@ Accept: application/vnd.api+json
 ### List members, second page of two
 # Expected: 200 with at most two members and links to the neighbouring pages.
 GET {{baseUrl}}/api/v1/members?page[number]=2&page[size]=2
+Authorization: Bearer {{apiKey}}
 
 ?? status == 200
 
 ### List members with a page size above the maximum
 # Expected: 400 with code bad_request (PAGE_MAX_SIZE is 100 when unset).
 GET {{baseUrl}}/api/v1/members?page[size]=101
+Authorization: Bearer {{apiKey}}
 
 ?? status == 400
 ?? js response.parsedBody.errors[0].code == bad_request
@@ -27,6 +30,7 @@ GET {{baseUrl}}/api/v1/members?page[size]=101
 ### List members with a page whose offset does not fit in a bigint
 # Expected: 400 with code bad_request.
 GET {{baseUrl}}/api/v1/members?page[number]=9223372036854775807&page[size]=100
+Authorization: Bearer {{apiKey}}
 
 ?? status == 400
 ?? js response.parsedBody.errors[0].code == bad_request
@@ -34,6 +38,7 @@ GET {{baseUrl}}/api/v1/members?page[number]=9223372036854775807&page[size]=100
 ### List members with an unknown query parameter
 # Expected: 400 with code bad_request.
 GET {{baseUrl}}/api/v1/members?sort=name
+Authorization: Bearer {{apiKey}}
 
 ?? status == 400
 ?? js response.parsedBody.errors[0].code == bad_request
@@ -41,6 +46,7 @@ GET {{baseUrl}}/api/v1/members?sort=name
 ### List members as HTML
 # Expected: 406 with code not_acceptable.
 GET {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
 Accept: text/html
 
 ?? status == 406

@@ -2312,6 +2312,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "406": {
             "content": {
               "application/vnd.api+json": {
@@ -2323,6 +2333,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "List the partner's members",
         "tags": [
           "Members"
@@ -2332,7 +2350,17 @@
         "callbacks": {},
         "description": "Enrols the partner's customer, linked to the member with the same email, who is created with a wallet when there is none, and emails them a notice. `Location` has the member's path.",
         "operationId": "enrolMember",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/vnd.api+json": {
@@ -2364,6 +2392,16 @@
               }
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
@@ -2426,6 +2464,14 @@
             "description": "Internal Server Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Enrol a member",
         "tags": [
           "Members"
@@ -2468,6 +2514,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/vnd.api+json": {
@@ -2489,6 +2545,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Fetch a member the partner enrolled",
         "tags": [
           "Members"
@@ -2549,6 +2613,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/vnd.api+json": {
@@ -2570,6 +2644,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "List a member's wallets",
         "tags": [
           "Wallets"
@@ -2579,7 +2661,7 @@
     "/api/v1/programs": {
       "get": {
         "callbacks": {},
-        "description": "The programs of the signed-in partner user's partner, or of the demo partner for anonymous callers and users of no partner until authentication is required.",
+        "description": "The programs of the partner of the API key or the partner user, or of the demo partner for a user of no partner until operators get their own views.",
         "operationId": "listPrograms",
         "parameters": [
           {
@@ -2643,6 +2725,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "List the partner's programs",
         "tags": [
           "Programs"
@@ -2930,6 +3020,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/vnd.api+json": {
@@ -2951,6 +3051,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Fetch a transaction",
         "tags": [
           "Ledger"
@@ -2977,6 +3085,15 @@
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3013,6 +3130,16 @@
               }
             },
             "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
@@ -3075,6 +3202,14 @@
             "description": "Unprocessable Content"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Reverse a transaction",
         "tags": [
           "Ledger"
@@ -3117,6 +3252,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/vnd.api+json": {
@@ -3138,6 +3283,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Fetch a wallet",
         "tags": [
           "Wallets"
@@ -3164,6 +3317,15 @@
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3201,6 +3363,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "403": {
             "content": {
               "application/vnd.api+json": {
@@ -3262,6 +3434,14 @@
             "description": "Unprocessable Content"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Earn points",
         "tags": [
           "Ledger"
@@ -3288,6 +3468,15 @@
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3325,6 +3514,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "403": {
             "content": {
               "application/vnd.api+json": {
@@ -3386,6 +3585,14 @@
             "description": "Unprocessable Content"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "Redeem points",
         "tags": [
           "Ledger"
@@ -3446,6 +3653,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/vnd.api+json": {
@@ -3467,6 +3684,14 @@
             "description": "Not Acceptable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
         "summary": "List a wallet's transactions",
         "tags": [
           "Ledger"

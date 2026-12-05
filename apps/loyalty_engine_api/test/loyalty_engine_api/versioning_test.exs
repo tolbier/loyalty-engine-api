@@ -9,11 +9,16 @@ defmodule LoyaltyEngineApi.VersioningTest do
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
 
   setup do
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
+    stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore)
+
     stub_with_adapter(MemberStore)
     stub_with_adapter(WalletStore)
 
     :ok
   end
+
+  setup :sign_in_operator
 
   test "[RM_7_3] GET /api/v1/members serves the members, with links under /api/v1", %{conn: conn} do
     body = conn |> get("/api/v1/members") |> json_api_response(200)

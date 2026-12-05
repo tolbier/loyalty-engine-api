@@ -31,32 +31,36 @@ defmodule LoyaltyEngineApi.Members.Controller do
       "Enrols the partner's customer, linked to the member with the same email, who is " <>
         "created with a wallet when there is none, and emails them a notice. " <>
         "`Location` has the member's path.",
+    parameters: [OpenApiSchema.csrf_token_parameter()],
     request_body:
       {"A members document", OpenApiSchema.media_type(), OpenApi.Enrolment, required: true},
+    security: OpenApiSchema.security(),
     responses:
       [{201, OpenApiSchema.response("The member and their wallets", OpenApi.MemberDocument)}] ++
-        OpenApiSchema.errors([400, 403, 406, 409, 415, 422, 500])
+        OpenApiSchema.errors([400, 401, 403, 406, 409, 415, 422, 500])
   )
 
   operation(:index,
     operation_id: "listMembers",
     summary: "List the partner's members",
     parameters: OpenApiSchema.page_parameters(),
+    security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("A page of members", OpenApi.MemberCollection)}] ++
-        OpenApiSchema.errors([400, 406])
+        OpenApiSchema.errors([400, 401, 406])
   )
 
   operation(:show,
     operation_id: "fetchMember",
     summary: "Fetch a member the partner enrolled",
     parameters: [OpenApiSchema.id_parameter(:id, "Public id of the member")],
+    security: OpenApiSchema.security(),
     responses:
       [
         {200,
          OpenApiSchema.response("The member, their wallets, and accounts", OpenApi.MemberDocument)}
       ] ++
-        OpenApiSchema.errors([400, 404, 406])
+        OpenApiSchema.errors([400, 401, 404, 406])
   )
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()

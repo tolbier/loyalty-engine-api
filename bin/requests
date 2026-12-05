@@ -43,6 +43,18 @@ partner_id="$(mix loyalty_engine.create_partner "Requests Partner" --currency RE
   grep '^Created the partner' |
   grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')"
 mix loyalty_engine.create_user partner@example.com --partner "$partner_id" >/dev/null
+# The API key of that partner, which the requests of the partner's routes send
+# in Authorization: Bearer, since step 7.9 requires credentials (D48).
+api_key="$(PARTNER_ID="$partner_id" mix run -e '
+  {:ok, user} =
+    LoyaltyEngine.Identity.register_user(%{
+      email: "requests-keys@example.com",
+      partner_id: System.fetch_env!("PARTNER_ID")
+    })
+
+  {:ok, %{secret: secret}} = LoyaltyEngine.Identity.create_api_key(user, %{name: "requests"})
+  IO.puts("API_KEY=" <> secret)
+' 2>/dev/null | grep '^API_KEY=' | cut -d= -f2-)"
 
 mix phx.server >"$log" 2>&1 &
 server_pid=$!
@@ -60,4 +72,5 @@ for _ in $(seq 1 120); do
 done
 
 npx --yes "httpyac@$HTTPYAC_VERSION" send --env requests --all \
-  'apps/loyalty_engine_api/requests/**/*.http' --output short "$@"
+  'apps/loyalty_engine_api/requests/**/*.http' --output short \
+  --var "apiKey=$api_key" --var currency=REQ "$@"

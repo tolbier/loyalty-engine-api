@@ -7,9 +7,8 @@ defmodule LoyaltyEngineApi.Auth do
   answers `403`, since keys do not manage keys or users. A bearer token is
   never ignored: when it is invalid, the cookie is not tried.
 
-  With `optional: true`, a request without credentials goes on without
-  `:current_user`, for the routes that answer anonymous callers until step
-  7.9; credentials that are sent are still checked, including the CSRF token.
+  Since step 7.9 every route that uses it requires credentials, and a request
+  without them answers `401` with `WWW-Authenticate: Bearer`.
 
   A request authenticated by the cookie that changes state must send the CSRF
   token of its session in `X-CSRF-Token`, on top of `SameSite=Lax` and the
@@ -43,7 +42,7 @@ defmodule LoyaltyEngineApi.Auth do
       {:api_key, secret} -> authenticate_api_key(conn, secret, opts[:api_keys])
       {:personal, secret} -> authenticate(conn, :personal, secret)
       {:session, secret} -> conn |> authenticate(:session, secret) |> check_csrf(secret)
-      :none -> if opts[:optional], do: conn, else: unauthenticated(conn)
+      :none -> unauthenticated(conn)
     end
   end
 

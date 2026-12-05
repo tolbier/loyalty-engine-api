@@ -6,6 +6,7 @@
 ### Setup: create a member with their wallet
 # @name createMember
 POST {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
 Content-Type: application/vnd.api+json
 
 {"data": {"type": "members", "attributes": {"customerReference": "c-{{$guid}}", "name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
@@ -16,26 +17,30 @@ Content-Type: application/vnd.api+json
 ### Fetch the new wallet
 # Expected: 200 with the member relationship and no accounts yet.
 GET {{baseUrl}}/api/v1/wallets/{{walletId}}
+Authorization: Bearer {{apiKey}}
 
 ?? status == 200
 
-### Setup: earn points in the demo program
+### Setup: earn points in the partner's program
 POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
+Authorization: Bearer {{apiKey}}
 Content-Type: application/vnd.api+json
 Idempotency-Key: fetch-wallet-{{walletId}}
 
-{"data": {"type": "transactions", "attributes": {"currency": "DEMO", "amount": 100}}}
+{"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 100}}}
 
 ### Fetch the wallet with its account
-# Expected: 200 with the accounts relationship and the DEMO account included
+# Expected: 200 with the accounts relationship and the the partner's currency account included
 # with balance 100.
 GET {{baseUrl}}/api/v1/wallets/{{walletId}}
+Authorization: Bearer {{apiKey}}
 
 ?? status == 200
 
 ### Fetch an unknown wallet
 # Expected: 404 with code not_found.
 GET {{baseUrl}}/api/v1/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f
+Authorization: Bearer {{apiKey}}
 
 ?? status == 404
 ?? js response.parsedBody.errors[0].code == not_found
@@ -43,6 +48,7 @@ GET {{baseUrl}}/api/v1/wallets/6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f
 ### Fetch a wallet by an id that is not a UUID
 # Expected: 404 with code not_found.
 GET {{baseUrl}}/api/v1/wallets/42
+Authorization: Bearer {{apiKey}}
 
 ?? status == 404
 ?? js response.parsedBody.errors[0].code == not_found

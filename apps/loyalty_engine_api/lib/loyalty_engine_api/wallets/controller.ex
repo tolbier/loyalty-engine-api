@@ -24,9 +24,10 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
     operation_id: "fetchWallet",
     summary: "Fetch a wallet",
     parameters: [OpenApiSchema.id_parameter(:id, "Public id of the wallet")],
+    security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("The wallet and its accounts", OpenApi.WalletDocument)}] ++
-        OpenApiSchema.errors([400, 404, 406])
+        OpenApiSchema.errors([400, 401, 404, 406])
   )
 
   operation(:index,
@@ -36,9 +37,10 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
       OpenApiSchema.id_parameter(:member_id, "Public id of the member")
       | OpenApiSchema.page_parameters()
     ],
+    security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("A page of the member's wallets", OpenApi.WalletCollection)}] ++
-        OpenApiSchema.errors([400, 404, 406])
+        OpenApiSchema.errors([400, 401, 404, 406])
   )
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()

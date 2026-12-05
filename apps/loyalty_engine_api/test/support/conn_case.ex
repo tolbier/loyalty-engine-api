@@ -58,6 +58,22 @@ defmodule LoyaltyEngineApi.ConnCase do
     %{member_id: member_id, wallet_id: wallet.public_id}
   end
 
+  @doc """
+  Signs in a new operator with a personal token and returns `conn` with it in
+  `Authorization: Bearer`, so its requests act for the demo partner (D48).
+  Use it as `setup :sign_in_operator` after stubbing the user and personal
+  token ports with their adapters.
+  """
+  def sign_in_operator(%{conn: conn}) do
+    email = "operator-#{System.unique_integer([:positive])}@example.com"
+    {:ok, user} = LoyaltyEngine.Identity.register_user(%{email: email, operator: true})
+
+    {:ok, %{secret: secret}} =
+      LoyaltyEngine.Identity.create_personal_token(user, %{name: "tests"})
+
+    %{conn: Plug.Conn.put_req_header(conn, "authorization", "Bearer " <> secret)}
+  end
+
   setup tags do
     LoyaltyEngine.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
