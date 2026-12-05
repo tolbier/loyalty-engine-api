@@ -25,10 +25,11 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     summary: "List the partner's API keys",
     description:
       "Every key of the partner, revoked ones included, oldest first, without secrets.",
+    parameters: [OpenApiSchema.partner_parameter()],
     security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("The partner's API keys", OpenApi.ApiKeyCollection)}] ++
-        OpenApiSchema.errors([400, 401, 403, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   operation(:create,
@@ -39,13 +40,13 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     <key>`, which acts as the partner. The secret is in the answer only; store
     it then.
     """,
-    parameters: [OpenApiSchema.csrf_token_parameter()],
+    parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
     request_body:
       {"An apiKeys document", OpenApiSchema.media_type(), OpenApi.ApiKeyCreation, required: true},
     responses:
       [{201, OpenApiSchema.response("The key and its secret", OpenApi.CreatedApiKeyDocument)}] ++
-        OpenApiSchema.errors([400, 401, 403, 406, 409, 415, 422])
+        OpenApiSchema.errors([400, 401, 403, 404, 406, 409, 415, 422])
   )
 
   operation(:revoke,
@@ -54,6 +55,7 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     description:
       "A revoked key never authenticates again; it stays in the list with its last use.",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:id, "Public id of the key"),
       OpenApiSchema.csrf_token_parameter()
     ],
@@ -66,7 +68,8 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, api_keys} <- Identity.list_api_keys(conn.assigns.current_user) do
+         {:ok, api_keys} <-
+           Identity.list_api_keys(conn.assigns.current_user, conn.assigns.partner_id) do
       Response.send_document(conn, 200, JSON.index(api_keys))
     else
       error -> send_error(conn, error)
@@ -78,7 +81,9 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "apiKeys"),
          {:ok, %{api_key: api_key, secret: secret}} <-
-           Identity.create_api_key(conn.assigns.current_user, %{name: attributes["name"]}) do
+           Identity.create_api_key(conn.assigns.current_user, conn.assigns.partner_id, %{
+             name: attributes["name"]
+           }) do
       conn
       |> put_resp_header("location", JSON.path(api_key))
       |> Response.send_document(201, JSON.created(api_key, secret))
@@ -90,7 +95,8 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   @spec revoke(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def revoke(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, api_key} <- Identity.revoke_api_key(conn.assigns.current_user, id) do
+         {:ok, api_key} <-
+           Identity.revoke_api_key(conn.assigns.current_user, conn.assigns.partner_id, id) do
       Response.send_document(conn, 200, JSON.show(api_key))
     else
       error -> send_error(conn, error)
@@ -105,11 +111,11 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     Response.send_errors(conn, 422, errors)
   end
 
-  defp send_error(conn, {:error, :no_partner}) do
+  defp send_error(conn, {:error, :not_allowed}) do
     error =
       Error.new(403,
         code: "partner_user_required",
-        detail: "only a user of a partner manages its API keys"
+        detail: "only a user of the partner, or an operator, manages its API keys"
       )
 
     Response.send_errors(conn, 403, [error])

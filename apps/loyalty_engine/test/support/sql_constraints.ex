@@ -85,6 +85,31 @@ defmodule LoyaltyEngine.SqlConstraints do
     Ecto.UUID.load!(public_id)
   end
 
+  # Returns the public id, by which the ledger records who acted (D52).
+  def insert_user!(email) do
+    %{rows: [[public_id]]} =
+      Repo.query!(
+        "INSERT INTO users (public_id, email, operator, inserted_at, updated_at) " <>
+          "VALUES (gen_random_uuid(), $1, false, now(), now()) RETURNING public_id",
+        [email]
+      )
+
+    Ecto.UUID.load!(public_id)
+  end
+
+  # Returns the public id of a key of the partner.
+  def insert_api_key!(partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
+    %{rows: [[public_id]]} =
+      Repo.query!(
+        "INSERT INTO api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, md5(random()::text), '\\x00', 'Key', now()) " <>
+          "RETURNING public_id",
+        [Ecto.UUID.dump!(partner_id)]
+      )
+
+    Ecto.UUID.load!(public_id)
+  end
+
   def insert_member_account!(program_id, wallet_id, balance \\ 0) do
     one!(
       "INSERT INTO accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>

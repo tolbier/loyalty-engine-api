@@ -519,4 +519,39 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert LedgerStore.latest_transactions(other, 10) == []
     end
   end
+
+  test "[RM_7_17] records who moved and who reversed the points", ctx do
+    user = insert_user!("grace@example.com")
+    key = insert_api_key!()
+
+    {:ok, earn} = LedgerStore.earn(@partner, %{request(ctx) | acted_by_user_id: user})
+    assert {earn.acted_by_user_id, earn.acted_by_api_key_id} == {user, nil}
+
+    {:ok, reversal_request} =
+      ReversalRequest.validate(%{
+        transaction_id: earn.public_id,
+        reason: "refund",
+        idempotency_key: "undo-actor"
+      })
+
+    {:ok, reversal} =
+      LedgerStore.reverse(@partner, %{reversal_request | acted_by_api_key_id: key})
+
+    assert {reversal.acted_by_user_id, reversal.acted_by_api_key_id} == {nil, key}
+
+    assert {:ok, %{acted_by_user_id: ^user}} =
+             LedgerStore.fetch_transaction(@partner, earn.public_id)
+  end
+
+  test "[RM_7_17] the database refuses a transaction recorded by both a user and a key" do
+    user = insert_user!("grace@example.com")
+    key = insert_api_key!()
+
+    assert error_code(
+             "INSERT INTO transactions (public_id, type, idempotency_key, request_fingerprint, " <>
+               "acted_by_user_id, acted_by_api_key_id, inserted_at) " <>
+               "VALUES (gen_random_uuid(), 'earn', 'both', '\\x00', $1, $2, now())",
+             [Ecto.UUID.dump!(user), Ecto.UUID.dump!(key)]
+           ) == :check_violation
+  end
 end

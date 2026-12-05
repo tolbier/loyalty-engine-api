@@ -346,4 +346,52 @@ defmodule LoyaltyEngine.LedgerTest do
              latest_transactions: [transaction]
            }
   end
+
+  describe "the actor" do
+    @user "11111111-2222-4333-8444-555555555555"
+    @key "66666666-7777-4888-8999-aaaaaaaaaaaa"
+
+    test "[RM_7_17] an earn and a redemption record the user who moved the points" do
+      attrs = %{
+        wallet_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
+        currency: "ACME",
+        amount: 30,
+        idempotency_key: "order-1"
+      }
+
+      expect(PointsEarnerMock, :earn, fn @partner,
+                                         %MovementRequest{
+                                           acted_by_user_id: @user,
+                                           acted_by_api_key_id: nil
+                                         } ->
+        {:ok, %Transaction{}}
+      end)
+
+      expect(PointsRedeemerMock, :redeem, fn @partner,
+                                             %MovementRequest{acted_by_api_key_id: @key} ->
+        {:ok, %Transaction{}}
+      end)
+
+      assert {:ok, _earn} = Ledger.earn_points(@partner, attrs, {:user, @user})
+      assert {:ok, _redeem} = Ledger.redeem_points(@partner, attrs, {:api_key, @key})
+    end
+
+    test "[RM_7_17] a reversal records the API key that reversed it" do
+      attrs = %{
+        transaction_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
+        reason: "refund",
+        idempotency_key: "undo-1"
+      }
+
+      expect(TransactionReverserMock, :reverse, fn @partner,
+                                                   %ReversalRequest{
+                                                     acted_by_user_id: nil,
+                                                     acted_by_api_key_id: @key
+                                                   } ->
+        {:ok, %Transaction{}}
+      end)
+
+      assert {:ok, _reversal} = Ledger.reverse_transaction(@partner, attrs, {:api_key, @key})
+    end
+  end
 end

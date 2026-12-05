@@ -377,9 +377,9 @@ sequenceDiagram
 
 | Request | Facade | Success |
 | --- | --- | --- |
-| `POST /api/v1/wallets/:id/earn` | `Ledger.earn_points/2` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/v1/wallets/:id/redeem` | `Ledger.redeem_points/2` | `201`, `Location`, the transaction, and the member account |
-| `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/2` | `201`, `Location`, the reversal, and the member accounts |
+| `POST /api/v1/wallets/:id/earn` | `Ledger.earn_points/3` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/wallets/:id/redeem` | `Ledger.redeem_points/3` | `201`, `Location`, the transaction, and the member account |
+| `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/3` | `201`, `Location`, the reversal, and the member accounts |
 | `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/2` | `200` and the transaction |
 | `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/3`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
 | `GET /api/v1/programs` | `Ledger.list_programs/2` | `200`, a page of the partner's `programs` with `name` and `currency`, `links`, and `meta.total` |
@@ -394,8 +394,10 @@ Since step 7.6 every ledger operation acts for one partner (D45). The
 members, wallets, programs, and transactions routes run the
 `partner_scoped` pipeline: `Auth` with `api_keys: true`, which requires
 credentials since step 7.9 (D48), then `PartnerScope`, which assigns
-`:partner_id`. Each controller passes it as the
-first argument of the `Ledger` facade.
+`:partner_id` and `:actor`, the user or API key that acts. Each controller
+passes the partner as the first argument of the `Ledger` facade, and the
+actor to the movements, which record it (D52). The API key routes run
+`partner_users_scoped`, the same plugs without API keys.
 
 ```mermaid
 sequenceDiagram
@@ -407,14 +409,23 @@ sequenceDiagram
   C->>A: request with a session cookie, a personal token, or an API key
   A-->>C: 401 without valid credentials, 403 for a cookie write without X-CSRF-Token
   A->>S: current_user or current_api_key
-  S->>T: partner_id: the key's or the user's partner, or the demo partner
-  T->>L: operation(partner_id, ...)
+  S-->>C: 403 X-Partner-Id from anyone but an operator, 404 an unknown partner
+  S->>T: partner_id: the key's or the user's partner, the operator's choice, or the demo partner; actor
+  T->>L: operation(partner_id, ..., actor)
   L-->>T: only the partner's programs and their accounts
 ```
 
-- **Who acts.** An API key and a partner user act for their partner. A user
-  of no partner, such as an operator, acts for the demo partner on these
-  routes (D48); the operator's own views see every partner (D49).
+- **Who acts.** An API key and a partner user act for their partner. Since
+  step 7.17 an operator acts for the partner of the `X-Partner-Id` header, or
+  for the demo partner without it (D52); anyone else who sends it gets `403`
+  `partner_choice_not_allowed`, and an unknown partner `404`
+  `partner_not_found`. A user of no partner and no role acts for the demo
+  partner. The operator's own views see every partner (D49).
+- **Who is recorded.** Each new transaction keeps the user or API key that
+  recorded it, rendered as its `actor` relationship, and each API key the
+  users who created and revoked it, as `createdBy` and `revokedBy` (D52).
+  `ManageApiKeys` lets only the partner's own users and operators manage its
+  keys; anyone else gets `403` `partner_user_required`.
 - **Credentials are required.** Since step 7.9 a request without credentials,
   or with an invalid bearer token or session, answers `401` with
   `WWW-Authenticate: Bearer`, and a write with the session cookie needs its

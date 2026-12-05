@@ -11,7 +11,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
   defp insert!(partner_id, name \\ "Shop") do
     {:ok, api_key} =
       partner_id
-      |> ApiKey.create_changeset(ApiKey.generate(), %{name: name})
+      |> ApiKey.create_changeset(ApiKey.generate(), nil, %{name: name})
       |> ApiKeyStore.insert()
 
     api_key
@@ -43,13 +43,13 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     api_key = insert!(partner)
     revoked_at = ~U[2026-12-08 10:00:00.000000Z]
 
-    assert ApiKeyStore.revoke(other, api_key.public_id, revoked_at) == {:error, :not_found}
+    assert ApiKeyStore.revoke(other, api_key.public_id, revoked_at, nil) == {:error, :not_found}
 
     assert {:ok, %ApiKey{revoked_at: ^revoked_at}} =
-             ApiKeyStore.revoke(partner, api_key.public_id, revoked_at)
+             ApiKeyStore.revoke(partner, api_key.public_id, revoked_at, nil)
 
     assert {:ok, %ApiKey{revoked_at: ^revoked_at}} =
-             ApiKeyStore.revoke(partner, api_key.public_id, DateTime.utc_now())
+             ApiKeyStore.revoke(partner, api_key.public_id, DateTime.utc_now(), nil)
 
     assert ApiKeyStore.fetch_active(api_key.lookup_id) == {:error, :not_found}
     assert [%ApiKey{revoked_at: ^revoked_at}] = ApiKeyStore.list(partner)

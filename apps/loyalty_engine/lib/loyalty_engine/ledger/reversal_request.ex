@@ -20,7 +20,9 @@ defmodule LoyaltyEngine.Ledger.ReversalRequest do
           reason: String.t(),
           external_reference: String.t() | nil,
           idempotency_key: String.t(),
-          request_fingerprint: <<_::256>>
+          request_fingerprint: <<_::256>>,
+          acted_by_user_id: Ecto.UUID.t() | nil,
+          acted_by_api_key_id: Ecto.UUID.t() | nil
         }
 
   @typedoc "A field that validation checks."
@@ -38,6 +40,9 @@ defmodule LoyaltyEngine.Ledger.ReversalRequest do
     field :external_reference, :string
     field :idempotency_key, :string
     field :request_fingerprint, :binary
+    # Who acts (D52), set by the use case, not by the caller's attributes.
+    field :acted_by_user_id, Ecto.UUID
+    field :acted_by_api_key_id, Ecto.UUID
   end
 
   @doc """

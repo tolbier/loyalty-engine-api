@@ -5,7 +5,8 @@ defmodule LoyaltyEngine.Ledger.Transaction do
   corrected with a reversal, which refers to the transaction it reverses.
 
   It keeps the client's idempotency key and the SHA-256 fingerprint of its
-  request forever (D28). Its changeset checks the rules that the database also
+  request forever (D28), and, since step 7.17, the user or API key that
+  recorded it (D52). Its changeset checks the rules that the database also
   enforces, including that the entries sum to zero per currency.
   """
 
@@ -26,6 +27,8 @@ defmodule LoyaltyEngine.Ledger.Transaction do
           request_fingerprint: binary() | nil,
           reverses_id: pos_integer() | nil,
           reason: String.t() | nil,
+          acted_by_user_id: Ecto.UUID.t() | nil,
+          acted_by_api_key_id: Ecto.UUID.t() | nil,
           reverses: t() | Ecto.Association.NotLoaded.t() | nil,
           entries: [Entry.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil
@@ -42,6 +45,8 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     field :request_fingerprint, :binary
     belongs_to :reverses, __MODULE__
     field :reason, :string
+    field :acted_by_user_id, Ecto.UUID
+    field :acted_by_api_key_id, Ecto.UUID
     has_many :entries, Entry, preload_order: [asc: :id]
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
@@ -60,7 +65,9 @@ defmodule LoyaltyEngine.Ledger.Transaction do
       :idempotency_key,
       :request_fingerprint,
       :reverses_id,
-      :reason
+      :reason,
+      :acted_by_user_id,
+      :acted_by_api_key_id
     ])
     |> validate_required([:type, :idempotency_key, :request_fingerprint])
     |> validate_idempotency_key()
@@ -73,6 +80,9 @@ defmodule LoyaltyEngine.Ledger.Transaction do
     |> unique_constraint(:reverses_id)
     |> foreign_key_constraint(:reverses_id)
     |> foreign_key_constraint(:reason)
+    |> foreign_key_constraint(:acted_by_user_id)
+    |> foreign_key_constraint(:acted_by_api_key_id)
+    |> check_constraint(:acted_by_user_id, name: :transactions_one_actor)
   end
 
   @doc """

@@ -53,7 +53,7 @@ api_key="$(PARTNER_ID="$partner_id" mix run -e '
       partner_id: System.fetch_env!("PARTNER_ID")
     })
 
-  {:ok, %{secret: secret}} = LoyaltyEngine.Identity.create_api_key(user, %{name: "requests"})
+  {:ok, %{secret: secret}} = LoyaltyEngine.Identity.create_api_key(user, user.partner_id, %{name: "requests"})
   IO.puts("API_KEY=" <> secret)
 ' 2>/dev/null | grep '^API_KEY=' | cut -d= -f2-)"
 

@@ -5,6 +5,12 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   and the encoding of a request fingerprint (D28, D30).
   """
 
+  @typedoc """
+  Who acts (D52): a user or an API key by public id, or `nil` for the
+  platform's own tasks.
+  """
+  @type actor :: {:user, Ecto.UUID.t()} | {:api_key, Ecto.UUID.t()} | nil
+
   @typedoc "Why a field is invalid."
   @type error_code :: :required | :invalid_format | :not_positive | :too_large | :too_long
 
@@ -78,4 +84,19 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
     |> Enum.map(&[Integer.to_string(byte_size(&1)), ":", &1])
     |> then(&:crypto.hash(:sha256, &1))
   end
+
+  @doc """
+  Records the actor on a validated request, outside its fingerprint, so a
+  retry by another actor still returns the original transaction (D28, D52).
+  """
+  @spec put_actor({:ok, request} | {:error, term()}, actor()) :: {:ok, request} | {:error, term()}
+        when request: struct()
+  def put_actor({:ok, request}, {:user, user_id}),
+    do: {:ok, %{request | acted_by_user_id: user_id}}
+
+  def put_actor({:ok, request}, {:api_key, api_key_id}),
+    do: {:ok, %{request | acted_by_api_key_id: api_key_id}}
+
+  def put_actor(result, nil), do: result
+  def put_actor({:error, _reason} = error, _actor), do: error
 end

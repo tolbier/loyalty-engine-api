@@ -40,7 +40,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
 
   test "[RM_7_8] a new key of the partner needs a trimmed name of 1 to 100 characters" do
     generated = ApiKey.generate()
-    changeset = ApiKey.create_changeset(@partner, generated, %{name: " Shop "})
+    changeset = ApiKey.create_changeset(@partner, generated, nil, %{name: " Shop "})
 
     assert changeset.valid?
 
@@ -57,7 +57,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
           {%{name: String.duplicate("a", 101)}, :too_long},
           {%{name: "Shop\0"}, :invalid_format}
         ] do
-      changeset = ApiKey.create_changeset(@partner, generated, attrs)
+      changeset = ApiKey.create_changeset(@partner, generated, nil, attrs)
       assert ApiKey.error_codes(changeset) == %{name: error}
     end
   end

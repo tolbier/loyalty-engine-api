@@ -74,7 +74,8 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
       },
       relationships: %{
         accounts: %{data: Enum.map(member_accounts(transaction), &Accounts.JSON.identifier/1)},
-        reverses: %{data: reverses(transaction.reverses)}
+        reverses: %{data: reverses(transaction.reverses)},
+        actor: %{data: actor(transaction)}
       },
       links: %{self: path(transaction.public_id)}
     }
@@ -94,4 +95,9 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
 
   defp reverses(nil), do: nil
   defp reverses(original), do: %{type: "transactions", id: original.public_id}
+
+  # Who recorded it (D52); none for transactions recorded before step 7.17.
+  defp actor(%{acted_by_user_id: id}) when is_binary(id), do: %{type: "users", id: id}
+  defp actor(%{acted_by_api_key_id: id}) when is_binary(id), do: %{type: "apiKeys", id: id}
+  defp actor(_transaction), do: nil
 end

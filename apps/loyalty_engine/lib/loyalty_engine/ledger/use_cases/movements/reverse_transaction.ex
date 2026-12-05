@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
+  alias LoyaltyEngine.Ledger.RequestFields
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
 
@@ -14,9 +15,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
   @type error :: {:invalid, ReversalRequest.errors()} | TransactionReverser.error()
 
   @doc "Reverses through the `transaction_reverser` configured for `LoyaltyEngine.Ledger`."
-  @spec call(Ecto.UUID.t(), term()) :: {:ok, Transaction.t()} | {:error, error()}
-  def call(partner_id, attrs) do
-    with {:ok, request} <- ReversalRequest.parse(attrs) do
+  @spec call(Ecto.UUID.t(), term(), RequestFields.actor()) ::
+          {:ok, Transaction.t()} | {:error, error()}
+  def call(partner_id, attrs, actor \\ nil) do
+    with {:ok, request} <- RequestFields.put_actor(ReversalRequest.parse(attrs), actor) do
       transaction_reverser().reverse(partner_id, request)
     end
   end

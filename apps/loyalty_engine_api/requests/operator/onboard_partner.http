@@ -1,6 +1,8 @@
 # OnboardPartner: POST /api/v1/operator/partners, an operator creates a
 # partner, its first program, and its first partner user, who gets an
-# invitation email with a sign-in link valid for 7 days (D51). Run with httpyac
+# invitation email with a sign-in link valid for 7 days (D51). ActForPartner:
+# the operator then acts for that partner on the partner routes with
+# X-Partner-Id, and each transaction and API key records who acted (D52). Run with httpyac
 # from top to bottom against the local or requests environment, which
 # sign_in.http describes: it signs in as the operator through the development
 # mailbox, once, since at most 5 links per hour go to one email.
@@ -55,6 +57,8 @@ Content-Type: application/vnd.api+json
 
 {{
   exports.invitedEmail = request.body.match(/invited-\d+@example\.com/)[0];
+  exports.partnerId = response.parsedBody.data.id;
+  exports.partnerCurrency = response.parsedBody.included[0].attributes.currency;
 }}
 
 ### Setup: read the token of the invitation from the development mailbox
@@ -114,3 +118,66 @@ Content-Type: application/vnd.api+json
 {"data": {"type": "partners", "attributes": {"name": "Nope", "currency": "NOPE"}}}
 
 ?? status == 403
+
+### Act for the new partner: enrol a customer
+# Expected: 201 with the member and their wallet.
+# @name enrolled
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/members
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+X-Partner-Id: {{partnerId}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"customerReference": "G-{{$timestamp}}", "name": "Ada", "email": "globex-{{$timestamp}}@example.com"}}}
+
+?? status == 201
+
+### Act for the new partner: earn points, recorded as the operator's
+# Expected: 201 with the transaction, whose actor is the operator.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/wallets/{{enrolled.included[0].id}}/earn
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+X-Partner-Id: {{partnerId}}
+Idempotency-Key: act-{{partnerId}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "transactions", "attributes": {"currency": "{{partnerCurrency}}", "amount": 25}}}
+
+?? status == 201
+?? js response.parsedBody.data.relationships.actor.data.type == users
+
+### Act for the new partner: create an API key, recorded as the operator's
+# Expected: 201 with the key, created by the operator.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+X-Partner-Id: {{partnerId}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "apiKeys", "attributes": {"name": "Globex POS"}}}
+
+?? status == 201
+?? js response.parsedBody.data.relationships.createdBy.data.type == users
+
+### Act for an unknown partner
+# Expected: 404 partner_not_found.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Cookie: le_session={{session}}
+X-Partner-Id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+
+?? status == 404
+?? js response.parsedBody.errors[0].code == partner_not_found
+
+### Choose a partner with a partner's API key
+# Expected: 403 partner_choice_not_allowed.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer {{apiKey}}
+X-Partner-Id: {{partnerId}}
+
+?? status == 403
+?? js response.parsedBody.errors[0].code == partner_choice_not_allowed

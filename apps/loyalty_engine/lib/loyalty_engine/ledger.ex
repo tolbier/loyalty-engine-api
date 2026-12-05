@@ -36,6 +36,9 @@ defmodule LoyaltyEngine.Ledger do
   @typedoc "A partner's public id, which scopes an operation to its programs."
   @type partner_id :: Ecto.UUID.t()
 
+  @typedoc "Who records a movement (D52); `nil` for the platform's own tasks."
+  @type actor :: LoyaltyEngine.Ledger.RequestFields.actor()
+
   @typedoc "The programs of a page, their total number, and the page."
   @type program_listing :: ListPrograms.listing()
 
@@ -57,10 +60,12 @@ defmodule LoyaltyEngine.Ledger do
   attributes `:wallet_id`, `:currency`, `:amount`, `:idempotency_key`, and an
   optional `:external_reference`. It records the transaction, its entries,
   and the balance together, or nothing. A retry with the same key and request
-  returns the original transaction and earns nothing (D28).
+  returns the original transaction and earns nothing (D28). The transaction
+  records the `actor` that earned the points (D52).
   """
-  @spec earn_points(partner_id(), term()) :: {:ok, Transaction.t()} | {:error, EarnPoints.error()}
-  defdelegate earn_points(partner_id, attrs), to: EarnPoints, as: :call
+  @spec earn_points(partner_id(), term(), actor()) ::
+          {:ok, Transaction.t()} | {:error, EarnPoints.error()}
+  defdelegate earn_points(partner_id, attrs, actor \\ nil), to: EarnPoints, as: :call
 
   @doc """
   Redeems points of a wallet in the program of the given currency, with the
@@ -70,9 +75,9 @@ defmodule LoyaltyEngine.Ledger do
   and never makes it negative. A retry with the same key and request returns
   the original transaction and redeems nothing (D28).
   """
-  @spec redeem_points(partner_id(), term()) ::
+  @spec redeem_points(partner_id(), term(), actor()) ::
           {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
-  defdelegate redeem_points(partner_id, attrs), to: RedeemPoints, as: :call
+  defdelegate redeem_points(partner_id, attrs, actor \\ nil), to: RedeemPoints, as: :call
 
   @doc """
   Reverses an earn or a redemption with a compensating transaction, with the
@@ -82,9 +87,11 @@ defmodule LoyaltyEngine.Ledger do
   reversed at most once. Reversing an earn whose points were already spent
   returns `{:error, :insufficient_balance}`.
   """
-  @spec reverse_transaction(partner_id(), term()) ::
+  @spec reverse_transaction(partner_id(), term(), actor()) ::
           {:ok, Transaction.t()} | {:error, ReverseTransaction.error()}
-  defdelegate reverse_transaction(partner_id, attrs), to: ReverseTransaction, as: :call
+  defdelegate reverse_transaction(partner_id, attrs, actor \\ nil),
+    to: ReverseTransaction,
+    as: :call
 
   @doc """
   Reconciles the whole ledger: checks that the entries of every transaction

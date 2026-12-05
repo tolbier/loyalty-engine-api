@@ -10,9 +10,15 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.Auth
   end
 
-  # Operators act for the demo partner until the web client uses their views.
+  # Operators act for the partner of X-Partner-Id, or the demo partner (D52).
   pipeline :partner_scoped do
     plug LoyaltyEngineApi.Auth, api_keys: true
+    plug LoyaltyEngineApi.PartnerScope
+  end
+
+  # A partner's own users, and operators, manage its API keys (D47, D52).
+  pipeline :partner_users_scoped do
+    plug LoyaltyEngineApi.Auth
     plug LoyaltyEngineApi.PartnerScope
   end
 
@@ -77,6 +83,11 @@ defmodule LoyaltyEngineApi.Router do
     get "/me/tokens", Users.Controller, :list_tokens
     post "/me/tokens", Users.Controller, :create_token
     delete "/me/tokens/:id", Users.Controller, :revoke_token
+  end
+
+  scope "/api/v1", LoyaltyEngineApi do
+    pipe_through [:api, :partner_users_scoped]
+
     get "/api-keys", ApiKeys.Controller, :index
     post "/api-keys", ApiKeys.Controller, :create
     delete "/api-keys/:id", ApiKeys.Controller, :revoke

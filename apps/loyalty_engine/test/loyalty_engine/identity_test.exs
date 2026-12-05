@@ -169,7 +169,7 @@ defmodule LoyaltyEngine.IdentityTest do
     test "[RM_7_8] a partner user creates, lists, uses, and revokes the partner's keys",
          %{user: user, partner_id: partner_id} do
       assert {:ok, %{api_key: api_key, secret: "le_live_" <> _ = secret}} =
-               Identity.create_api_key(user, %{name: " Shop "})
+               Identity.create_api_key(user, partner_id, %{name: " Shop "})
 
       assert %{name: "Shop", partner_id: ^partner_id, last_used_at: nil} = api_key
 
@@ -180,43 +180,71 @@ defmodule LoyaltyEngine.IdentityTest do
       assert %DateTime{} = used.last_used_at
 
       assert {:ok, [%{public_id: ^public_id, last_used_at: %DateTime{}}]} =
-               Identity.list_api_keys(user)
+               Identity.list_api_keys(user, partner_id)
 
-      assert {:ok, %{revoked_at: %DateTime{}}} = Identity.revoke_api_key(user, public_id)
+      assert {:ok, %{revoked_at: %DateTime{}}} =
+               Identity.revoke_api_key(user, partner_id, public_id)
+
       assert Identity.authenticate_api_key(secret) == {:error, :unauthenticated}
-      assert {:ok, [%{revoked_at: %DateTime{}}]} = Identity.list_api_keys(user)
+      assert {:ok, [%{revoked_at: %DateTime{}}]} = Identity.list_api_keys(user, partner_id)
     end
 
-    test "[RM_7_8] rejects a secret that is not an active key's", %{user: user} do
-      {:ok, %{secret: secret}} = Identity.create_api_key(user, %{name: "Shop"})
+    test "[RM_7_8] rejects a secret that is not an active key's", %{
+      user: user,
+      partner_id: partner_id
+    } do
+      {:ok, %{secret: secret}} = Identity.create_api_key(user, partner_id, %{name: "Shop"})
 
       for invalid <- [secret <> "x", "le_live_unknown_secret", "le_pat_x", nil] do
         assert Identity.authenticate_api_key(invalid) == {:error, :unauthenticated}
       end
     end
 
-    test "[RM_7_8] a user of no partner manages no keys, and a key of another partner is not found",
-         %{user: user} do
-      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+    test "[RM_7_8] a key needs a name", %{user: user, partner_id: partner_id} do
+      assert Identity.create_api_key(user, partner_id, %{}) ==
+               {:error, {:invalid, %{name: :required}}}
+    end
 
-      assert Identity.create_api_key(operator, %{name: "Shop"}) == {:error, :no_partner}
-      assert Identity.list_api_keys(operator) == {:error, :no_partner}
-      assert Identity.revoke_api_key(operator, Ecto.UUID.generate()) == {:error, :no_partner}
+    test "[RM_7_17] an operator manages any partner's keys, and a user only their partner's",
+         %{user: user, partner_id: partner_id} do
+      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+      {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+
+      assert {:ok, %{api_key: api_key}} =
+               Identity.create_api_key(operator, partner_id, %{name: "Shop"})
+
+      assert {:ok, [_key]} = Identity.list_api_keys(operator, partner_id)
 
       other_partner = LoyaltyEngine.SqlConstraints.insert_partner!("Identity Other")
 
-      {:ok, other} =
-        Identity.register_user(%{email: "grace@other.com", partner_id: other_partner})
+      for {actor, partner} <- [{user, other_partner}, {nobody, partner_id}] do
+        assert Identity.create_api_key(actor, partner, %{name: "Shop"}) == {:error, :not_allowed}
+        assert Identity.list_api_keys(actor, partner) == {:error, :not_allowed}
 
-      {:ok, %{api_key: api_key}} = Identity.create_api_key(other, %{name: "Shop"})
+        assert Identity.revoke_api_key(actor, partner, api_key.public_id) ==
+                 {:error, :not_allowed}
+      end
 
-      assert Identity.revoke_api_key(user, api_key.public_id) == {:error, :not_found}
-      assert Identity.revoke_api_key(user, "42") == {:error, :not_found}
-      assert Identity.list_api_keys(user) == {:ok, []}
+      {:ok, %{api_key: other_key}} =
+        Identity.create_api_key(operator, other_partner, %{name: "Shop"})
+
+      assert Identity.revoke_api_key(user, partner_id, other_key.public_id) ==
+               {:error, :not_found}
+
+      assert Identity.revoke_api_key(user, partner_id, "42") == {:error, :not_found}
     end
 
-    test "[RM_7_8] a key needs a name", %{user: user} do
-      assert Identity.create_api_key(user, %{}) == {:error, {:invalid, %{name: :required}}}
+    test "[RM_7_17] records who created and who revoked a key",
+         %{user: user, partner_id: partner_id} do
+      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+
+      {:ok, %{api_key: api_key}} = Identity.create_api_key(operator, partner_id, %{name: "Shop"})
+      assert {api_key.created_by_user_id, api_key.revoked_by_user_id} == {operator.public_id, nil}
+
+      {:ok, revoked} = Identity.revoke_api_key(user, partner_id, api_key.public_id)
+
+      assert {revoked.created_by_user_id, revoked.revoked_by_user_id} ==
+               {operator.public_id, user.public_id}
     end
   end
 end

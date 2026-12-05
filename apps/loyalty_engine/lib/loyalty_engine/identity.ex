@@ -86,25 +86,29 @@ defmodule LoyaltyEngine.Identity do
   defdelegate revoke_personal_token(user, public_id), to: ManagePersonalTokens, as: :revoke
 
   @doc """
-  Creates an API key with a `:name` for the partner of a partner user. Its
-  secret, `le_live_<id>_<secret>`, is returned only here. A user of no partner
-  gets `{:error, :no_partner}`.
+  Creates an API key with a `:name` for a partner, by one of its users or an
+  operator, who acts for any partner (D52); the key records who created it.
+  Its secret, `le_live_<id>_<secret>`, is returned only here. Any other user
+  gets `{:error, :not_allowed}`.
   """
-  @spec create_api_key(User.t(), term()) ::
-          {:ok, ManageApiKeys.created()} | {:error, {:invalid, ApiKey.errors()} | :no_partner}
-  defdelegate create_api_key(user, attrs), to: ManageApiKeys, as: :create
+  @spec create_api_key(User.t(), Ecto.UUID.t(), term()) ::
+          {:ok, ManageApiKeys.created()}
+          | {:error, {:invalid, ApiKey.errors()} | ManageApiKeys.not_allowed()}
+  defdelegate create_api_key(user, partner_id, attrs), to: ManageApiKeys, as: :create
 
-  @doc "Lists the API keys of a partner user's partner, revoked ones included, oldest first."
-  @spec list_api_keys(User.t()) :: {:ok, [ApiKey.t()]} | {:error, :no_partner}
-  defdelegate list_api_keys(user), to: ManageApiKeys, as: :list
+  @doc "Lists a partner's API keys, revoked ones included, oldest first, as `create_api_key/3` allows."
+  @spec list_api_keys(User.t(), Ecto.UUID.t()) ::
+          {:ok, [ApiKey.t()]} | {:error, ManageApiKeys.not_allowed()}
+  defdelegate list_api_keys(user, partner_id), to: ManageApiKeys, as: :list
 
   @doc """
-  Revokes an API key of a partner user's partner by public id. Revoking a
-  revoked key keeps its first revocation.
+  Revokes a partner's API key by public id, as `create_api_key/3` allows,
+  recording who revoked it. Revoking a revoked key keeps its first
+  revocation.
   """
-  @spec revoke_api_key(User.t(), term()) ::
-          {:ok, ApiKey.t()} | {:error, :not_found | :no_partner}
-  defdelegate revoke_api_key(user, public_id), to: ManageApiKeys, as: :revoke
+  @spec revoke_api_key(User.t(), Ecto.UUID.t(), term()) ::
+          {:ok, ApiKey.t()} | {:error, :not_found | ManageApiKeys.not_allowed()}
+  defdelegate revoke_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :revoke
 
   @doc "Whether a bearer token is an API key's secret, by its `le_live_` prefix."
   @spec api_key?(term()) :: boolean()

@@ -2459,3 +2459,47 @@ after the commit never invites a user that was rolled back.
 - An invitation is not resent: once expired, the user asks for a sign-in link
   with the same email.
 - Step 7.14 reuses `invite_user/2` for colleagues invited by a partner user.
+
+## D52. Let operators act for a chosen partner and record who acts
+
+**Status.** Accepted in step 7.17.
+
+**Context.** An operator acted for the demo partner on every partner route
+(D48), so supporting a partner meant signing in as one of its users. No
+transaction or API key recorded who acted.
+
+**Decision.**
+
+- **A header per request.** On the partner routes an operator names the
+  partner they act for with `X-Partner-Id`; without it they act for the demo
+  partner. A partner user or an API key that sends it gets `403`
+  `partner_choice_not_allowed`, and an unknown partner answers `404`
+  `partner_not_found`. `PartnerScope` decides it and assigns the actor too.
+- **API keys.** Their routes run `PartnerScope` without API keys.
+  `ManageApiKeys` receives the scope's partner and allows the partner's own
+  users and operators; anyone else gets `not_allowed`, still `403`
+  `partner_user_required`.
+- **Columns, not an audit log.** `transactions` gain `acted_by_user_id` and
+  `acted_by_api_key_id`, at most one set (`transactions_one_actor`), and
+  `api_keys` gain `created_by_user_id` and `revoked_by_user_id`, all public
+  ids with foreign keys. The partner is already the program's or the key's.
+  Rows from before step 7.17 have none.
+- **Outside the fingerprint.** The ledger receives the actor as
+  `{:user, id}` or `{:api_key, id}` and sets it on the validated request
+  after its fingerprint, so a retry by another actor still returns the
+  original transaction, with its original actor (D28).
+- **Rendered.** A transaction has an `actor` relationship to `users` or
+  `apiKeys`, and an API key `createdBy` and `revokedBy` relationships to
+  `users`.
+
+**Reason.** A header keeps the server stateless and lets the web client send
+the operator's choice with each request, without a session setting. Columns
+keep the record next to what it describes, with referential integrity and no
+extra writes; public ids keep the ledger free of Identity's internal ids.
+
+**Consequences.**
+
+- The web client's step 6.4 sends the header and shows whom the operator acts
+  for.
+- Deleting a user or an API key that acted is restricted; neither is deleted
+  today.

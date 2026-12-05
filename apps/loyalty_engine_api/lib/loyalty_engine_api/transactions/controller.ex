@@ -27,6 +27,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     summary: "Earn points",
     description: "Credits points of a program's currency to a wallet.",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet"),
       OpenApiSchema.idempotency_key_parameter(),
       OpenApiSchema.csrf_token_parameter()
@@ -44,6 +45,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     summary: "Redeem points",
     description: "Debits points of a program's currency from a wallet that holds enough.",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet"),
       OpenApiSchema.idempotency_key_parameter(),
       OpenApiSchema.csrf_token_parameter()
@@ -61,6 +63,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     summary: "Reverse a transaction",
     description: "Posts the opposite entries of an earn or a redemption, once.",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:transaction_id, "Public id of the transaction to reverse"),
       OpenApiSchema.idempotency_key_parameter(),
       OpenApiSchema.csrf_token_parameter()
@@ -77,6 +80,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     operation_id: "listTransactions",
     summary: "List a wallet's transactions",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:wallet_id, "Public id of the wallet")
       | OpenApiSchema.page_parameters()
     ],
@@ -89,13 +93,16 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
            OpenApi.TransactionCollection
          )}
       ] ++
-        OpenApiSchema.errors([400, 401, 404, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   operation(:show,
     operation_id: "fetchTransaction",
     summary: "Fetch a transaction",
-    parameters: [OpenApiSchema.id_parameter(:id, "Public id of the transaction")],
+    parameters: [
+      OpenApiSchema.partner_parameter(),
+      OpenApiSchema.id_parameter(:id, "Public id of the transaction")
+    ],
     security: OpenApiSchema.security(),
     responses:
       [
@@ -105,20 +112,21 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
            OpenApi.TransactionDocument
          )}
       ] ++
-        OpenApiSchema.errors([400, 401, 404, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   @spec earn(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/2)
+  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/3)
 
   @spec redeem(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/2)
+  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/3)
 
   @spec reverse(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def reverse(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.reversal(params, idempotency_keys(conn)),
-         {:ok, transaction} <- Ledger.reverse_transaction(conn.assigns.partner_id, attrs) do
+         {:ok, transaction} <-
+           Ledger.reverse_transaction(conn.assigns.partner_id, attrs, conn.assigns.actor) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)
@@ -148,7 +156,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   defp move(conn, params, action) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.movement(params, idempotency_keys(conn)),
-         {:ok, transaction} <- action.(conn.assigns.partner_id, attrs) do
+         {:ok, transaction} <- action.(conn.assigns.partner_id, attrs, conn.assigns.actor) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)

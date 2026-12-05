@@ -47,10 +47,13 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
     |> object()
   end
 
-  @doc "A to-one relationship to a resource type, empty when `nullable?`."
-  @spec to_one(String.t(), boolean()) :: Schema.t()
-  def to_one(type, nullable? \\ false) do
-    object(%{data: %Schema{identifier(type) | nullable: nullable?}})
+  @doc """
+  A to-one relationship to a resource type, or to one of several types, empty
+  when `nullable?`.
+  """
+  @spec to_one(String.t() | [String.t()], boolean()) :: Schema.t()
+  def to_one(type_or_types, nullable? \\ false) do
+    object(%{data: %Schema{identifier(type_or_types) | nullable: nullable?}})
   end
 
   @doc "A to-many relationship to a resource type, with an optional `related` link."
@@ -162,6 +165,23 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
      ]}
   end
 
+  @doc """
+  The `X-Partner-Id` header of the partner routes, by which an operator
+  chooses the partner they act for (D52).
+  """
+  @spec partner_parameter() :: {atom(), keyword()}
+  def partner_parameter do
+    {:"X-Partner-Id",
+     [
+       in: :header,
+       required: false,
+       description:
+         "Operators only: the public id of the partner to act for, the demo partner when " <>
+           "absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+       type: :string
+     ]}
+  end
+
   @doc "The credentials an authenticated operation accepts: the session cookie or a bearer token."
   @spec security() :: [%{String.t() => []}]
   def security, do: [%{"sessionCookie" => []}, %{"bearerToken" => []}]
@@ -172,6 +192,7 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
 
   defp identifier(type), do: object(%{type: type_schema(type), id: string()})
 
+  defp type_schema(types) when is_list(types), do: %Schema{type: :string, enum: types}
   defp type_schema(type), do: %Schema{type: :string, enum: [type]}
 
   defp string, do: %Schema{type: :string}

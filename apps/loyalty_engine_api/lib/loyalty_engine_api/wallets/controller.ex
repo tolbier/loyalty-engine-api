@@ -23,24 +23,28 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
   operation(:show,
     operation_id: "fetchWallet",
     summary: "Fetch a wallet",
-    parameters: [OpenApiSchema.id_parameter(:id, "Public id of the wallet")],
+    parameters: [
+      OpenApiSchema.partner_parameter(),
+      OpenApiSchema.id_parameter(:id, "Public id of the wallet")
+    ],
     security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("The wallet and its accounts", OpenApi.WalletDocument)}] ++
-        OpenApiSchema.errors([400, 401, 404, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   operation(:index,
     operation_id: "listWallets",
     summary: "List a member's wallets",
     parameters: [
+      OpenApiSchema.partner_parameter(),
       OpenApiSchema.id_parameter(:member_id, "Public id of the member")
       | OpenApiSchema.page_parameters()
     ],
     security: OpenApiSchema.security(),
     responses:
       [{200, OpenApiSchema.response("A page of the member's wallets", OpenApi.WalletCollection)}] ++
-        OpenApiSchema.errors([400, 401, 404, 406])
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()

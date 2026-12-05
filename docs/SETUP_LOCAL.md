@@ -77,9 +77,10 @@ mix loyalty_engine.create_user you@example.com --operator
 3. Follow its link, which returns to the web client signed in.
 
 Every API endpoint except the health check, the API reference, and sign-in
-requires credentials (D48). An operator acts for the demo partner until the
-operator views exist. To work as a partner user, create a partner with
-its first program and a user of that partner, who asks for a sign-in link:
+requires credentials (D48). An operator acts for the demo partner, or for the
+partner named by the `X-Partner-Id` header (D52). To work as a partner user,
+create a partner with its first program and a user of that partner, who asks
+for a sign-in link:
 
 ```bash
 mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points" --user you@acme.com

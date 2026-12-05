@@ -2,7 +2,7 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
   @moduledoc "OpenAPI schemas of the API key documents and of their creation request (D40, D47)."
 
   defmodule Attributes do
-    @moduledoc "The attributes of an `apiKeys` resource, with optional extra ones."
+    @moduledoc "The attributes and relationships of an `apiKeys` resource."
 
     alias LoyaltyEngineApi.JsonApi.OpenApiSchema
     alias OpenApiSpex.Schema
@@ -28,6 +28,15 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
         )
       )
     end
+
+    @doc "The users who created and revoked a key (D52), empty for keys before step 7.17."
+    @spec relationships() :: %{atom() => Schema.t()}
+    def relationships do
+      %{
+        createdBy: OpenApiSchema.to_one("users", true),
+        revokedBy: OpenApiSchema.to_one("users", true)
+      }
+    end
   end
 
   defmodule ApiKey do
@@ -40,7 +49,10 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
 
     OpenApiSpex.schema(
       %{
-        OpenApiSchema.resource("apiKeys", attributes: OpenApi.Attributes.schema())
+        OpenApiSchema.resource("apiKeys",
+          attributes: OpenApi.Attributes.schema(),
+          relationships: OpenApi.Attributes.relationships()
+        )
         | title: "ApiKey"
       },
       struct?: false
@@ -62,7 +74,8 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
           attributes:
             OpenApi.Attributes.schema(%{
               key: %Schema{type: :string, description: "The secret, shown only once"}
-            })
+            }),
+          relationships: OpenApi.Attributes.relationships()
         )
         | title: "CreatedApiKey"
       },

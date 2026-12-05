@@ -37,7 +37,15 @@ defmodule LoyaltyEngineApi.ApiKeys.JSON do
         insertedAt: api_key.inserted_at,
         lastUsedAt: api_key.last_used_at,
         revokedAt: api_key.revoked_at
+      },
+      relationships: %{
+        createdBy: %{data: user(api_key.created_by_user_id)},
+        revokedBy: %{data: user(api_key.revoked_by_user_id)}
       }
     }
   end
+
+  # Who created or revoked it (D52); none before step 7.17.
+  defp user(nil), do: nil
+  defp user(id), do: %{type: "users", id: id}
 end

@@ -1,0 +1,160 @@
+defmodule LoyaltyEngineApi.PartnerScopeTest do
+  use LoyaltyEngineApi.ConnCase, async: true
+
+  @moduletag :http
+
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Partners
+
+  @media_type "application/vnd.api+json"
+
+  setup %{conn: conn} do
+    for store <- [
+          Identity.Adapters.Ecto.UserStore,
+          Identity.Adapters.Ecto.PersonalTokenStore,
+          Identity.Adapters.Ecto.ApiKeyStore,
+          Partners.Adapters.Ecto.PartnerStore,
+          Ledger.Adapters.Ecto.ProgramStore,
+          Ledger.Adapters.Ecto.WalletStore,
+          Ledger.Adapters.Ecto.LedgerStore,
+          LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+          LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
+        ],
+        do: stub_with_adapter(store)
+
+    {:ok, acme} = Partners.register(%{name: "Acme"})
+    {:ok, _program} = Ledger.create_program(acme.public_id, %{name: "Acme", currency: "ACME"})
+
+    %{wallet_id: wallet_id} =
+      enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
+
+    {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+    {:ok, grace} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+
+    {:ok, %{api_key: key, secret: key_secret}} =
+      Identity.create_api_key(grace, acme.public_id, %{name: "Shop"})
+
+    %{
+      acme: acme.public_id,
+      wallet_id: wallet_id,
+      operator: operator,
+      grace: grace,
+      key: key,
+      operator_conn: bearer(conn, operator),
+      grace_conn: bearer(conn, grace),
+      key_conn: put_req_header(conn, "authorization", "Bearer " <> key_secret)
+    }
+  end
+
+  defp bearer(conn, user) do
+    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    put_req_header(conn, "authorization", "Bearer " <> secret)
+  end
+
+  defp acting_for(conn, partner_id), do: put_req_header(conn, "x-partner-id", partner_id)
+
+  defp earn(conn, wallet_id, key) do
+    conn
+    |> put_req_header("content-type", @media_type)
+    |> put_req_header("idempotency-key", key)
+    |> post(
+      ~p"/api/v1/wallets/#{wallet_id}/earn",
+      Jason.encode!(%{
+        "data" => %{
+          "type" => "transactions",
+          "attributes" => %{"currency" => "ACME", "amount" => 10}
+        }
+      })
+    )
+  end
+
+  defp create_key(conn) do
+    conn
+    |> put_req_header("content-type", @media_type)
+    |> post(
+      ~p"/api/v1/api-keys",
+      Jason.encode!(%{"data" => %{"type" => "apiKeys", "attributes" => %{"name" => "POS"}}})
+    )
+  end
+
+  test "[RM_7_17] an operator earns for the partner they choose, recorded as the actor", ctx do
+    assert ctx.operator_conn |> earn(ctx.wallet_id, "op-demo") |> json_response(422)
+
+    body =
+      ctx.operator_conn
+      |> acting_for(ctx.acme)
+      |> earn(ctx.wallet_id, "op-acme")
+      |> json_response(201)
+
+    operator_id = ctx.operator.public_id
+
+    assert %{
+             "relationships" => %{
+               "actor" => %{"data" => %{"type" => "users", "id" => ^operator_id}}
+             }
+           } =
+             body["data"]
+  end
+
+  test "[RM_7_17] a partner user and an API key act for their own partner, recorded as the actor",
+       ctx do
+    grace_id = ctx.grace.public_id
+    key_id = ctx.key.public_id
+
+    assert %{
+             "data" => %{
+               "relationships" => %{
+                 "actor" => %{"data" => %{"type" => "users", "id" => ^grace_id}}
+               }
+             }
+           } =
+             ctx.grace_conn |> earn(ctx.wallet_id, "grace-1") |> json_response(201)
+
+    assert %{
+             "data" => %{
+               "relationships" => %{
+                 "actor" => %{"data" => %{"type" => "apiKeys", "id" => ^key_id}}
+               }
+             }
+           } =
+             ctx.key_conn |> earn(ctx.wallet_id, "key-1") |> json_response(201)
+  end
+
+  test "[RM_7_17] only an operator chooses a partner, and it must exist", ctx do
+    demo = Partners.demo_partner_id()
+
+    for conn <- [ctx.grace_conn, ctx.key_conn] do
+      assert %{"errors" => [%{"code" => "partner_choice_not_allowed"}]} =
+               conn |> acting_for(demo) |> get(~p"/api/v1/programs") |> json_response(403)
+    end
+
+    for unknown <- [Ecto.UUID.generate(), "not-a-uuid"] do
+      assert %{"errors" => [%{"code" => "partner_not_found"}]} =
+               ctx.operator_conn
+               |> acting_for(unknown)
+               |> get(~p"/api/v1/programs")
+               |> json_response(404)
+    end
+  end
+
+  test "[RM_7_17] an operator manages the API keys of the partner they choose, recorded as the creator",
+       ctx do
+    body = ctx.operator_conn |> acting_for(ctx.acme) |> create_key() |> json_response(201)
+    operator_id = ctx.operator.public_id
+
+    assert %{
+             "relationships" => %{
+               "createdBy" => %{"data" => %{"type" => "users", "id" => ^operator_id}}
+             }
+           } =
+             body["data"]
+
+    listed = ctx.grace_conn |> get(~p"/api/v1/api-keys") |> json_response(200)
+    assert length(listed["data"]) == 2
+
+    assert ctx.key_conn |> get(~p"/api/v1/api-keys") |> json_response(403)
+  end
+end

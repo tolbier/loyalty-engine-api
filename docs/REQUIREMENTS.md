@@ -279,9 +279,10 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.16** Include in the activity summary the wallets of the accounts
   its latest transactions touch, each with its member, so a client links a
   transaction to its member (D50); the web client's step 5.7 needs it.
-- [ ] **7.17** Let an operator act for a partner they choose on the partner
-  routes, instead of the demo partner, and record on every transaction and API
-  key action the user who did it and the partner they acted for.
+- [x] **7.17** Let an operator act for a partner they choose on the partner
+  routes, with `X-Partner-Id`, instead of the demo partner, and record on every
+  transaction the user or API key that recorded it, and on every API key the
+  users who created and revoked it (D52).
 - [ ] **7.18** Summarize the whole platform for operators: partners, members,
   and points earned, redeemed, and outstanding per program, and any partner's
   activity as step 7.11 summarizes it.

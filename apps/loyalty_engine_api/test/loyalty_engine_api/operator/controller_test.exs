@@ -57,7 +57,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   defp partner_user(%{conn: conn, acme: acme}) do
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
-    {:ok, %{secret: key}} = Identity.create_api_key(user, %{name: "tests"})
+    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
 
     %{
       user_conn: put_req_header(conn, "authorization", "Bearer " <> secret),
