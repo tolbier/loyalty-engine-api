@@ -1,9 +1,11 @@
 defmodule LoyaltyEngineApi.Members.Controller do
   @moduledoc """
   Members endpoints. They parse the request with `Members.Params`, call the
-  `LoyaltyEngine.Members` facade, and render the result as a JSON:API document
-  or error (D17, D18). The documents include the members' wallets, which come
-  from `LoyaltyEngine.Ledger.list_wallets_by_members/2` with one lookup per
+  `LoyaltyEngine.Members` facade for the caller's partner, and render the
+  result as a JSON:API document or error (D17, D18). A partner reaches only
+  the members it enrolled, with what it gave (D46). The documents include the
+  members' wallets, which come from
+  `LoyaltyEngine.Ledger.list_wallets_by_members/2` with one lookup per
   request.
   """
 
@@ -23,19 +25,22 @@ defmodule LoyaltyEngineApi.Members.Controller do
   tags(["Members"])
 
   operation(:create,
-    operation_id: "registerMember",
-    summary: "Register a member",
-    description: "Registers a member and opens their wallet. `Location` has the member's path.",
+    operation_id: "enrolMember",
+    summary: "Enrol a member",
+    description:
+      "Enrols the partner's customer, linked to the member with the same email, who is " <>
+        "created with a wallet when there is none, and emails them a notice. " <>
+        "`Location` has the member's path.",
     request_body:
-      {"A members document", OpenApiSchema.media_type(), OpenApi.Registration, required: true},
+      {"A members document", OpenApiSchema.media_type(), OpenApi.Enrolment, required: true},
     responses:
-      [{201, OpenApiSchema.response("The member and their new wallet", OpenApi.MemberDocument)}] ++
+      [{201, OpenApiSchema.response("The member and their wallets", OpenApi.MemberDocument)}] ++
         OpenApiSchema.errors([400, 403, 406, 409, 415, 422, 500])
   )
 
   operation(:index,
     operation_id: "listMembers",
-    summary: "List members",
+    summary: "List the partner's members",
     parameters: OpenApiSchema.page_parameters(),
     responses:
       [{200, OpenApiSchema.response("A page of members", OpenApi.MemberCollection)}] ++
@@ -44,7 +49,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   operation(:show,
     operation_id: "fetchMember",
-    summary: "Fetch a member",
+    summary: "Fetch a member the partner enrolled",
     parameters: [OpenApiSchema.id_parameter(:id, "Public id of the member")],
     responses:
       [
@@ -57,11 +62,11 @@ defmodule LoyaltyEngineApi.Members.Controller do
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, attrs} <- Params.creation(params),
-         {:ok, %{member: member, wallet: wallet}} <- Members.register(attrs) do
+         {:ok, attrs} <- Params.enrolment(params),
+         {:ok, enrolment} <- Members.enrol(conn.assigns.partner_id, attrs) do
       conn
-      |> put_resp_header("location", JSON.path(member.public_id))
-      |> Response.send_document(201, JSON.show(member, [wallet]))
+      |> put_resp_header("location", JSON.path(enrolment.member.public_id))
+      |> Response.send_document(201, JSON.show(enrolment, wallets_of(conn, enrolment)))
     else
       error -> send_error(conn, error)
     end
@@ -70,8 +75,8 @@ defmodule LoyaltyEngineApi.Members.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
     with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, listing} <- Members.list_members(page) do
-      member_ids = Enum.map(listing.entries, & &1.public_id)
+         {:ok, listing} <- Members.list_members(conn.assigns.partner_id, page) do
+      member_ids = Enum.map(listing.entries, & &1.member.public_id)
       wallets = Ledger.list_wallets_by_members(conn.assigns.partner_id, member_ids)
       Response.send_document(conn, 200, JSON.index(listing, wallets))
     else
@@ -82,28 +87,48 @@ defmodule LoyaltyEngineApi.Members.Controller do
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, member} <- Members.fetch_member(id) do
-      member_id = member.public_id
-
-      %{^member_id => wallets} =
-        Ledger.list_wallets_by_members(conn.assigns.partner_id, [member_id])
-
-      Response.send_document(conn, 200, JSON.show(member, wallets))
+         {:ok, enrolment} <- Members.fetch_member(conn.assigns.partner_id, id) do
+      Response.send_document(conn, 200, JSON.show(enrolment, wallets_of(conn, enrolment)))
     else
       error -> send_error(conn, error)
     end
   end
 
+  defp wallets_of(conn, enrolment) do
+    member_id = enrolment.member.public_id
+
+    %{^member_id => wallets} =
+      Ledger.list_wallets_by_members(conn.assigns.partner_id, [member_id])
+
+    wallets
+  end
+
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
       for {field, code} <- errors,
-          do: Error.invalid_attribute(field, code, invalid_detail(field, code))
+          do: Error.invalid_attribute(attribute(field), code, invalid_detail(field, code))
 
     Response.send_errors(conn, 422, errors)
   end
 
-  defp send_error(conn, {:error, :email_taken}) do
-    error = Error.invalid_attribute("email", "taken", "email is already used by another member")
+  defp send_error(conn, {:error, :customer_reference_taken}) do
+    error =
+      Error.invalid_attribute(
+        "customerReference",
+        "taken",
+        "customerReference is already used by another member of the partner"
+      )
+
+    Response.send_errors(conn, 422, [error])
+  end
+
+  defp send_error(conn, {:error, :already_enrolled}) do
+    error =
+      Error.invalid_attribute(
+        "email",
+        "taken",
+        "the partner already enrolled a member with email"
+      )
 
     Response.send_errors(conn, 422, [error])
   end
@@ -125,11 +150,15 @@ defmodule LoyaltyEngineApi.Members.Controller do
        when reason in [:bad_request, :invalid_page, :not_found],
        do: Response.send_common_error(conn, reason)
 
-  # A new member cannot already have a wallet, so this is an internal error.
-  defp send_error(conn, {:error, :wallet_exists}),
+  # A new member cannot already have a wallet, and the scope always names an
+  # existing partner, so these are internal errors.
+  defp send_error(conn, {:error, reason}) when reason in [:wallet_exists, :partner_not_found],
     do: Response.send_errors(conn, 500, [Error.new(500)])
 
-  defp invalid_detail(field, :required), do: "#{field} is required"
-  defp invalid_detail(:name, :too_long), do: "name is longer than 100 characters"
-  defp invalid_detail(field, :invalid_format), do: "#{field} has an invalid format"
+  defp attribute(:customer_reference), do: "customerReference"
+  defp attribute(field), do: to_string(field)
+
+  defp invalid_detail(field, :required), do: "#{attribute(field)} is required"
+  defp invalid_detail(field, :too_long), do: "#{attribute(field)} is longer than 100 characters"
+  defp invalid_detail(field, :invalid_format), do: "#{attribute(field)} has an invalid format"
 end

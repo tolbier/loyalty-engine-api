@@ -1,10 +1,11 @@
 defmodule Mix.Tasks.LoyaltyEngine.SeedMembers do
-  @shortdoc "Registers fake members with their wallets, 100 by default"
+  @shortdoc "Enrols fake customers of the demo partner, 100 by default"
 
   @moduledoc """
-  Registers fake members with their wallets, for trying the API and the web
-  client with a full members list. Members that already exist are kept, so
-  running it again creates only the missing ones.
+  Enrols fake customers of the demo partner, with their wallets and without
+  notices, for trying the API and the web client with a full members list.
+  Customers already enrolled are kept, so running it again creates only the
+  missing ones.
 
       mix loyalty_engine.seed_members
       mix loyalty_engine.seed_members --count 20

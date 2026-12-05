@@ -16,12 +16,11 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   setup do
     stub_with_adapter(MemberStore)
+    stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer)
     stub_with_adapter(WalletStore)
 
-    {:ok, %{member: member, wallet: wallet}} =
-      LoyaltyEngine.Members.register(%{name: "Ada", email: "ada@example.com"})
-
-    %{member_id: member.public_id, wallet_id: wallet.public_id}
+    enrol_member!(%{name: "Ada", email: "ada@example.com"})
   end
 
   describe "GET /api/v1/wallets/:id" do

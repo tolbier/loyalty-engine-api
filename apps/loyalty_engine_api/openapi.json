@@ -182,6 +182,10 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "customerReference": {
+                "maxLength": 100,
+                "type": "string"
+              },
               "email": {
                 "format": "email",
                 "type": "string"
@@ -192,6 +196,7 @@
               }
             },
             "required": [
+              "customerReference",
               "email",
               "name"
             ],
@@ -367,23 +372,17 @@
         "title": "MemberDocument",
         "type": "object"
       },
-      "MemberIncluded": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/Wallet"
-          },
-          {
-            "$ref": "#/components/schemas/Account"
-          }
-        ],
-        "title": "MemberIncluded"
-      },
-      "MemberRegistration": {
+      "MemberEnrolment": {
         "properties": {
           "data": {
             "properties": {
               "attributes": {
                 "properties": {
+                  "customerReference": {
+                    "example": "CUST-0042",
+                    "maxLength": 100,
+                    "type": "string"
+                  },
                   "email": {
                     "example": "ada@example.com",
                     "format": "email",
@@ -396,6 +395,7 @@
                   }
                 },
                 "required": [
+                  "customerReference",
                   "name",
                   "email"
                 ],
@@ -418,8 +418,19 @@
         "required": [
           "data"
         ],
-        "title": "MemberRegistration",
+        "title": "MemberEnrolment",
         "type": "object"
+      },
+      "MemberIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Account"
+          }
+        ],
+        "title": "MemberIncluded"
       },
       "Movement": {
         "properties": {
@@ -1819,21 +1830,21 @@
             "description": "Not Acceptable"
           }
         },
-        "summary": "List members",
+        "summary": "List the partner's members",
         "tags": [
           "Members"
         ]
       },
       "post": {
         "callbacks": {},
-        "description": "Registers a member and opens their wallet. `Location` has the member's path.",
-        "operationId": "registerMember",
+        "description": "Enrols the partner's customer, linked to the member with the same email, who is created with a wallet when there is none, and emails them a notice. `Location` has the member's path.",
+        "operationId": "enrolMember",
         "parameters": [],
         "requestBody": {
           "content": {
             "application/vnd.api+json": {
               "schema": {
-                "$ref": "#/components/schemas/MemberRegistration"
+                "$ref": "#/components/schemas/MemberEnrolment"
               }
             }
           },
@@ -1849,7 +1860,7 @@
                 }
               }
             },
-            "description": "The member and their new wallet"
+            "description": "The member and their wallets"
           },
           "400": {
             "content": {
@@ -1922,7 +1933,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Register a member",
+        "summary": "Enrol a member",
         "tags": [
           "Members"
         ]
@@ -1985,7 +1996,7 @@
             "description": "Not Acceptable"
           }
         },
-        "summary": "Fetch a member",
+        "summary": "Fetch a member the partner enrolled",
         "tags": [
           "Members"
         ]

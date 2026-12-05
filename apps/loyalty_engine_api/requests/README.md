@@ -54,7 +54,7 @@ The local server listens on `http://localhost:4000`, started with
 | --- | --- | --- |
 | `api_docs/` | Describe the API (D40) | `GET /api/openapi`, `GET /api/docs` |
 | `health/` | `CheckReadiness` | `GET /api/health` |
-| `members/` | `RegisterMember` | `POST /api/v1/members` |
+| `members/` | `EnrolMember` | `POST /api/v1/members` |
 | `members/` | `ListMembers` | `GET /api/v1/members` |
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |
 | `ledger/programs/` | `ListPrograms` | `GET /api/v1/programs` |
@@ -66,7 +66,7 @@ The local server listens on `http://localhost:4000`, started with
 | `ledger/transactions/` | `FetchTransaction` | `GET /api/v1/transactions/:id` |
 | `ledger/transactions/` | `ListTransactions` | `GET /api/v1/wallets/:wallet_id/transactions` |
 
-Four use cases have no file. `OpenWallet` runs inside `RegisterMember`,
+Four use cases have no file. `OpenWallet` runs inside `EnrolMember`,
 `ListWalletsByMembers` loads the wallets of a members page, and
 `ReconcileLedger` (D34) and `CreateProgram` have no endpoint yet: a task
 creates programs with their partner (D45).

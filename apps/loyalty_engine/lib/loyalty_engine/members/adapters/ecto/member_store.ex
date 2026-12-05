@@ -1,44 +1,86 @@
 defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   @moduledoc """
-  Ecto store of members, which implements the `MemberRegistrar`,
-  `MemberLister`, and `MemberFetcher` ports. It translates the unique email
-  index into `{:error, :email_taken}` and lists members by internal id.
+  Ecto store of members and their enrolments, which implements the
+  `MemberEnroller` and `MemberDirectory` ports. It links a
+  member by email with an insert that does nothing on the unique email index,
+  translates the enrolment indexes into errors, and reads a partner's members
+  only through its enrolments (D46).
   """
 
-  @behaviour LoyaltyEngine.Members.Ports.MemberRegistrar
-  @behaviour LoyaltyEngine.Members.Ports.MemberLister
-  @behaviour LoyaltyEngine.Members.Ports.MemberFetcher
+  @behaviour LoyaltyEngine.Members.Ports.MemberEnroller
+  @behaviour LoyaltyEngine.Members.Ports.MemberDirectory
 
   import Ecto.Query, only: [from: 2]
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
+  alias LoyaltyEngine.Members.Ports.MemberEnroller
 
   @impl true
-  @spec register(Ecto.Changeset.t()) :: {:ok, Member.t()} | {:error, :email_taken}
-  def register(changeset) do
-    case Repo.insert(changeset) do
-      {:ok, member} -> {:ok, member}
-      {:error, %Ecto.Changeset{errors: [email: _unique]}} -> {:error, :email_taken}
+  @spec link_member(String.t()) :: {:ok, Member.t(), MemberEnroller.link()}
+  def link_member(email) do
+    inserted =
+      Repo.insert!(%Member{email: email},
+        on_conflict: :nothing,
+        conflict_target: {:unsafe_fragment, "(lower(email))"}
+      )
+
+    case inserted do
+      %Member{id: nil} -> {:ok, Repo.one!(by_email(email)), :existing}
+      %Member{} = member -> {:ok, member, :created}
     end
   end
 
   @impl true
-  @spec list(Page.t()) :: Page.result(Member.t())
-  def list(page) do
-    entries =
-      Repo.all(from m in Member, order_by: m.id, limit: ^page.size, offset: ^Page.offset(page))
+  @spec enrol(Ecto.Changeset.t(), Member.t()) ::
+          {:ok, Enrolment.t()} | {:error, MemberEnroller.error()}
+  def enrol(changeset, member) do
+    case changeset |> Ecto.Changeset.put_assoc(:member, member) |> Repo.insert() do
+      {:ok, enrolment} ->
+        {:ok, enrolment}
 
-    %{entries: entries, total: Repo.aggregate(Member, :count)}
+      {:error, %Ecto.Changeset{errors: [customer_reference: _]}} ->
+        {:error, :customer_reference_taken}
+
+      {:error, %Ecto.Changeset{errors: [member_id: _]}} ->
+        {:error, :already_enrolled}
+    end
   end
 
   @impl true
-  @spec fetch(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
-  def fetch(public_id) do
-    case Repo.get_by(Member, public_id: public_id) do
-      %Member{} = member -> {:ok, member}
+  @spec list(Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
+  def list(partner_id, page) do
+    entries =
+      Repo.all(
+        from e in of_partner(partner_id),
+          order_by: e.id,
+          limit: ^page.size,
+          offset: ^Page.offset(page),
+          preload: :member
+      )
+
+    %{entries: entries, total: Repo.aggregate(of_partner(partner_id), :count)}
+  end
+
+  @impl true
+  @spec fetch(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Enrolment.t()} | {:error, :not_found}
+  def fetch(partner_id, member_id) do
+    query =
+      from e in of_partner(partner_id),
+        join: m in assoc(e, :member),
+        where: m.public_id == ^member_id,
+        preload: [member: m]
+
+    case Repo.one(query) do
+      %Enrolment{} = enrolment -> {:ok, enrolment}
       nil -> {:error, :not_found}
     end
   end
+
+  defp of_partner(partner_id), do: from(e in Enrolment, where: e.partner_id == ^partner_id)
+
+  defp by_email(email),
+    do: from(m in Member, where: fragment("lower(?)", m.email) == fragment("lower(?)", ^email))
 end

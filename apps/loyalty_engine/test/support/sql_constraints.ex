@@ -49,8 +49,8 @@ defmodule LoyaltyEngine.SqlConstraints do
   def insert_member!(email) do
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO members (public_id, name, email, inserted_at, updated_at) " <>
-          "VALUES (gen_random_uuid(), 'Member', $1, now(), now()) RETURNING public_id",
+        "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+          "VALUES (gen_random_uuid(), $1, now(), now()) RETURNING public_id",
         [email]
       )
 

@@ -70,15 +70,17 @@ callers act for the demo partner until the API requires credentials.
 
 ## Fake members
 
-The database starts without members. To fill it with fake members and their
-wallets, from `member-001@example.com` upward:
+The database starts without members. To fill it with fake customers of the
+demo partner and their wallets, from `fake-001` and `member-001@example.com`
+upward, without sending them enrolment notices:
 
 ```bash
 fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members(100)'"
 ```
 
-Members that already exist are kept, so running it again creates only the
-missing ones. This is the same seed as `mix loyalty_engine.seed_members`
+Customers already enrolled are kept, so running it again creates only the
+missing ones. Members created from the web client get a notice by email,
+through Resend: use addresses you own. This is the same seed as `mix loyalty_engine.seed_members`
 locally, which a release cannot run because it has no Mix. There is no command
 to remove the fake members; resetting the database is the only way.
 

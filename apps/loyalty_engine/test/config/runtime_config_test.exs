@@ -199,7 +199,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     assert config[:loyalty_engine][LoyaltyEngine.Identity][:sign_in_url] ==
              "http://localhost:5173/sign-in"
 
-    refute config[:loyalty_engine][LoyaltyEngine.Identity.Adapters.Swoosh.Mailer]
+    refute config[:loyalty_engine][LoyaltyEngine.Infrastructure.Mailer]
   end
 
   test "[RM_7_5] sends the sign-in emails with Resend in production" do
@@ -208,11 +208,14 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     config = Config.Reader.read!(@runtime_config, env: :prod)
 
     assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
-             sign_in_url: "https://app.example.com/sign-in",
+             sign_in_url: "https://app.example.com/sign-in"
+           ]
+
+    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure] == [
              mail_from: "sign-in@mail.example.com"
            ]
 
-    assert config[:loyalty_engine][LoyaltyEngine.Identity.Adapters.Swoosh.Mailer] == [
+    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure.Mailer] == [
              adapter: Swoosh.Adapters.Resend,
              api_key: "re_test"
            ]

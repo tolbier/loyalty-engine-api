@@ -21,9 +21,9 @@ config :loyalty_engine, LoyaltyEngine.Health,
   database_checker: LoyaltyEngine.Health.DatabaseCheckerMock
 
 config :loyalty_engine, LoyaltyEngine.Members,
-  member_registrar: LoyaltyEngine.Members.MemberRegistrarMock,
-  member_lister: LoyaltyEngine.Members.MemberListerMock,
-  member_fetcher: LoyaltyEngine.Members.MemberFetcherMock
+  member_enroller: LoyaltyEngine.Members.MemberEnrollerMock,
+  member_directory: LoyaltyEngine.Members.MemberDirectoryMock,
+  enrolment_notifier: LoyaltyEngine.Members.EnrolmentNotifierMock
 
 config :loyalty_engine, LoyaltyEngine.Partners,
   partner_registrar: LoyaltyEngine.Partners.PartnerRegistrarMock,
@@ -50,8 +50,7 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   personal_token_storer: LoyaltyEngine.Identity.PersonalTokenStorerMock,
   sign_in_link_sender: LoyaltyEngine.Identity.SignInLinkSenderMock
 
-config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
-  adapter: Swoosh.Adapters.Test
+config :loyalty_engine, LoyaltyEngine.Infrastructure.Mailer, adapter: Swoosh.Adapters.Test
 
 # The tests send no email over HTTP and keep no local mailbox.
 config :swoosh, api_client: false, local: false

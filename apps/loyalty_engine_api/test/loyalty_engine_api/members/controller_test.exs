@@ -5,18 +5,23 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.SqlConstraints, only: [insert_partner!: 1]
+  import Swoosh.TestAssertions
 
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Ledger.WalletOpenerMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
+  alias LoyaltyEngine.Partners
+  alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
 
   @media_type "application/vnd.api+json"
 
   setup :verify_on_exit!
 
   setup do
-    stub_with_adapter(MemberStore)
-    stub_with_adapter(WalletStore)
+    for adapter <- [MemberStore, WalletStore, PartnerStore, EnrolmentMailer],
+        do: stub_with_adapter(adapter)
 
     :ok
   end
@@ -49,17 +54,6 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
       assert %{"errors" => errors} = json_response(conn, 422, @media_type)
       assert errors |> Enum.map(& &1["code"]) |> Enum.uniq() == ["required"]
-    end
-
-    test "[RM_7_3] POST /api/v1/members returns 422 taken for an email already used",
-         %{conn: conn} do
-      post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
-
-      conn = post_member(build_conn(), %{"name" => "Other", "email" => "ADA@example.com"})
-
-      assert %{"errors" => [error]} = json_response(conn, 422, @media_type)
-      assert error["code"] == "taken"
-      assert error["source"] == %{"pointer" => "/data/attributes/email"}
     end
 
     test "[RM_7_3] POST /api/v1/members returns 409 for a type other than members",
@@ -214,7 +208,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   test "[RM_7_3] responses never contain the internal member id", %{conn: conn} do
     created = post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
     id = json_response(created, 201, @media_type)["data"]["id"]
-    {:ok, member} = LoyaltyEngine.Members.fetch_member(id)
+    {:ok, %{member: member}} = LoyaltyEngine.Members.fetch_member(Partners.demo_partner_id(), id)
 
     wallets =
       json_response(get(build_conn(), ~p"/api/v1/members/#{id}/wallets"), 200, @media_type)
@@ -303,7 +297,10 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     conn = post_member(conn, %{"name" => name, "email" => "ada@example.com"})
 
     assert %{"errors" => [%{"code" => "too_long"}]} = json_response(conn, 422, @media_type)
-    assert LoyaltyEngine.Members.list_members(%{}) |> elem(1) |> Map.get(:total) == 0
+
+    assert LoyaltyEngine.Members.list_members(Partners.demo_partner_id(), %{})
+           |> elem(1)
+           |> Map.get(:total) == 0
   end
 
   test "[RM_7_3] GET /api/v1/members returns 400 for a page whose offset does not fit in a bigint",
@@ -343,14 +340,25 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
              json_response(conn, 500, @media_type)
   end
 
-  test "[RM_7_3] POST /api/v1/members creates a member with its wallet, without accounts", %{
+  test "[RM_7_7] POST /api/v1/members enrols a new member with its wallet, without accounts", %{
     conn: conn
   } do
-    conn = post_member(conn, %{"name" => "Ada Lovelace", "email" => "ada@example.com"})
+    conn =
+      post_member(conn, %{
+        "customerReference" => "C-1",
+        "name" => "Ada Lovelace",
+        "email" => "ada@example.com"
+      })
 
     assert %{"data" => data} = json_response(conn, 201, @media_type)
     assert %{"type" => "members", "id" => id} = data
-    assert data["attributes"] == %{"name" => "Ada Lovelace", "email" => "ada@example.com"}
+
+    assert data["attributes"] == %{
+             "customerReference" => "C-1",
+             "name" => "Ada Lovelace",
+             "email" => "ada@example.com"
+           }
+
     assert data["links"] == %{"self" => "/api/v1/members/#{id}"}
 
     assert get_resp_header(conn, "location") == ["/api/v1/members/#{id}"]
@@ -381,7 +389,86 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
            ]
   end
 
-  defp post_member(conn, attributes), do: post_document(conn, member_document(attributes))
+  test "[RM_7_7] POST /api/v1/members returns 422 taken for an email the partner already enrolled",
+       %{conn: conn} do
+    post_member(conn, %{
+      "customerReference" => "C-1",
+      "name" => "Ada",
+      "email" => "ada@example.com"
+    })
+
+    conn =
+      post_member(build_conn(), %{
+        "customerReference" => "C-2",
+        "name" => "Other",
+        "email" => "ADA@example.com"
+      })
+
+    assert %{"errors" => [error]} = json_response(conn, 422, @media_type)
+    assert error["code"] == "taken"
+    assert error["source"] == %{"pointer" => "/data/attributes/email"}
+  end
+
+  test "[RM_7_7] POST /api/v1/members returns 422 taken for a customer reference already used",
+       %{conn: conn} do
+    post_member(conn, %{
+      "customerReference" => "C-1",
+      "name" => "Ada",
+      "email" => "ada@example.com"
+    })
+
+    conn =
+      post_member(build_conn(), %{
+        "customerReference" => "C-1",
+        "name" => "Grace",
+        "email" => "grace@example.com"
+      })
+
+    assert %{"errors" => [error]} = json_response(conn, 422, @media_type)
+    assert error["code"] == "taken"
+    assert error["source"] == %{"pointer" => "/data/attributes/customerReference"}
+  end
+
+  test "[RM_7_7] POST /api/v1/members links the member another partner enrolled and emails a notice",
+       %{conn: conn} do
+    %{member_id: member_id, wallet_id: wallet_id} =
+      enrol_member!(%{name: "A. Lovelace", email: "ada@example.com"}, insert_partner!("Acme"))
+
+    assert_email_sent(subject: "Acme enrolled you in its loyalty program")
+
+    conn =
+      post_member(conn, %{
+        "customerReference" => "C-1",
+        "name" => "Ada Lovelace",
+        "email" => "ada@example.com"
+      })
+
+    assert %{"data" => %{"id" => ^member_id} = data} = json_response(conn, 201, @media_type)
+    assert data["attributes"]["name"] == "Ada Lovelace"
+    assert data["relationships"]["wallets"]["data"] == [%{"type" => "wallets", "id" => wallet_id}]
+    assert_email_sent(subject: "Demo partner enrolled you in its loyalty program")
+  end
+
+  test "[RM_7_7] a partner reaches only the members it enrolled", %{conn: conn} do
+    %{member_id: other_id} =
+      enrol_member!(%{name: "Grace", email: "grace@example.com"}, insert_partner!("Acme"))
+
+    post_member(conn, %{"name" => "Ada", "email" => "ada@example.com"})
+
+    assert %{"data" => [%{"attributes" => %{"name" => "Ada"}}], "meta" => %{"total" => 1}} =
+             json_response(get(build_conn(), ~p"/api/v1/members"), 200, @media_type)
+
+    for path <- ["/api/v1/members/#{other_id}", "/api/v1/members/#{other_id}/wallets"] do
+      assert %{"errors" => [%{"code" => "not_found"}]} =
+               build_conn() |> get(path) |> Map.get(:resp_body) |> Jason.decode!()
+    end
+  end
+
+  # Every member gets a customer reference unless the test gives one.
+  defp post_member(conn, attributes) do
+    attributes = Map.put_new(attributes, "customerReference", "C-#{attributes["email"]}")
+    post_document(conn, member_document(attributes))
+  end
 
   defp member_document(attributes),
     do: %{"data" => %{"type" => "members", "attributes" => attributes}}

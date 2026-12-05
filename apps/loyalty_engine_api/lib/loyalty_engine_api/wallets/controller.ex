@@ -1,14 +1,17 @@
 defmodule LoyaltyEngineApi.Wallets.Controller do
   @moduledoc """
-  Wallet endpoints, read only through the `LoyaltyEngine.Ledger` facade (D17,
-  D18). Registering a member always opens a wallet, so a member without wallets
-  does not exist, and `index` answers `404` when the member has none (D16).
+  Wallet endpoints, read through the `LoyaltyEngine.Ledger` facade (D17, D18).
+  `index` lists the wallets of a member the partner enrolled, checked with
+  `LoyaltyEngine.Members.fetch_member/2`, and answers `404` otherwise (D46).
+  Enrolling a new member always opens a wallet, so `index` also answers `404`
+  when the member has none (D16).
   """
 
   use LoyaltyEngineApi, :controller
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Members
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
@@ -51,6 +54,7 @@ defmodule LoyaltyEngineApi.Wallets.Controller do
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, %{"member_id" => member_id}) do
     with {:ok, page} <- Query.page(conn.query_params),
+         {:ok, _enrolment} <- Members.fetch_member(conn.assigns.partner_id, member_id),
          {:ok, %{total: total} = listing} when total > 0 <-
            Ledger.list_wallets(conn.assigns.partner_id, member_id, page) do
       Response.send_document(conn, 200, JSON.index(listing))

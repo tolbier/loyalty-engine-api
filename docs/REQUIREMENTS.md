@@ -248,9 +248,9 @@ separate sign-in of each client planned in step 6.1.
   clients choose a currency instead of typing it. Tasks create partners with
   their first program and their users; anonymous callers act as the demo
   partner until step 7.9.
-- [ ] **7.7** Let a partner enrol a customer by customer reference and
-  verified email, linked to a global member, and list only its customers and
-  the accounts of its programs.
+- [x] **7.7** Let a partner enrol a customer by customer reference and email,
+  linked to the global member with that email, with a notice by email, and
+  list only its customers and the accounts of its programs (D46).
 - [ ] **7.8** Let a partner user create and revoke API keys for the partner's
   systems, stored as hashes.
 - [ ] **7.9** Require authentication on every endpoint except the health
@@ -267,6 +267,9 @@ separate sign-in of each client planned in step 6.1.
 - [ ] **7.13** Let an operator create a partner, its first program, and its
   first partner user, who gets an invitation email with a magic link (D45).
 - [ ] **7.14** Let partner users invite their colleagues by email.
+- [ ] **7.15** Group the `Ledger` ports by client, as D46 does for `Members`:
+  `WalletDirectory`, `PointsMover`, `TransactionHistory`, and
+  `ProgramCatalog`, keeping `WalletOpener` and `LedgerReconciler`.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an

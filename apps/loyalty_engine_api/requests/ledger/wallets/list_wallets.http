@@ -8,7 +8,7 @@
 POST {{baseUrl}}/api/v1/members
 Content-Type: application/vnd.api+json
 
-{"data": {"type": "members", "attributes": {"name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+{"data": {"type": "members", "attributes": {"customerReference": "c-{{$guid}}", "name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
 
 ### List the wallets of the member
 # Expected: 200 with one wallets resource, links first/prev/next/last, and

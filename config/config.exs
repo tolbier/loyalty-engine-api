@@ -13,9 +13,9 @@ config :loyalty_engine, LoyaltyEngine.Health,
 
 # One key per port, so a port can move to another adapter here alone (D38).
 config :loyalty_engine, LoyaltyEngine.Members,
-  member_registrar: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
-  member_lister: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
-  member_fetcher: LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  member_enroller: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+  member_directory: LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+  enrolment_notifier: LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
 
 config :loyalty_engine, LoyaltyEngine.Partners,
   partner_registrar: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,
@@ -42,10 +42,9 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   personal_token_storer: LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore,
   sign_in_link_sender: LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer
 
-# Sign-in emails (D42): the local mailbox in development, the test adapter in
+# Sign-in and enrolment emails (D42, D46): the local mailbox in development, the test adapter in
 # the tests, and Resend in production, configured in runtime.exs.
-config :loyalty_engine, LoyaltyEngine.Identity.Adapters.Swoosh.Mailer,
-  adapter: Swoosh.Adapters.Local
+config :loyalty_engine, LoyaltyEngine.Infrastructure.Mailer, adapter: Swoosh.Adapters.Local
 
 config :swoosh, api_client: Swoosh.ApiClient.Req
 
