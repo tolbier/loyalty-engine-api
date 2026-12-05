@@ -5,7 +5,8 @@ defmodule LoyaltyEngineApi.Cors do
   Allowed origins come from `CORS_ALLOWED_ORIGINS` and are read on each request,
   so they are not fixed at compile time. Allowed origins may use `GET`,
   `POST`, and `DELETE`, send the `Accept`, `Content-Type`, `Idempotency-Key`,
-  and `X-CSRF-Token` headers, and make preflight requests. They may send
+  `X-CSRF-Token`, and `X-Partner-Id` (D52) headers, and make preflight
+  requests. They may send
   credentials, the session cookie (D42), so an allowed origin is always exact,
   never a wildcard. Browsers do not send bearer tokens, so `Authorization` is
   not allowed.
@@ -17,7 +18,7 @@ defmodule LoyaltyEngineApi.Cors do
     [
       origins: {__MODULE__, :allowed_origin?, []},
       allow_methods: ["GET", "POST", "DELETE"],
-      allow_headers: ["accept", "content-type", "idempotency-key", "x-csrf-token"],
+      allow_headers: ["accept", "content-type", "idempotency-key", "x-csrf-token", "x-partner-id"],
       allow_credentials: true
     ]
   end

@@ -51,14 +51,14 @@ defmodule LoyaltyEngineApi.CorsTest do
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_7_5] answers a preflight request from a configured origin, with the idempotency key and CSRF headers, DELETE, and credentials",
+  test "[RM_7_17] answers a preflight request from a configured origin, with the idempotency key, CSRF, and partner headers, DELETE, and credentials",
        %{conn: conn} do
     conn =
       preflight(
         conn,
         @allowed_origin,
         "DELETE",
-        "accept, content-type, idempotency-key, x-csrf-token"
+        "accept, content-type, idempotency-key, x-csrf-token, x-partner-id"
       )
 
     assert conn.status == 200
@@ -67,7 +67,7 @@ defmodule LoyaltyEngineApi.CorsTest do
     assert allowed(conn, "access-control-allow-methods") == ["DELETE", "GET", "POST"]
 
     assert allowed(conn, "access-control-allow-headers") ==
-             ["accept", "content-type", "idempotency-key", "x-csrf-token"]
+             ["accept", "content-type", "idempotency-key", "x-csrf-token", "x-partner-id"]
 
     assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
   end
