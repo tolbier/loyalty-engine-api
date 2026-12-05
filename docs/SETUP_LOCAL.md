@@ -79,12 +79,16 @@ mix loyalty_engine.create_user you@example.com --operator
 Every API endpoint except the health check, the API reference, and sign-in
 requires credentials (D48). An operator acts for the demo partner until the
 operator views exist. To work as a partner user, create a partner with
-its first program, then a user of that partner with the id it prints:
+its first program and a user of that partner, who asks for a sign-in link:
 
 ```bash
-mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points"
-mix loyalty_engine.create_user you@acme.com --partner PARTNER_ID
+mix loyalty_engine.create_partner Acme --currency ACME --program "Acme Points" --user you@acme.com
 ```
+
+An operator can also onboard it with `POST /api/v1/operator/partners`, which
+emails the user an invitation, in the local mailbox (D51). Add more users with
+the id the task prints: `mix loyalty_engine.create_user colleague@acme.com
+--partner PARTNER_ID`.
 
 That user reaches only the partner's programs, such as `ACME`, and not `DEMO`.
 

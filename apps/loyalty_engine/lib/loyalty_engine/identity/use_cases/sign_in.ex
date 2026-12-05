@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @moduledoc """
   Use case that exchanges the token of a sign-in link for a session (D42). In
-  one transaction it redeems the link token, valid once for 15 minutes, and
+  one transaction it redeems the link token, valid once for 15 minutes, or
+  an invitation's, valid once for 7 days (D51), and
   stores a new session token, valid for 60 days, whose secret only the caller
   receives. Signing out deletes the session.
   """
@@ -14,6 +15,7 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   alias LoyaltyEngine.Infrastructure.Repo
 
   @link_validity_s 15 * 60
+  @invitation_validity_s 7 * 24 * 60 * 60
   @session_validity_s 60 * 24 * 60 * 60
 
   @typedoc "A signed-in user and the secret of their new session."
@@ -23,8 +25,7 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @spec call(term()) :: {:ok, signed_in()} | {:error, :invalid_link}
   def call(token) when is_binary(token) do
     Repo.transact(fn ->
-      with {:ok, user} <-
-             sign_in_link_storer().redeem(UserToken.hash(token), since(@link_validity_s)) do
+      with {:ok, user} <- redeem(UserToken.hash(token)) do
         {secret, hash} = UserToken.generate()
         :ok = session_storer().insert(user, hash)
         {:ok, %{user: user, session_token: secret}}
@@ -49,6 +50,11 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @doc "How long a session lasts, in seconds, for the cookie that carries it."
   @spec session_validity_s() :: pos_integer()
   def session_validity_s, do: @session_validity_s
+
+  defp redeem(hash) do
+    with {:error, :not_found} <- sign_in_link_storer().redeem(hash, since(@link_validity_s)),
+         do: sign_in_link_storer().redeem_invitation(hash, since(@invitation_validity_s))
+  end
 
   defp since(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
 

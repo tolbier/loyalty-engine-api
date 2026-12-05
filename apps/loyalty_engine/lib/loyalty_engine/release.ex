@@ -12,7 +12,7 @@ defmodule LoyaltyEngine.Release do
   An operator creates a partner with its first program, and its users
   (D45):
 
-      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner("Acme", currency: "ACME")'
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner("Acme", currency: "ACME", user: "ada@acme.com")'
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@acme.com", partner: "<partner id>")'
 
   A demo fills the demo partner's members list with fake customers and their
@@ -23,7 +23,6 @@ defmodule LoyaltyEngine.Release do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Infrastructure.Repo
-  alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Partners
 
@@ -54,10 +53,7 @@ defmodule LoyaltyEngine.Release do
     {:ok, result, _apps} =
       Ecto.Migrator.with_repo(Repo, fn _repo -> register_user(email, opts) end)
 
-    case result do
-      {:ok, message} -> IO.puts(message)
-      {:error, message} -> {:error, message}
-    end
+    report(result)
   end
 
   @doc """
@@ -104,45 +100,55 @@ defmodule LoyaltyEngine.Release do
     {:ok, result, _apps} =
       Ecto.Migrator.with_repo(Repo, fn _repo -> register_partner(name, opts) end)
 
-    case result do
-      {:ok, message} -> IO.puts(message)
-      {:error, message} -> {:error, message}
-    end
+    report(result)
+  end
+
+  # Prints the result, an error to standard error, and returns an error so the
+  # command's caller sees it too.
+  defp report({:ok, message}), do: IO.puts(message)
+
+  defp report({:error, message}) do
+    IO.puts(:stderr, message)
+    {:error, message}
   end
 
   @doc """
-  Registers a partner and its first program together, or neither, from the
-  partner's name, the program's `:currency`, and an optional `:program` name,
-  the partner's by default, and describes the result for a person. Used by
+  Onboards a partner, its first program, and, with `:user`, its first partner
+  user, together or none (D51), from the partner's name, the program's
+  `:currency`, and an optional `:program` name, the partner's by default, and
+  describes the result for a person. The user is not emailed: a release does
+  not run the mailer, so they ask for a sign-in link. Used by
   `create_partner/2` and the Mix task.
   """
   @spec register_partner(String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def register_partner(name, opts) do
-    program = %{name: Keyword.get(opts, :program, name), currency: Keyword.get(opts, :currency)}
+    attrs = %{
+      name: name,
+      program_name: opts[:program],
+      currency: opts[:currency],
+      user_email: opts[:user]
+    }
 
-    result =
-      Repo.transact(fn ->
-        with {:ok, partner} <- Partners.register(%{name: name}),
-             {:ok, program} <- Ledger.create_program(partner.public_id, program) do
-          {:ok, {partner, program}}
-        end
-      end)
-
-    case result do
-      {:ok, {partner, program}} ->
+    case Partners.onboard(attrs, invite: false) do
+      {:ok, %{partner: partner, program: program, user: user}} ->
         {:ok,
          "Created the partner #{partner.name} (#{partner.public_id}) " <>
-           "with the program #{program.name} in #{program.currency}"}
+           "with the program #{program.name} in #{program.currency}" <> describe_user(user)}
 
       {:error, reason} ->
         {:error, describe_partner_error(reason)}
     end
   end
 
+  defp describe_user(nil), do: ""
+  defp describe_user(user), do: " and its user #{user.email}"
+
   defp describe_partner_error(:name_taken), do: "The name is already used by another partner"
 
   defp describe_partner_error(:currency_taken),
     do: "The currency is already used by another program"
+
+  defp describe_partner_error(:email_taken), do: "The email is already used by another user"
 
   defp describe_partner_error({:invalid, errors}),
     do:

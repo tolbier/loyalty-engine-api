@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.ApiKey
   alias LoyaltyEngine.Identity.UseCases.Authenticate
   alias LoyaltyEngine.Identity.UseCases.AuthenticateApiKey
+  alias LoyaltyEngine.Identity.UseCases.InviteUser
   alias LoyaltyEngine.Identity.UseCases.ManageApiKeys
   alias LoyaltyEngine.Identity.UseCases.ManagePersonalTokens
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
@@ -29,6 +30,13 @@ defmodule LoyaltyEngine.Identity do
   """
   @spec register_user(term()) :: {:ok, User.t()} | {:error, RegisterUser.error()}
   defdelegate register_user(attrs), to: RegisterUser, as: :call
+
+  @doc """
+  Emails a new user an invitation to sign in for the named partner, with a
+  link valid once for 7 days (D51). A failed delivery is only logged.
+  """
+  @spec invite_user(User.t(), String.t()) :: :ok
+  defdelegate invite_user(user, partner_name), to: InviteUser, as: :call
 
   @doc "The roles of a user (D42)."
   @spec roles(User.t()) :: [User.role()]

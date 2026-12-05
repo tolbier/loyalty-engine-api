@@ -269,8 +269,9 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.12** Install `libsctp1` in the release image, so `eval` and `rpc`
   commands on Fly.io stop warning that `libsctp.so.1` is missing, and add a
   fake members seed and the local and production setup guides.
-- [ ] **7.13** Let an operator create a partner, its first program, and its
-  first partner user, who gets an invitation email with a magic link (D45).
+- [x] **7.13** Let an operator create a partner, its first program, and its
+  first partner user, who gets an invitation email with a magic link (D45,
+  D51).
 - [ ] **7.14** Let partner users invite their colleagues by email.
 - [ ] **7.15** Group the `Ledger` ports by client, as D46 does for `Members`:
   `WalletDirectory`, `PointsMover`, `TransactionHistory`, and

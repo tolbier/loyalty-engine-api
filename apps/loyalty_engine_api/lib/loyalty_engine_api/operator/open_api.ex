@@ -118,4 +118,45 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       struct?: false
     )
   end
+
+  defmodule Onboarding do
+    @moduledoc "OpenAPI schema of the request document that onboards a partner (D51)."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %Schema{
+        OpenApiSchema.request("partners", %Schema{
+          type: :object,
+          required: [:name, :currency],
+          properties: %{
+            name: %Schema{type: :string, maxLength: 100, example: "Globex"},
+            programName: %Schema{
+              type: :string,
+              maxLength: 100,
+              description: "The first program's name; the partner's by default",
+              example: "Globex Miles"
+            },
+            currency: %Schema{
+              type: :string,
+              pattern: "^[A-Z0-9]{2,10}$",
+              description: "The first program's currency, unique on the platform",
+              example: "GLOB"
+            },
+            userEmail: %Schema{
+              type: :string,
+              format: :email,
+              description: "The first partner user's email, who is invited to sign in",
+              example: "hank@globex.com"
+            }
+          }
+        })
+        | title: "PartnerOnboarding"
+      },
+      struct?: false
+    )
+  end
 end

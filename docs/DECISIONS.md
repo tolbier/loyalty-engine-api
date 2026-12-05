@@ -2417,3 +2417,45 @@ and the wallet history covers the rest.
 - Operators see the demo partner's activity here until the web client lets
   them choose a partner (D48, D49).
 - A future expiration would add a column from the expiration account.
+
+## D51. Onboard a partner in one transaction and invite its first user
+
+**Status.** Accepted in step 7.13.
+
+**Context.** Partners and their users were created only by Mix tasks and
+release commands, in separate steps, and a new user learned of their access
+only from the operator. D45 planned an operator flow with an invitation.
+
+**Decision.**
+
+- **One request.** `POST /api/v1/operator/partners`, for operators only,
+  takes a `partners` document with `name`, `currency`, an optional
+  `programName`, the partner's name by default, and an optional `userEmail`.
+  It answers `201` with the partner as `GET /operator/partners/:id` does,
+  and `Location`.
+- **All or none.** `Partners.onboard/2` registers the partner, creates the
+  first program in `Ledger`, and registers the partner user in `Identity` in
+  one transaction. `Partners` depends on both for it; neither depends on
+  `Partners`. A rejected part rolls back the others, and its error names the
+  onboarding's attribute: `name`, `programName`, `currency`, or `userEmail`,
+  with `taken` for a name, currency, or email already in use.
+- **Invitation.** After the commit, `Identity.invite_user/2` stores an
+  `invitation` token, valid once for 7 days, and emails its link, the
+  sign-in page with the token in the fragment, as a sign-in link. `SignIn`
+  accepts either kind, so the web client needs no change. A failed delivery
+  is only logged: the user can ask for a sign-in link.
+- **Console.** `create_partner --user EMAIL` and `Release.create_partner/2`
+  with `user:` onboard the same way without the email, because a console does
+  not deliver mail in every environment. Both release commands print their
+  errors to standard error.
+
+**Reason.** One transaction never leaves a partner without its program or
+user. A separate token context keeps the 15-minute sign-in links short while
+an invitation waits for a person who does not expect it. Sending the email
+after the commit never invites a user that was rolled back.
+
+**Consequences.**
+
+- An invitation is not resent: once expired, the user asks for a sign-in link
+  with the same email.
+- Step 7.14 reuses `invite_user/2` for colleagues invited by a partner user.

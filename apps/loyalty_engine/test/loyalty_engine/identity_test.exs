@@ -130,6 +130,35 @@ defmodule LoyaltyEngine.IdentityTest do
              {:error, {:invalid, %{name: :too_long}}}
   end
 
+  test "[RM_7_13] invites a user with a link that signs them in once, for 7 days" do
+    test = self()
+    {:ok, user} = Identity.register_user(%{email: "grace@acme.com"})
+
+    expect(SignInLinkSenderMock, :deliver_invitation, fn to, link, "Acme" ->
+      send(test, {:invitation, to, link})
+      :ok
+    end)
+
+    assert Identity.invite_user(user, "Acme") == :ok
+    assert_received {:invitation, "grace@acme.com", "https://app.test/sign-in#token=" <> token}
+
+    assert {:ok, %{user: ^user}} = Identity.sign_in(token)
+    assert Identity.sign_in(token) == {:error, :invalid_link}
+  end
+
+  test "[RM_7_13] answers :ok when the invitation cannot be sent" do
+    {:ok, user} = Identity.register_user(%{email: "grace@acme.com"})
+
+    expect(SignInLinkSenderMock, :deliver_invitation, fn _to, _link, _partner ->
+      {:error, :down}
+    end)
+
+    assert ExUnit.CaptureLog.capture_log(fn ->
+             assert Identity.invite_user(user, "Acme") == :ok
+           end) =~
+             "could not send an invitation"
+  end
+
   describe "API keys" do
     setup do
       partner_id = LoyaltyEngine.SqlConstraints.insert_partner!("Identity Keys")

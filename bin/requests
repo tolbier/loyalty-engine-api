@@ -38,11 +38,12 @@ mix ecto.create --quiet
 mix ecto.migrate --quiet
 # The user that the identity requests sign in as (D42).
 mix loyalty_engine.create_user requests@example.com --operator >/dev/null
-# A partner with its program and a user of it, for the API key requests (D47).
-partner_id="$(mix loyalty_engine.create_partner "Requests Partner" --currency REQ 2>/dev/null |
+# A partner with its program and a user of it, for the API key requests (D47,
+# D51).
+partner_id="$(mix loyalty_engine.create_partner "Requests Partner" --currency REQ \
+  --user partner@example.com 2>/dev/null |
   grep '^Created the partner' |
   grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')"
-mix loyalty_engine.create_user partner@example.com --partner "$partner_id" >/dev/null
 # The API key of that partner, which the requests of the partner's routes send
 # in Authorization: Bearer, since step 7.9 requires credentials (D48).
 api_key="$(PARTNER_ID="$partner_id" mix run -e '

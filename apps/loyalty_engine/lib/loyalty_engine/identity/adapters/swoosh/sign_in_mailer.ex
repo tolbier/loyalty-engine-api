@@ -1,6 +1,6 @@
 defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
   @moduledoc """
-  Sends sign-in links by email with Swoosh, implementing the
+  Sends sign-in links and invitations by email with Swoosh, implementing the
   `SignInLinkSender` port, through the shared `Infrastructure.Mailer`.
   """
 
@@ -27,6 +27,29 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
       ignore this email.
       """)
 
+    send_message(message)
+  end
+
+  @impl true
+  @spec deliver_invitation(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
+  def deliver_invitation(email, link, partner) do
+    new()
+    |> to(email)
+    |> from(Mailer.sender())
+    |> subject("You are invited to Loyalty Engine for #{partner}")
+    |> text_body("""
+    You have been invited to manage the loyalty program of #{partner} in
+    Loyalty Engine. Open this link to sign in:
+
+    #{link}
+
+    The link works once, within 7 days. After that, ask for a new sign-in link
+    on the sign-in page with this email.
+    """)
+    |> send_message()
+  end
+
+  defp send_message(message) do
     case Mailer.deliver(message) do
       {:ok, _metadata} -> :ok
       {:error, reason} -> {:error, reason}

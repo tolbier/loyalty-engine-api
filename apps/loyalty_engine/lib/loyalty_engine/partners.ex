@@ -5,11 +5,16 @@ defmodule LoyaltyEngine.Partners do
   (D45). Other contexts refer to a partner by its public id.
   """
 
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Partner]
+  # Onboarding creates the first program in Ledger and the first user in
+  # Identity (D51); neither calls back.
+  use Boundary,
+    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Identity, LoyaltyEngine.Ledger],
+    exports: [Partner]
 
   alias LoyaltyEngine.Partners.Partner
   alias LoyaltyEngine.Partners.UseCases.FetchPartner
   alias LoyaltyEngine.Partners.UseCases.ListPartners
+  alias LoyaltyEngine.Partners.UseCases.OnboardPartner
   alias LoyaltyEngine.Partners.UseCases.RegisterPartner
 
   # Created by the migration that adds partners; it owns the demo program.
@@ -21,6 +26,18 @@ defmodule LoyaltyEngine.Partners do
   """
   @spec register(term()) :: {:ok, Partner.t()} | {:error, RegisterPartner.error()}
   defdelegate register(attrs), to: RegisterPartner, as: :call
+
+  @doc """
+  Onboards a partner in one transaction (D51): the partner from `:name`, its
+  first program from `:currency` and an optional `:program_name`, and, from
+  an optional `:user_email`, its first partner user, who is invited by email
+  after the commit unless `invite: false`. Nothing is created when a part is
+  rejected: `{:error, {:invalid, errors}}` names the fields of the
+  onboarding, or `:name_taken`, `:currency_taken`, or `:email_taken`.
+  """
+  @spec onboard(map(), OnboardPartner.opts()) ::
+          {:ok, OnboardPartner.onboarded()} | {:error, OnboardPartner.error()}
+  defdelegate onboard(attrs, opts \\ []), to: OnboardPartner, as: :call
 
   @doc "Fetches a partner by public id, or returns `{:error, :not_found}`."
   @spec fetch_partner(term()) :: {:ok, Partner.t()} | {:error, :not_found}

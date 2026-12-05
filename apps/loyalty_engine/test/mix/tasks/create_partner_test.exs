@@ -6,6 +6,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import LoyaltyEngine.SqlConstraints, only: [count: 1]
 
+  alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
@@ -14,6 +15,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
   setup do
     stub_with_adapter(PartnerStore)
     stub_with_adapter(ProgramStore)
+    stub_with_adapter(UserStore)
     Mix.shell(Mix.Shell.Process)
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
   end
@@ -45,5 +47,23 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     assert_raise Mix.Error, ~r/Usage: mix loyalty_engine.create_partner NAME --currency/, fn ->
       CreatePartner.run(["Acme"])
     end
+  end
+
+  test "[RM_7_13] creates the partner's first user with --user, without emailing them" do
+    CreatePartner.run(["Acme", "--currency", "ACME", "--user", "grace@acme.com"])
+
+    assert_received {:mix_shell, :info, [message]}
+    assert message =~ "and its user grace@acme.com"
+    assert count("users") == 1
+  end
+
+  test "[RM_7_13] creates nothing when the user's email is taken" do
+    CreatePartner.run(["Acme", "--currency", "ACME", "--user", "grace@acme.com"])
+
+    assert_raise Mix.Error, "The email is already used by another user", fn ->
+      CreatePartner.run(["Globex", "--currency", "GLOB", "--user", "grace@acme.com"])
+    end
+
+    assert count("partners") == 2
   end
 end
