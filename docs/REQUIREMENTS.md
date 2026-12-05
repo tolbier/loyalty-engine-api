@@ -278,6 +278,18 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.16** Include in the activity summary the wallets of the accounts
   its latest transactions touch, each with its member, so a client links a
   transaction to its member (D50); the web client's step 5.7 needs it.
+- [ ] **7.17** Let an operator act for a partner they choose on the partner
+  routes, instead of the demo partner, and record on every transaction and API
+  key action the user who did it and the partner they acted for.
+- [ ] **7.18** Summarize the whole platform for operators: partners, members,
+  and points earned, redeemed, and outstanding per program, and any partner's
+  activity as step 7.11 summarizes it.
+- [ ] **7.19** Let operators search members by email in their view of every
+  member.
+- [ ] **7.20** Let operators run the ledger reconciliation (D34) and read its
+  discrepancies from the API.
+- [ ] **7.21** Keep an audit log of the operators' and partner users' actions,
+  who did what for which partner and when, and let operators read it.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
