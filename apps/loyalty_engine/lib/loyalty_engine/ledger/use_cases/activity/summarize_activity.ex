@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Activity.SummarizeActivity do
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
+  alias LoyaltyEngine.Ledger.Ports.ActivitySummarizer
   alias LoyaltyEngine.Ledger.Transaction
 
   # The dashboard shows a short list; a wallet's history has the rest.

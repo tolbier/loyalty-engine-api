@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.OpenWallet do
   """
 
   alias LoyaltyEngine.Infrastructure.Config
-  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener
+  alias LoyaltyEngine.Ledger.Ports.WalletOpener
   alias LoyaltyEngine.Ledger.Wallet
 
   @doc """

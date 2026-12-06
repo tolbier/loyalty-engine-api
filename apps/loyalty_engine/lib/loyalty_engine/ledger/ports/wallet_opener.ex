@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener do
+defmodule LoyaltyEngine.Ledger.Ports.WalletOpener do
   @moduledoc """
   Outbound port that opens wallets.
 

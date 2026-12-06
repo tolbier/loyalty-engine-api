@@ -4,8 +4,7 @@ defmodule LoyaltyEngine.Identity.UseCases.Authenticate do
   session lasts 60 days; a personal token lasts until it is revoked.
   """
 
-  alias LoyaltyEngine.Identity.Ports.PersonalTokenStorer
-  alias LoyaltyEngine.Identity.Ports.SessionStorer
+  alias LoyaltyEngine.Identity.Ports.TokenVerifier
   alias LoyaltyEngine.Identity.UseCases.SignIn
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
@@ -26,13 +25,10 @@ defmodule LoyaltyEngine.Identity.UseCases.Authenticate do
   def call(_kind, _token), do: {:error, :unauthenticated}
 
   defp fetch_user(:session, hash),
-    do: session_storer().fetch_user(hash, SignIn.session_valid_since())
+    do: token_verifier().fetch_session_user(hash, SignIn.session_valid_since())
 
-  defp fetch_user(:personal, hash), do: personal_token_storer().fetch_user(hash)
+  defp fetch_user(:personal, hash), do: token_verifier().fetch_personal_user(hash)
 
-  @spec session_storer() :: SessionStorer.t()
-  defp session_storer, do: Config.fetch!(LoyaltyEngine.Identity, :session_storer)
-
-  @spec personal_token_storer() :: PersonalTokenStorer.t()
-  defp personal_token_storer, do: Config.fetch!(LoyaltyEngine.Identity, :personal_token_storer)
+  @spec token_verifier() :: TokenVerifier.t()
+  defp token_verifier, do: Config.fetch!(LoyaltyEngine.Identity, :token_verifier)
 end

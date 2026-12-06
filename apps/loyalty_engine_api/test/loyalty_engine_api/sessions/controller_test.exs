@@ -7,9 +7,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
-  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
 
@@ -20,9 +18,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
 
   setup do
     stub_with_adapter(UserStore)
-    stub_with_adapter(SignInLinkStore)
-    stub_with_adapter(SessionStore)
-    stub_with_adapter(PersonalTokenStore)
+    stub_with_adapter(TokenStore)
     # Rate limits count per email across tests, so each test has its own user.
     email = "ada-#{System.unique_integer([:positive])}@example.com"
     {:ok, user} = Identity.register_user(%{email: email, operator: true})

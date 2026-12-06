@@ -9,8 +9,8 @@ defmodule LoyaltyEngine.Identity.UseCases.InviteUser do
 
   require Logger
 
+  alias LoyaltyEngine.Identity.Ports.InvitationIssuer
   alias LoyaltyEngine.Identity.Ports.SignInLinkSender
-  alias LoyaltyEngine.Identity.Ports.SignInLinkStorer
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
@@ -19,7 +19,7 @@ defmodule LoyaltyEngine.Identity.UseCases.InviteUser do
   @spec call(User.t(), String.t()) :: :ok
   def call(user, partner_name) do
     {secret, hash} = UserToken.generate()
-    :ok = sign_in_link_storer().insert_invitation(user, hash)
+    :ok = invitation_issuer().insert_invitation(user, hash)
     link = config(:sign_in_url) <> "#token=" <> secret
 
     case sign_in_link_sender().deliver_invitation(user.email, link, partner_name) do
@@ -32,8 +32,8 @@ defmodule LoyaltyEngine.Identity.UseCases.InviteUser do
     end
   end
 
-  @spec sign_in_link_storer() :: SignInLinkStorer.t()
-  defp sign_in_link_storer, do: config(:sign_in_link_storer)
+  @spec invitation_issuer() :: InvitationIssuer.t()
+  defp invitation_issuer, do: config(:invitation_issuer)
 
   @spec sign_in_link_sender() :: SignInLinkSender.t()
   defp sign_in_link_sender, do: config(:sign_in_link_sender)

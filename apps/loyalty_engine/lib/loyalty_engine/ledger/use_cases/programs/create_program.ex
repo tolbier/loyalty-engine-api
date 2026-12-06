@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Programs.CreateProgram do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.Programs.ProgramCreator
+  alias LoyaltyEngine.Ledger.Ports.ProgramCreator
   alias LoyaltyEngine.Ledger.Program
 
   @typedoc "Why a creation fails."

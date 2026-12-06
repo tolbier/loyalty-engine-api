@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Members.UseCases.ListMembers do
     with {:ok, page} <- Page.new(page_attrs) do
       listing =
         case PublicId.cast(partner_id) do
-          {:ok, uuid} -> member_directory().list(uuid, page)
+          {:ok, uuid} -> member_directory().list_enrolments(uuid, page)
           {:error, :not_found} -> %{entries: [], total: 0}
         end
 

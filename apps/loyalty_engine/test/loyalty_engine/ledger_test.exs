@@ -12,25 +12,19 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.ActivitySummarizerMock
   alias LoyaltyEngine.Ledger.Discrepancy
+  alias LoyaltyEngine.Ledger.LedgerOverviewMock
   alias LoyaltyEngine.Ledger.LedgerReconcilerMock
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.PlatformSummarizerMock
-  alias LoyaltyEngine.Ledger.PointsEarnerMock
-  alias LoyaltyEngine.Ledger.PointsRedeemerMock
+  alias LoyaltyEngine.Ledger.PointsMoverMock
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ProgramCreatorMock
-  alias LoyaltyEngine.Ledger.ProgramListerMock
-  alias LoyaltyEngine.Ledger.ProgramOverviewMock
+  alias LoyaltyEngine.Ledger.ProgramDirectoryMock
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
-  alias LoyaltyEngine.Ledger.TransactionFetcherMock
-  alias LoyaltyEngine.Ledger.TransactionListerMock
-  alias LoyaltyEngine.Ledger.TransactionReverserMock
+  alias LoyaltyEngine.Ledger.TransactionHistoryMock
   alias LoyaltyEngine.Ledger.Wallet
-  alias LoyaltyEngine.Ledger.WalletFetcherMock
-  alias LoyaltyEngine.Ledger.WalletListerMock
+  alias LoyaltyEngine.Ledger.WalletDirectoryMock
   alias LoyaltyEngine.Ledger.WalletOpenerMock
-  alias LoyaltyEngine.Ledger.WalletOverviewMock
 
   setup :verify_on_exit!
 
@@ -50,7 +44,7 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_5_8] fetches a wallet by public id through the configured store" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(WalletFetcherMock, :fetch, fn @partner, "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
+    expect(WalletDirectoryMock, :fetch, fn @partner, "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
       {:ok, wallet}
     end)
 
@@ -60,9 +54,9 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_5_8] lists the wallets of a member one page at a time" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
-    expect(WalletListerMock, :list_by_member, fn @partner,
-                                                 "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
-                                                 %Page{number: 1, size: 20} ->
+    expect(WalletDirectoryMock, :list_wallets_by_member, fn @partner,
+                                                            "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
+                                                            %Page{number: 1, size: 20} ->
       %{entries: [wallet], total: 1}
     end)
 
@@ -89,7 +83,8 @@ defmodule LoyaltyEngine.LedgerTest do
     without_wallet = "7a2e6d8b-9f1d-4b8c-8e4f-1b2c3d4e5f60"
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", member_id: with_wallet}
 
-    expect(WalletListerMock, :list_by_members, fn @partner, [^with_wallet, ^without_wallet] ->
+    expect(WalletDirectoryMock, :list_wallets_by_members, fn @partner,
+                                                             [^with_wallet, ^without_wallet] ->
       %{with_wallet => [wallet]}
     end)
 
@@ -112,7 +107,7 @@ defmodule LoyaltyEngine.LedgerTest do
     test "[RM_6_8] earns through the configured store with the validated request", %{attrs: attrs} do
       transaction = %Transaction{type: :earn}
 
-      expect(PointsEarnerMock, :earn, fn @partner, %MovementRequest{} = request ->
+      expect(PointsMoverMock, :earn, fn @partner, %MovementRequest{} = request ->
         assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
         assert request.amount == 100
         assert byte_size(request.request_fingerprint) == 32
@@ -134,7 +129,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_8] passes on the store's errors", %{attrs: attrs} do
-      expect(PointsEarnerMock, :earn, fn @partner, _request ->
+      expect(PointsMoverMock, :earn, fn @partner, _request ->
         {:error, :idempotency_key_reused}
       end)
 
@@ -158,8 +153,7 @@ defmodule LoyaltyEngine.LedgerTest do
          %{attrs: attrs} do
       transaction = %Transaction{type: :redeem}
 
-      expect(PointsRedeemerMock, :redeem, fn @partner,
-                                             %MovementRequest{type: :redeem, amount: 30} ->
+      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{type: :redeem, amount: 30} ->
         {:ok, transaction}
       end)
 
@@ -176,7 +170,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_9] passes on an insufficient balance", %{attrs: attrs} do
-      expect(PointsRedeemerMock, :redeem, fn @partner, _request ->
+      expect(PointsMoverMock, :redeem, fn @partner, _request ->
         {:error, :insufficient_balance}
       end)
 
@@ -199,7 +193,7 @@ defmodule LoyaltyEngine.LedgerTest do
          %{attrs: attrs} do
       reversal = %Transaction{type: :reversal}
 
-      expect(TransactionReverserMock, :reverse, fn @partner, %ReversalRequest{reason: "refund"} ->
+      expect(PointsMoverMock, :reverse, fn @partner, %ReversalRequest{reason: "refund"} ->
         {:ok, reversal}
       end)
 
@@ -216,7 +210,7 @@ defmodule LoyaltyEngine.LedgerTest do
     end
 
     test "[RM_6_10] passes on the store's errors", %{attrs: attrs} do
-      expect(TransactionReverserMock, :reverse, fn @partner, _request ->
+      expect(PointsMoverMock, :reverse, fn @partner, _request ->
         {:error, :already_reversed}
       end)
 
@@ -235,7 +229,7 @@ defmodule LoyaltyEngine.LedgerTest do
     transaction = %Transaction{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(
-      TransactionFetcherMock,
+      TransactionHistoryMock,
       :fetch_transaction,
       fn @partner, "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
         {:ok, transaction}
@@ -252,9 +246,9 @@ defmodule LoyaltyEngine.LedgerTest do
   test "[RM_6_14] lists a wallet's transactions through the configured store with the page" do
     wallet_id = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
 
-    expect(TransactionListerMock, :list_by_wallet, fn @partner,
-                                                      ^wallet_id,
-                                                      %Page{number: 2, size: 5} ->
+    expect(TransactionHistoryMock, :list_transactions, fn @partner,
+                                                          ^wallet_id,
+                                                          %Page{number: 2, size: 5} ->
       {:ok, %{entries: [], total: 5}}
     end)
 
@@ -297,7 +291,7 @@ defmodule LoyaltyEngine.LedgerTest do
     test "[RM_7_6] lists the partner's programs one page at a time" do
       program = %Program{partner_id: @partner, currency: "ACME"}
 
-      expect(ProgramListerMock, :list_by_partner, fn @partner, %Page{number: 2, size: 5} ->
+      expect(ProgramDirectoryMock, :list_by_partner, fn @partner, %Page{number: 2, size: 5} ->
         %{entries: [program], total: 6}
       end)
 
@@ -313,7 +307,7 @@ defmodule LoyaltyEngine.LedgerTest do
       [acme, empty] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
       program = %Program{currency: "ACME"}
 
-      expect(ProgramOverviewMock, :list_by_partners, fn [^acme, ^empty] ->
+      expect(LedgerOverviewMock, :list_programs_by_partners, fn [^acme, ^empty] ->
         %{acme => [program]}
       end)
 
@@ -324,10 +318,10 @@ defmodule LoyaltyEngine.LedgerTest do
       [ada, lin] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
       wallet = %Wallet{member_id: ada, accounts: []}
 
-      expect(WalletOverviewMock, :list_by_members_in_every_program, fn [
-                                                                         ^ada,
-                                                                         ^lin
-                                                                       ] ->
+      expect(LedgerOverviewMock, :list_wallets_by_members, fn [
+                                                                ^ada,
+                                                                ^lin
+                                                              ] ->
         %{ada => [wallet]}
       end)
 
@@ -360,16 +354,15 @@ defmodule LoyaltyEngine.LedgerTest do
         idempotency_key: "order-1"
       }
 
-      expect(PointsEarnerMock, :earn, fn @partner,
-                                         %MovementRequest{
-                                           acted_by_user_id: @user,
-                                           acted_by_api_key_id: nil
-                                         } ->
+      expect(PointsMoverMock, :earn, fn @partner,
+                                        %MovementRequest{
+                                          acted_by_user_id: @user,
+                                          acted_by_api_key_id: nil
+                                        } ->
         {:ok, %Transaction{}}
       end)
 
-      expect(PointsRedeemerMock, :redeem, fn @partner,
-                                             %MovementRequest{acted_by_api_key_id: @key} ->
+      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{acted_by_api_key_id: @key} ->
         {:ok, %Transaction{}}
       end)
 
@@ -384,11 +377,11 @@ defmodule LoyaltyEngine.LedgerTest do
         idempotency_key: "undo-1"
       }
 
-      expect(TransactionReverserMock, :reverse, fn @partner,
-                                                   %ReversalRequest{
-                                                     acted_by_user_id: nil,
-                                                     acted_by_api_key_id: @key
-                                                   } ->
+      expect(PointsMoverMock, :reverse, fn @partner,
+                                           %ReversalRequest{
+                                             acted_by_user_id: nil,
+                                             acted_by_api_key_id: @key
+                                           } ->
         {:ok, %Transaction{}}
       end)
 
@@ -398,7 +391,7 @@ defmodule LoyaltyEngine.LedgerTest do
 
   test "[RM_7_18] sums the points of every program of the platform" do
     totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
-    expect(PlatformSummarizerMock, :platform_totals, fn -> totals end)
+    expect(LedgerOverviewMock, :platform_totals, fn -> totals end)
 
     assert Ledger.summarize_platform() == totals
   end

@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Ledger.Discrepancy
-  alias LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
+  alias LoyaltyEngine.Ledger.Ports.LedgerReconciler
 
   @doc "Reconciles through the `ledger_reconciler` configured for `LoyaltyEngine.Ledger`."
   @spec call() :: {:ok, [Discrepancy.t()]}

@@ -6,15 +6,15 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet do
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher
+  alias LoyaltyEngine.Ledger.Ports.WalletDirectory
   alias LoyaltyEngine.Ledger.Wallet
 
-  @doc "Fetches the wallet through the `wallet_fetcher` configured for `LoyaltyEngine.Ledger`."
+  @doc "Fetches the wallet through the `wallet_directory` configured for `LoyaltyEngine.Ledger`."
   @spec call(Ecto.UUID.t(), term()) :: {:ok, Wallet.t()} | {:error, :not_found}
   def call(partner_id, public_id) do
-    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_fetcher().fetch(partner_id, uuid)
+    with {:ok, uuid} <- PublicId.cast(public_id), do: wallet_directory().fetch(partner_id, uuid)
   end
 
-  @spec wallet_fetcher() :: WalletFetcher.t()
-  defp wallet_fetcher, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_fetcher)
+  @spec wallet_directory() :: WalletDirectory.t()
+  defp wallet_directory, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_directory)
 end

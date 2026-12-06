@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.PortDoubles do
   @moduledoc """
   The Mox doubles of the domain ports: one per port, named after it in its
-  context, such as `LoyaltyEngine.Ledger.PointsEarnerMock` (D38). The test
+  context, such as `LoyaltyEngine.Ledger.PointsMoverMock` (D38). The test
   configuration selects them, and each test sets its own expectations, so
   tests that use them can run async.
   """
@@ -15,28 +15,23 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Partners.Ports.PartnerRegistrar,
     LoyaltyEngine.Partners.Ports.PartnerFetcher,
     LoyaltyEngine.Partners.Ports.PartnerCatalog,
-    LoyaltyEngine.Ledger.Ports.Programs.ProgramCreator,
-    LoyaltyEngine.Ledger.Ports.Programs.ProgramLister,
-    LoyaltyEngine.Ledger.Ports.Overview.ProgramOverview,
-    LoyaltyEngine.Ledger.Ports.Overview.WalletOverview,
-    LoyaltyEngine.Ledger.Ports.Wallets.WalletOpener,
-    LoyaltyEngine.Ledger.Ports.Wallets.WalletFetcher,
-    LoyaltyEngine.Ledger.Ports.Wallets.WalletLister,
-    LoyaltyEngine.Ledger.Ports.Movements.PointsEarner,
-    LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer,
-    LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser,
-    LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher,
-    LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister,
-    LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler,
-    LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer,
-    LoyaltyEngine.Ledger.Ports.Overview.PlatformSummarizer,
+    LoyaltyEngine.Ledger.Ports.WalletOpener,
+    LoyaltyEngine.Ledger.Ports.WalletDirectory,
+    LoyaltyEngine.Ledger.Ports.PointsMover,
+    LoyaltyEngine.Ledger.Ports.TransactionHistory,
+    LoyaltyEngine.Ledger.Ports.ProgramCreator,
+    LoyaltyEngine.Ledger.Ports.ProgramDirectory,
+    LoyaltyEngine.Ledger.Ports.ActivitySummarizer,
+    LoyaltyEngine.Ledger.Ports.LedgerOverview,
+    LoyaltyEngine.Ledger.Ports.LedgerReconciler,
     LoyaltyEngine.Identity.Ports.UserRegistrar,
+    LoyaltyEngine.Identity.Ports.SignInLinkIssuer,
+    LoyaltyEngine.Identity.Ports.InvitationIssuer,
+    LoyaltyEngine.Identity.Ports.SessionStarter,
+    LoyaltyEngine.Identity.Ports.TokenVerifier,
+    LoyaltyEngine.Identity.Ports.PersonalTokenManager,
     LoyaltyEngine.Identity.Ports.ApiKeyManager,
     LoyaltyEngine.Identity.Ports.ApiKeyVerifier,
-    LoyaltyEngine.Identity.Ports.UserFinder,
-    LoyaltyEngine.Identity.Ports.SignInLinkStorer,
-    LoyaltyEngine.Identity.Ports.SessionStorer,
-    LoyaltyEngine.Identity.Ports.PersonalTokenStorer,
     LoyaltyEngine.Identity.Ports.SignInLinkSender
   ]
 

@@ -17,8 +17,7 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
   setup do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
-          Identity.Adapters.Ecto.SignInLinkStore,
-          Identity.Adapters.Ecto.SessionStore,
+          Identity.Adapters.Ecto.TokenStore,
           Partners.Adapters.Ecto.PartnerStore,
           Ledger.Adapters.Ecto.ProgramStore
         ],

@@ -1,14 +1,13 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore do
   @moduledoc """
   Ecto store of programs, which implements the `ProgramCreator` and
-  `ProgramLister` ports, and `ProgramOverview` for the operator (D49). It creates a program and its system accounts in one
-  database transaction, and translates the unique currency index into
+  `ProgramDirectory` ports. It
+  creates a program and its system accounts in one database transaction, and translates the unique currency index into
   `{:error, :currency_taken}`.
   """
 
-  @behaviour LoyaltyEngine.Ledger.Ports.Programs.ProgramCreator
-  @behaviour LoyaltyEngine.Ledger.Ports.Programs.ProgramLister
-  @behaviour LoyaltyEngine.Ledger.Ports.Overview.ProgramOverview
+  @behaviour LoyaltyEngine.Ledger.Ports.ProgramCreator
+  @behaviour LoyaltyEngine.Ledger.Ports.ProgramDirectory
 
   import Ecto.Query, only: [from: 2]
 
@@ -43,13 +42,5 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore do
       Repo.all(from p in query, order_by: p.id, limit: ^page.size, offset: ^Page.offset(page))
 
     %{entries: entries, total: Repo.aggregate(query, :count)}
-  end
-
-  @impl true
-  @spec list_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Program.t()]}
-  def list_by_partners(partner_ids) do
-    from(p in Program, where: p.partner_id in ^partner_ids, order_by: p.id)
-    |> Repo.all()
-    |> Enum.group_by(& &1.partner_id)
   end
 end

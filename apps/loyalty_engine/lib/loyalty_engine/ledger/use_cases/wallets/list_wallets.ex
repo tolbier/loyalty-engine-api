@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.Wallets.WalletLister
+  alias LoyaltyEngine.Ledger.Ports.WalletDirectory
   alias LoyaltyEngine.Ledger.Wallet
 
   @typedoc """
@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
         }
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `wallet_lister`
+  Validates the page with `Page.new/1` and lists it through the `wallet_directory`
   configured for `LoyaltyEngine.Ledger`.
   """
   @spec call(Ecto.UUID.t(), term(), term()) ::
@@ -31,11 +31,11 @@ defmodule LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets do
   def call(partner_id, member_id, page_attrs) do
     with {:ok, member_id} <- PublicId.cast(member_id),
          {:ok, page} <- Page.new(page_attrs) do
-      listing = wallet_lister().list_by_member(partner_id, member_id, page)
+      listing = wallet_directory().list_wallets_by_member(partner_id, member_id, page)
       {:ok, Map.merge(listing, %{page: page, member_id: member_id})}
     end
   end
 
-  @spec wallet_lister() :: WalletLister.t()
-  defp wallet_lister, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_lister)
+  @spec wallet_directory() :: WalletDirectory.t()
+  defp wallet_directory, do: Config.fetch!(LoyaltyEngine.Ledger, :wallet_directory)
 end

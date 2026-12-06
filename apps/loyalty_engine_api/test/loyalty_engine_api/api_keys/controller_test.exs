@@ -7,8 +7,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
@@ -20,8 +19,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
   setup do
     for store <- [
           UserStore,
-          SessionStore,
-          PersonalTokenStore,
+          TokenStore,
           ApiKeyStore,
           PartnerStore,
           ProgramStore
@@ -135,7 +133,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
 
     {:ok, user} = Identity.register_user(%{email: "lin@keys.example"})
     {secret, hash} = Identity.UserToken.generate()
-    :ok = SessionStore.insert(user, hash)
+    :ok = TokenStore.insert_session(user, hash)
 
     conn = build_conn() |> put_req_cookie("le_session", secret) |> create_key()
 

@@ -166,7 +166,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
          %{partner: partner, enrolments: enrolments} do
       {:ok, page} = Page.new(%{})
 
-      assert %{entries: entries, total: 3} = MemberStore.list(partner, page)
+      assert %{entries: entries, total: 3} = MemberStore.list_enrolments(partner, page)
       assert Enum.map(entries, & &1.id) == Enum.map(enrolments, & &1.id)
       assert Enum.map(entries, & &1.member.email) == Enum.map(enrolments, & &1.member.email)
     end
@@ -175,14 +175,16 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
          %{partner: partner, enrolments: [_, _, third]} do
       {:ok, page} = Page.new(%{number: 2, size: 2})
 
-      assert %{entries: [%Enrolment{id: id}], total: 3} = MemberStore.list(partner, page)
+      assert %{entries: [%Enrolment{id: id}], total: 3} =
+               MemberStore.list_enrolments(partner, page)
+
       assert id == third.id
     end
 
     test "[RM_7_7] returns no entries after the last page", %{partner: partner} do
       {:ok, page} = Page.new(%{number: 3, size: 2})
 
-      assert MemberStore.list(partner, page) == %{entries: [], total: 3}
+      assert MemberStore.list_enrolments(partner, page) == %{entries: [], total: 3}
     end
   end
 
@@ -191,16 +193,16 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       partner = Partners.demo_partner_id()
       enrolment = enrol!(partner, "C-1", "ada@example.com")
 
-      assert MemberStore.fetch(partner, enrolment.member.public_id) == {:ok, enrolment}
+      assert MemberStore.fetch_enrolment(partner, enrolment.member.public_id) == {:ok, enrolment}
     end
 
     test "[RM_7_7] returns not found for a member of another partner or an unknown member" do
       enrolment = enrol!(insert_partner!("Acme Store"), "C-1", "ada@example.com")
 
-      assert MemberStore.fetch(Partners.demo_partner_id(), enrolment.member.public_id) ==
+      assert MemberStore.fetch_enrolment(Partners.demo_partner_id(), enrolment.member.public_id) ==
                {:error, :not_found}
 
-      assert MemberStore.fetch(Partners.demo_partner_id(), Ecto.UUID.generate()) ==
+      assert MemberStore.fetch_enrolment(Partners.demo_partner_id(), Ecto.UUID.generate()) ==
                {:error, :not_found}
     end
   end
@@ -213,14 +215,16 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       enrol!(globex, "G-1", "ada@catalog.example")
       enrol!(acme, "A-2", "grace@catalog.example")
 
-      assert %{entries: [ada], total: 2} = MemberStore.list_all(%Page{number: 1, size: 1}, %{})
+      assert %{entries: [ada], total: 2} =
+               MemberStore.list_members(%Page{number: 1, size: 1}, %{})
+
       assert ada.email == "ada@catalog.example"
 
       assert ada.enrolments |> Enum.map(& &1.partner_id) |> Enum.sort() ==
                Enum.sort([acme, globex])
 
       assert %{entries: [%Member{email: "grace@catalog.example", enrolments: [_one]}]} =
-               MemberStore.list_all(%Page{number: 2, size: 1}, %{})
+               MemberStore.list_members(%Page{number: 2, size: 1}, %{})
     end
 
     test "[RM_7_10] fetches any member with their enrolments, or not found" do
@@ -228,9 +232,9 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       %Enrolment{member: member} = enrol!(acme, "A-1", "lin@catalog.example")
 
       assert {:ok, %Member{enrolments: [%Enrolment{customer_reference: "A-1"}]}} =
-               MemberStore.fetch_any(member.public_id)
+               MemberStore.fetch_member(member.public_id)
 
-      assert MemberStore.fetch_any(Ecto.UUID.generate()) == {:error, :not_found}
+      assert MemberStore.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
     end
 
     test "[RM_7_10] counts the enrolments of some partners" do
@@ -250,7 +254,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     enrol!(globex, "G-1", "ada@count.example")
     enrol!(acme, "A-2", "lin@count.example")
 
-    assert MemberStore.count() == 2
+    assert MemberStore.count_members() == 2
   end
 
   test "[RM_7_19] finds members by a part of their email, in any case, counting only them" do
@@ -260,15 +264,15 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     enrol!(acme, "A-3", "ada_99@search.example")
 
     assert %{entries: [first], total: 2} =
-             MemberStore.list_all(%Page{number: 1, size: 1}, %{email: "ADA"})
+             MemberStore.list_members(%Page{number: 1, size: 1}, %{email: "ADA"})
 
     assert first.email == "ada.lovelace@search.example"
     assert [_enrolment] = first.enrolments
 
     assert %{entries: [%Member{email: "ada_99@search.example"}], total: 1} =
-             MemberStore.list_all(%Page{number: 1, size: 5}, %{email: "a_9"})
+             MemberStore.list_members(%Page{number: 1, size: 5}, %{email: "a_9"})
 
     assert %{entries: [], total: 0} =
-             MemberStore.list_all(%Page{number: 1, size: 5}, %{email: "%"})
+             MemberStore.list_members(%Page{number: 1, size: 5}, %{email: "%"})
   end
 end

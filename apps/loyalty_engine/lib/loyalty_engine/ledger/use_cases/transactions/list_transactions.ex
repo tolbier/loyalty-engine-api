@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister
+  alias LoyaltyEngine.Ledger.Ports.TransactionHistory
   alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc """
@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions do
         }
 
   @doc """
-  Validates the page with `Page.new/1` and lists it through the `transaction_lister`
+  Validates the page with `Page.new/1` and lists it through the `transaction_history`
   configured for `LoyaltyEngine.Ledger`.
   """
   @spec call(Ecto.UUID.t(), term(), term()) ::
@@ -31,11 +31,11 @@ defmodule LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions do
   def call(partner_id, wallet_id, page_attrs) do
     with {:ok, wallet_id} <- PublicId.cast(wallet_id),
          {:ok, page} <- Page.new(page_attrs),
-         {:ok, listing} <- transaction_lister().list_by_wallet(partner_id, wallet_id, page) do
+         {:ok, listing} <- transaction_history().list_transactions(partner_id, wallet_id, page) do
       {:ok, Map.merge(listing, %{page: page, wallet_id: wallet_id})}
     end
   end
 
-  @spec transaction_lister() :: TransactionLister.t()
-  defp transaction_lister, do: Config.fetch!(LoyaltyEngine.Ledger, :transaction_lister)
+  @spec transaction_history() :: TransactionHistory.t()
+  defp transaction_history, do: Config.fetch!(LoyaltyEngine.Ledger, :transaction_history)
 end

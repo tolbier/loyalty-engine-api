@@ -1,7 +1,8 @@
-defmodule LoyaltyEngine.Ledger.Ports.Programs.ProgramCreator do
+defmodule LoyaltyEngine.Ledger.Ports.ProgramCreator do
   @moduledoc """
-  Outbound port that creates a program with its system accounts, `issuance`
-  and `redemption`, together or not at all (D24).
+  Outbound port of `CreateProgram`, which onboarding a partner calls (D51): it
+  creates a program with its system accounts, `issuance` and `redemption`,
+  together or not at all (D24).
   """
 
   alias LoyaltyEngine.Ledger.Program

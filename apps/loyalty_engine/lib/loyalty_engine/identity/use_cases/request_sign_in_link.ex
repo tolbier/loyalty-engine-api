@@ -9,9 +9,8 @@ defmodule LoyaltyEngine.Identity.UseCases.RequestSignInLink do
 
   require Logger
 
+  alias LoyaltyEngine.Identity.Ports.SignInLinkIssuer
   alias LoyaltyEngine.Identity.Ports.SignInLinkSender
-  alias LoyaltyEngine.Identity.Ports.SignInLinkStorer
-  alias LoyaltyEngine.Identity.Ports.UserFinder
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
 
@@ -19,7 +18,7 @@ defmodule LoyaltyEngine.Identity.UseCases.RequestSignInLink do
   @spec call(term()) :: :ok | {:error, {:invalid, %{email: :required}}}
   def call(email) do
     with {:ok, email} <- present(email) do
-      case user_finder().fetch_by_email(email) do
+      case sign_in_link_issuer().fetch_user_by_email(email) do
         {:ok, user} -> send_link(user)
         {:error, :not_found} -> :ok
       end
@@ -39,7 +38,7 @@ defmodule LoyaltyEngine.Identity.UseCases.RequestSignInLink do
 
   defp send_link(user) do
     {secret, hash} = UserToken.generate()
-    :ok = sign_in_link_storer().insert(user, hash)
+    :ok = sign_in_link_issuer().insert_link(user, hash)
 
     case sign_in_link_sender().deliver(user.email, link(secret)) do
       :ok ->
@@ -53,11 +52,8 @@ defmodule LoyaltyEngine.Identity.UseCases.RequestSignInLink do
 
   defp link(secret), do: config(:sign_in_url) <> "#token=" <> secret
 
-  @spec user_finder() :: UserFinder.t()
-  defp user_finder, do: config(:user_finder)
-
-  @spec sign_in_link_storer() :: SignInLinkStorer.t()
-  defp sign_in_link_storer, do: config(:sign_in_link_storer)
+  @spec sign_in_link_issuer() :: SignInLinkIssuer.t()
+  defp sign_in_link_issuer, do: config(:sign_in_link_issuer)
 
   @spec sign_in_link_sender() :: SignInLinkSender.t()
   defp sign_in_link_sender, do: config(:sign_in_link_sender)

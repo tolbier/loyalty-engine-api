@@ -15,11 +15,12 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
           Identity.Adapters.Ecto.ApiKeyStore,
-          Identity.Adapters.Ecto.PersonalTokenStore,
+          Identity.Adapters.Ecto.TokenStore,
           Partners.Adapters.Ecto.PartnerStore,
           Ledger.Adapters.Ecto.ProgramStore,
           Ledger.Adapters.Ecto.WalletStore,
           Ledger.Adapters.Ecto.LedgerStore,
+          Ledger.Adapters.Ecto.OverviewStore,
           LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
           LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
         ],

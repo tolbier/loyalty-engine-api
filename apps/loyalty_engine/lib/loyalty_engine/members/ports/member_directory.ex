@@ -14,12 +14,12 @@ defmodule LoyaltyEngine.Members.Ports.MemberDirectory do
   Returns the partner's enrolments of a page, with their members, in a stable
   order by enrolment, and the total number of the partner's enrolments.
   """
-  @callback list(partner_id :: Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
+  @callback list_enrolments(partner_id :: Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
 
   @doc """
   Returns the partner's enrolment of the member with the public id, with its
   member, or `{:error, :not_found}` when the partner did not enrol them.
   """
-  @callback fetch(partner_id :: Ecto.UUID.t(), member_id :: Ecto.UUID.t()) ::
+  @callback fetch_enrolment(partner_id :: Ecto.UUID.t(), member_id :: Ecto.UUID.t()) ::
               {:ok, Enrolment.t()} | {:error, :not_found}
 end

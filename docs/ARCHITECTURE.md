@@ -475,10 +475,10 @@ sequenceDiagram
   T-->>C: members with enrolments named by partner, wallets and accounts included
 ```
 
-- **Ports per reader.** `PartnerCatalog`, `MemberCatalog`, `ProgramOverview`,
-  `WalletOverview`, and `PlatformSummarizer` serve only these views, and the
-  Ecto stores implement them next to the partner-scoped ports, so a partner's
-  routes cannot reach the unscoped queries (D46, D49).
+- **Ports per reader.** `PartnerCatalog`, `MemberCatalog`, and
+  `LedgerOverview` serve only these views. `LedgerOverview` is implemented by
+  its own `OverviewStore`, and the others next to the partner-scoped ports, so
+  a partner's routes cannot reach the unscoped queries (D46, D49, D56).
 - **Search by email.** Since step 7.19 `filter[email]` keeps the members whose
   email contains the text, in any case, with `ILIKE` and `%`, `_`, and `\`
   escaped, so they match themselves; the total counts only those members, and
@@ -549,11 +549,12 @@ apps/loyalty_engine/lib/loyalty_engine/
       browse_members.ex       # the operator's views (D49)
     ports/
       member_enroller.ex      # for EnrolMember: link_member/1, enrol/2
-      member_directory.ex     # for the readers: list/2, fetch/2
-      member_catalog.ex       # for BrowseMembers: list_all/1,
-                              # list_all/2 with a filter (D54),
-                              # fetch_any/1, count_by_partners/1,
-                              # count/0
+      member_directory.ex     # for the readers, a partner's enrolments:
+                              # list_enrolments/2, fetch_enrolment/2
+      member_catalog.ex       # for BrowseMembers, every member:
+                              # list_members/2 with a filter (D54),
+                              # fetch_member/1, count_by_partners/1,
+                              # count_members/0
       enrolment_notifier.ex   # for EnrolMember, by email
     adapters/ecto/            # MemberStore, implements the store ports
     adapters/swoosh/          # EnrolmentMailer, the notifier
@@ -602,23 +603,19 @@ apps/loyalty_engine/lib/loyalty_engine/
         reconcile_ledger.ex
       overview/
         browse_ledger.ex      # the operator's views (D49, D53)
-    ports/                    # the same capability folders
-      wallets/                # wallet_opener, wallet_fetcher, wallet_lister
-      movements/              # points_earner, points_redeemer,
-                              # transaction_reverser
-      transactions/           # transaction_fetcher, transaction_lister
-      programs/               # program_creator, program_lister
-      reconciliation/         # ledger_reconciler
-      activity/               # activity_summarizer
-      overview/               # program_overview, wallet_overview,
-                              # platform_summarizer
-    adapters/ecto/            # WalletStore, implements the three wallet ports
-                              # and wallet_overview;
-                              # LedgerStore, the six ledger ports
-                              # activity_summarizer, and
-                              # platform_summarizer;
-                              # ProgramStore, the two program ports
-                              # and program_overview
+    ports/                    # one per client (D46, D56): wallet_opener,
+                              # wallet_directory, points_mover,
+                              # transaction_history, program_creator,
+                              # program_directory, activity_summarizer, ledger_overview,
+                              # ledger_reconciler
+    adapters/ecto/            # WalletStore: wallet_opener and
+                              # wallet_directory; LedgerStore:
+                              # points_mover, transaction_history,
+                              # activity_summarizer, ledger_reconciler;
+                              # ProgramStore: program_creator and
+                              # program_directory;
+                              # OverviewStore: ledger_overview;
+                              # LedgerQueries: their shared queries
   partners.ex                 # facade: register/1, fetch_partner/1,
                               # demo_partner_id/0 (D45); for the operator
                               # (D49): list_partners/1,
@@ -656,7 +653,7 @@ Earning points, since step 6.8, goes through `Ledger.earn_points/2`, and
 redeeming them, since step 6.9, through `Ledger.redeem_points/2`, both for a
 partner since step 7.6. Each use case
 validates the request into a `MovementRequest` with its fingerprint, and one
-call to its port, `PointsEarner` or `PointsRedeemer`, does the rest in one
+call to the `PointsMover` port, `earn/2` or `redeem/2`, does the rest in one
 database transaction owned by the `LedgerStore` adapter (D27, D28, D30, D31).
 An earn moves points from the program's issuance account into the member
 account; a redemption, from the member account into the redemption account.
@@ -666,7 +663,7 @@ flowchart LR
   Caller[Caller] --> Ledger[LoyaltyEngine.Ledger]
   Ledger --> UseCase[EarnPoints or RedeemPoints]
   UseCase -->|parse| Request[MovementRequest with fingerprint]
-  UseCase -->|earn or redeem| Port[Ports.PointsEarner or PointsRedeemer]
+  UseCase -->|earn or redeem| Port[Ports.PointsMover]
   Port -.->|Ecto LedgerStore| Tx[one database transaction]
   Tx --> Open[open the member account if missing]
   Open --> Insert[insert the transaction, ON CONFLICT DO NOTHING on the key]
@@ -687,7 +684,7 @@ flowchart LR
 
 Reversing a transaction, since step 6.10, goes through
 `Ledger.reverse_transaction/2`, which validates a `ReversalRequest` and calls
-the `TransactionReverser` port of the same `LedgerStore` (D32). In one
+`PointsMover.reverse/2` of the same `LedgerStore` (D32). In one
 database transaction the adapter checks the reason against the
 `reversal_reasons` catalog and loads the original with its entries, rejecting
 a reversal. It then inserts the reversal row with `ON CONFLICT DO NOTHING` on
@@ -712,7 +709,7 @@ validates a name and a currency code and calls the `ProgramCreator` port of
 `ProgramStore`, which inserts the program and its `issuance` and `redemption`
 accounts in one database transaction and answers `currency_taken` for a code
 of any partner's program. `Ledger.list_programs/2` pages the partner's
-programs through `ProgramLister`. The `Partners` context owns the partners:
+programs through `ProgramDirectory`. The `Partners` context owns the partners:
 `Partners.register/1`, `fetch_partner/1`, and `demo_partner_id/0`, the
 partner that a migration creates to own the demo program. Contexts refer to a
 partner by its public id, as `Ledger` refers to members (D19), so neither
@@ -768,9 +765,9 @@ flowchart LR
   Members --> List[ListMembers] -->|list partner_id, page| Directory[Ports.MemberDirectory]
   Members --> Fetch[FetchMember] -->|fetch partner_id, public_id| Directory
   Caller --> Ledger[LoyaltyEngine.Ledger]
-  Ledger --> LW[ListWallets] -->|list_by_member| WLister[Ports.WalletLister]
-  Ledger --> LWM[ListWalletsByMembers] -->|list_by_members| WLister
-  Ledger --> FW[FetchWallet] -->|fetch public_id| WFetcher[Ports.WalletFetcher]
+  Ledger --> LW[ListWallets] -->|list_wallets_by_member| WDirectory[Ports.WalletDirectory]
+  Ledger --> LWM[ListWalletsByMembers] -->|list_wallets_by_members| WDirectory
+  Ledger --> FW[FetchWallet] -->|fetch public_id| WDirectory
 ```
 
 | Operation | Result |
@@ -792,12 +789,12 @@ flowchart LR
   owns a wallet, shared by every `Ledger` port.
 
 - The `LoyaltyEngine.Members` and `LoyaltyEngine.Ledger` configurations
-  select one adapter per port, such as `member_directory` or `points_earner`.
+  select one adapter per port, such as `member_directory` or `points_mover`.
   Today the Members store ports point to `MemberStore`, its notifier to
-  `EnrolmentMailer`, the wallet ports to
-  `WalletStore`, and the other Ledger ports to `LedgerStore`. In tests each port
-  is its own Mox double, such as `MemberEnrollerMock` or `PointsEarnerMock`
-  (D38).
+  `EnrolmentMailer`, the wallet ports to `WalletStore`, the program ports to
+  `ProgramStore`, `LedgerOverview` to `OverviewStore`, and the other Ledger
+  ports to `LedgerStore`. In tests each port is its own Mox double, such as
+  `MemberEnrollerMock` or `PointsMoverMock` (D38).
 - A port serves one client: it groups the operations that client needs and
   that change together, such as `MemberEnroller` for enrolling and
   `MemberDirectory` for reading a partner's members (D46). It is split when
@@ -889,15 +886,14 @@ sequenceDiagram
   stores the SHA-256 hash of each secret with its context: a sign-in link,
   valid once for 15 minutes; an invitation, valid once for 7 days (D51); a
   session, valid for 60 days; or a named
-  personal token, valid until revoked. Its ports follow their clients
-  (D38): `UserRegistrar` and `UserFinder`, implemented by
-  `Adapters.Ecto.UserStore`; one port per kind of token,
-  `SignInLinkStorer` for `RequestSignInLink`, `InviteUser`, and `SignIn`, `SessionStorer`
-  for `SignIn` and `Authenticate`, and `PersonalTokenStorer` for
-  `ManagePersonalTokens` and `Authenticate`, implemented by the Ecto
-  `SignInLinkStore`, `SessionStore`, and `PersonalTokenStore`, which share
-  their queries in `Adapters.Ecto.Tokens`; and `SignInLinkSender`,
-  implemented by `Adapters.Swoosh.SignInMailer`. Since step 7.8 it owns the
+  personal token, valid until revoked. Its ports serve one client each (D46,
+  D56): `UserRegistrar` for `RegisterUser`, implemented by
+  `Adapters.Ecto.UserStore`; `SignInLinkIssuer` for `RequestSignInLink`,
+  `InvitationIssuer` for `InviteUser`, `SessionStarter` for `SignIn`,
+  `TokenVerifier` for `Authenticate`, and `PersonalTokenManager` for
+  `ManagePersonalTokens`, all implemented by `Adapters.Ecto.TokenStore` over
+  `users_tokens`; and `SignInLinkSender`, implemented by
+  `Adapters.Swoosh.SignInMailer`. Since step 7.8 it owns the
   partners' `ApiKey`s too, with one port per client (D46, D47):
   `ApiKeyManager` for `ManageApiKeys` and `ApiKeyVerifier` for
   `AuthenticateApiKey`, both implemented by `Adapters.Ecto.ApiKeyStore`.

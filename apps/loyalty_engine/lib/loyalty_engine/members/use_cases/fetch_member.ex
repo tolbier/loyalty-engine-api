@@ -15,7 +15,7 @@ defmodule LoyaltyEngine.Members.UseCases.FetchMember do
   def call(partner_id, member_id) do
     with {:ok, partner_uuid} <- PublicId.cast(partner_id),
          {:ok, member_uuid} <- PublicId.cast(member_id),
-         do: member_directory().fetch(partner_uuid, member_uuid)
+         do: member_directory().fetch_enrolment(partner_uuid, member_uuid)
   end
 
   @spec member_directory() :: MemberDirectory.t()
