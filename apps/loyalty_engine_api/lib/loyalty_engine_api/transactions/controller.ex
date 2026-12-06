@@ -10,6 +10,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
@@ -116,17 +117,19 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   )
 
   @spec earn(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/3)
+  def earn(conn, params), do: move(conn, params, &Ledger.earn_points/3, :points_earned)
 
   @spec redeem(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/3)
+  def redeem(conn, params), do: move(conn, params, &Ledger.redeem_points/3, :points_redeemed)
 
   @spec reverse(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def reverse(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.reversal(params, idempotency_keys(conn)),
          {:ok, transaction} <-
-           Ledger.reverse_transaction(conn.assigns.partner_id, attrs, conn.assigns.actor) do
+           record_with(conn, :transaction_reversed, fn ->
+             Ledger.reverse_transaction(conn.assigns.partner_id, attrs, conn.assigns.actor)
+           end) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)
@@ -153,10 +156,13 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     end
   end
 
-  defp move(conn, params, action) do
+  defp move(conn, params, action, audited_as) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.movement(params, idempotency_keys(conn)),
-         {:ok, transaction} <- action.(conn.assigns.partner_id, attrs, conn.assigns.actor) do
+         {:ok, transaction} <-
+           record_with(conn, audited_as, fn ->
+             action.(conn.assigns.partner_id, attrs, conn.assigns.actor)
+           end) do
       send_created(conn, transaction)
     else
       error -> send_error(conn, error)
@@ -164,6 +170,10 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   end
 
   defp idempotency_keys(conn), do: get_req_header(conn, "idempotency-key")
+
+  # A retried request returns its transaction again, which the log records once.
+  defp record_with(conn, action, change),
+    do: AuditTrail.record_with(conn, action, change, &{:transaction, &1.public_id})
 
   defp send_created(conn, transaction) do
     conn

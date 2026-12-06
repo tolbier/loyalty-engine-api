@@ -277,4 +277,78 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       struct?: false
     )
   end
+
+  defmodule AuditEntry do
+    @moduledoc "OpenAPI schema of the `auditEntries` resource."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    reference = fn types ->
+      OpenApiSchema.object(%{
+        type: %Schema{type: :string, enum: types},
+        id: %Schema{type: :string, format: :uuid}
+      })
+    end
+
+    actions = [
+      "member_enrolled",
+      "points_earned",
+      "points_redeemed",
+      "transaction_reversed",
+      "partner_onboarded",
+      "api_key_created",
+      "api_key_revoked",
+      "personal_token_created",
+      "personal_token_revoked"
+    ]
+
+    actor = reference.(["users", "apiKeys"])
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.resource("auditEntries",
+          attributes:
+            OpenApiSchema.object(%{
+              action: %Schema{type: :string, enum: actions},
+              occurredAt: %Schema{type: :string, format: :"date-time"},
+              actor: %Schema{
+                actor
+                | properties: Map.put(actor.properties, :label, %Schema{type: :string}),
+                  required: actor.required ++ [:label],
+                  description: "Who acted, with their email or the key's name at the time"
+              },
+              partner: %Schema{
+                OpenApiSchema.object(%{
+                  id: %Schema{type: :string, format: :uuid},
+                  name: %Schema{type: :string, nullable: true}
+                })
+                | nullable: true,
+                  description: "The partner acted for; null for a user of no partner"
+              },
+              subject:
+                reference.(["members", "transactions", "partners", "apiKeys", "personalTokens"])
+            })
+        )
+        | title: "AuditEntry"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule AuditEntryCollection do
+    @moduledoc "OpenAPI schema of a document with a page of audit entries."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Operator.OpenApi.AuditEntry
+
+    OpenApiSpex.schema(
+      %{OpenApiSchema.collection(AuditEntry) | title: "AuditEntryCollection"},
+      struct?: false
+    )
+  end
 end

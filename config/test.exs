@@ -42,6 +42,10 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   ledger_overview: LoyaltyEngine.Ledger.LedgerOverviewMock,
   ledger_reconciler: LoyaltyEngine.Ledger.LedgerReconcilerMock
 
+config :loyalty_engine, LoyaltyEngine.Audit,
+  entry_recorder: LoyaltyEngine.Audit.EntryRecorderMock,
+  entry_catalog: LoyaltyEngine.Audit.EntryCatalogMock
+
 config :loyalty_engine, LoyaltyEngine.Identity,
   user_registrar: LoyaltyEngine.Identity.UserRegistrarMock,
   sign_in_link_issuer: LoyaltyEngine.Identity.SignInLinkIssuerMock,

@@ -3,15 +3,16 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
   Use case that enrols a partner's customer (D46). It validates the data with
   `Enrolment.enrolment_changeset/2` and, in one transaction, links the global
   member with the customer's email, opens the wallet of a new member through
-  the `Ledger` facade, and stores the enrolment. After the commit it tells the
-  customer, unless `notify: false`; a failed notice is only logged.
+  the `Ledger` facade, and stores the enrolment. After the commit of the
+  outermost transaction it tells the customer, unless `notify: false`; a
+  failed notice is only logged (D57).
   """
 
   require Logger
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
-  alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Ports.EnrolmentNotifier
@@ -36,10 +37,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
   @spec call(term(), term(), opts()) :: {:ok, Enrolment.t()} | {:error, error()}
   def call(partner_id, attrs, opts \\ []) do
     with {:ok, partner} <- fetch_partner(partner_id),
-         {:ok, enrolment} <- enrol(partner.public_id, attrs) do
-      if Keyword.get(opts, :notify, true), do: notify(enrolment, partner.name)
-      {:ok, enrolment}
-    end
+         do: enrol(partner, attrs, Keyword.get(opts, :notify, true))
   end
 
   defp fetch_partner(partner_id) do
@@ -51,14 +49,19 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
     end
   end
 
-  defp enrol(partner_id, attrs) do
-    changeset = Enrolment.enrolment_changeset(partner_id, attrs)
+  defp enrol(partner, attrs, notify?) do
+    changeset = Enrolment.enrolment_changeset(partner.public_id, attrs)
 
     if changeset.valid? do
-      Repo.transact(fn -> link_and_enrol(changeset) end)
+      Transaction.run(fn -> enrol_and_notify(changeset, partner.name, notify?) end)
     else
       {:error, {:invalid, Enrolment.error_codes(changeset)}}
     end
+  end
+
+  defp enrol_and_notify(changeset, partner_name, notify?) do
+    with {:ok, enrolment} <- link_and_enrol(changeset),
+         do: {:ok, notify_after_commit(enrolment, partner_name, notify?)}
   end
 
   defp link_and_enrol(changeset) do
@@ -75,6 +78,13 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
   end
 
   defp open_wallet(_member, :existing), do: :ok
+
+  defp notify_after_commit(enrolment, partner_name, true) do
+    :ok = Transaction.after_commit(fn -> notify(enrolment, partner_name) end)
+    enrolment
+  end
+
+  defp notify_after_commit(enrolment, _partner_name, false), do: enrolment
 
   defp notify(enrolment, partner_name) do
     case enrolment_notifier().notify(enrolment, partner_name) do

@@ -290,8 +290,9 @@ separate sign-in of each client planned in step 6.1.
   case, with `filter[email]` in their view of every member (D54).
 - [x] **7.20** Let operators run the ledger reconciliation (D34) and read its
   discrepancies with `GET /api/v1/operator/reconciliation` (D55).
-- [ ] **7.21** Keep an audit log of the operators' and partner users' actions,
-  who did what for which partner and when, and let operators read it.
+- [x] **7.21** Keep an append-only audit log of every write of users and API
+  keys, recorded with its change in one transaction, who did what for which
+  partner and when, and let operators read it (D57).
 - [ ] **7.22** Require operators to name the partner they act for: a partner
   route without `X-Partner-Id` answers `400` `partner_required` to an
   operator, instead of acting for the demo partner (D52).

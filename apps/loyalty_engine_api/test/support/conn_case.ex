@@ -76,6 +76,7 @@ defmodule LoyaltyEngineApi.ConnCase do
 
   setup tags do
     LoyaltyEngine.DataCase.setup_sandbox(tags)
+    LoyaltyEngine.DataCase.stub_audit_log()
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 end

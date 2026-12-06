@@ -14,6 +14,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
+  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
@@ -70,13 +71,22 @@ defmodule LoyaltyEngineApi.Members.Controller do
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.enrolment(params),
-         {:ok, enrolment} <- Members.enrol(conn.assigns.partner_id, attrs) do
+         {:ok, enrolment} <- enrol(conn, attrs) do
       conn
       |> put_resp_header("location", JSON.path(enrolment.member.public_id))
       |> Response.send_document(201, JSON.show(enrolment, wallets_of(conn, enrolment)))
     else
       error -> send_error(conn, error)
     end
+  end
+
+  defp enrol(conn, attrs) do
+    AuditTrail.record_with(
+      conn,
+      :member_enrolled,
+      fn -> Members.enrol(conn.assigns.partner_id, attrs) end,
+      &{:member, &1.member.public_id}
+    )
   end
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()

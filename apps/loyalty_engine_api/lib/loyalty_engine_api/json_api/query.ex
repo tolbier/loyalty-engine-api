@@ -26,29 +26,34 @@ defmodule LoyaltyEngineApi.JsonApi.Query do
   def page(_query), do: {:error, :bad_request}
 
   @doc """
-  Parses the page as `page/1` does and `filter[email]`, a text that is not
-  blank (D54). Any other query parameter or filter is rejected.
+  Parses the page as `page/1` does and an optional filter on one field, a
+  text that is not blank, such as `filter[email]` (D54): it becomes
+  `%{email: text}`. Any other query parameter or filter is rejected.
   """
-  @spec page_and_email_filter(map()) ::
-          {:ok, %{optional(:number) => integer(), optional(:size) => integer()},
-           %{optional(:email) => String.t()}}
+  @spec page_and_filter(map(), atom()) ::
+          {:ok, %{optional(:number | :size) => integer()}, %{optional(atom()) => String.t()}}
           | {:error, :bad_request}
-  def page_and_email_filter(query) do
+  def page_and_filter(query, field) do
     {filter, rest} = Map.pop(query, "filter", %{})
 
-    with {:ok, filter} <- email_filter(filter),
+    with {:ok, filter} <- one_filter(filter, field),
          {:ok, page} <- page(rest),
          do: {:ok, page, filter}
   end
 
-  defp email_filter(filter) when map_size(filter) == 0, do: {:ok, %{}}
+  defp one_filter(filter, _field) when map_size(filter) == 0, do: {:ok, %{}}
 
-  defp email_filter(%{"email" => email} = filter)
-       when map_size(filter) == 1 and is_binary(email) do
-    if String.trim(email) == "", do: {:error, :bad_request}, else: {:ok, %{email: email}}
+  defp one_filter(filter, field) when map_size(filter) == 1 do
+    case Map.fetch(filter, Atom.to_string(field)) do
+      {:ok, value} when is_binary(value) ->
+        if String.trim(value) == "", do: {:error, :bad_request}, else: {:ok, %{field => value}}
+
+      _other ->
+        {:error, :bad_request}
+    end
   end
 
-  defp email_filter(_filter), do: {:error, :bad_request}
+  defp one_filter(_filter, _field), do: {:error, :bad_request}
 
   @doc "Accepts only a request without query parameters."
   @spec none(map()) :: :ok | {:error, :bad_request}

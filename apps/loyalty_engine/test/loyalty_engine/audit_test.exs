@@ -1,0 +1,70 @@
+defmodule LoyaltyEngine.AuditTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  # It runs the change and the record in one database transaction.
+  @moduletag :integration
+
+  import Mox
+
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Entry
+  alias LoyaltyEngine.Audit.EntryCatalogMock
+  alias LoyaltyEngine.Audit.EntryRecorderMock
+  alias LoyaltyEngine.Infrastructure.Page
+
+  setup :verify_on_exit!
+
+  @user "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+  @partner "00000000-0000-4000-8000-000000000001"
+  @transaction "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
+
+  test "[RM_7_21] records who did what, for which partner, with the change it records" do
+    expect(EntryRecorderMock, :insert_entry, fn %Entry{} = entry ->
+      assert %Entry{
+               action: :points_earned,
+               actor_type: :user,
+               actor_id: @user,
+               actor_label: "ada@example.com",
+               partner_id: @partner,
+               subject_type: :transaction,
+               subject_id: @transaction
+             } = entry
+
+      :ok
+    end)
+
+    assert Audit.record_with(
+             :points_earned,
+             {:user, @user, "ada@example.com"},
+             fn -> {:ok, %{id: @transaction}} end,
+             fn result -> {@partner, {:transaction, result.id}} end
+           ) == {:ok, %{id: @transaction}}
+  end
+
+  test "[RM_7_21] records nothing for a rejected change, and returns its error" do
+    expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
+
+    assert Audit.record_with(
+             :points_earned,
+             {:user, @user, "ada@example.com"},
+             fn -> {:error, :insufficient_balance} end,
+             fn _result -> flunk("no entry for a rejected change") end
+           ) == {:error, :insufficient_balance}
+  end
+
+  test "[RM_7_21] lists the entries a page at a time, filtered by partner" do
+    expect(EntryCatalogMock, :list_entries, fn %Page{number: 2, size: 5},
+                                               %{partner_id: @partner} ->
+      %{entries: [], total: 6}
+    end)
+
+    assert {:ok, %{entries: [], total: 6, page: %Page{number: 2}}} =
+             Audit.list_entries(%{number: 2, size: 5}, %{partner_id: @partner})
+  end
+
+  test "[RM_7_21] rejects an invalid page, and a partner id that is not a UUID matches nothing" do
+    assert Audit.list_entries(%{number: 0}, %{}) == {:error, :invalid_page}
+
+    assert {:ok, %{entries: [], total: 0}} = Audit.list_entries(%{}, %{partner_id: "acme"})
+  end
+end

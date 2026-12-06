@@ -29,7 +29,9 @@ transaction and API key records who acted. Operators also see every partner
 and every member with their balances across programs at `/api/v1/operator/*`
 (D49), onboard a partner with its first program and user, who is invited by
 email (D51), get the platform's totals of partners, members, and points per
-program (D53), and reconcile the ledger (D55). Every endpoint except the
+program (D53), reconcile the ledger (D55), and read the audit log of who did
+what, for which partner, and when, which every write records (D57). Every
+endpoint except the
 health check, the API reference, and sign-in requires credentials (D48).
 
 ## How it works

@@ -47,6 +47,14 @@ defmodule LoyaltyEngine.DataCase do
   end
 
   @doc """
+  Makes the audit log's doubles use its real store (D57), for tests of the
+  API, where every successful write records an entry.
+  """
+  def stub_audit_log do
+    LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Audit.Adapters.Ecto.EntryStore)
+  end
+
+  @doc """
   Turns changeset errors into a map of field names to messages, with their
   `%{key}` placeholders replaced by the error values.
   """

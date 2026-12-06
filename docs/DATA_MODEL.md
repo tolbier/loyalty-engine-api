@@ -387,6 +387,32 @@ public id that `Partners.demo_partner_id/0` returns. It owns the demo program
 and serves the users of no partner, such as operators, on the partner routes;
 the operator's views read every partner (D49).
 
+## Audit context
+
+`Audit.Entry` maps `audit_entries`, the append-only log of who did what, for
+which partner, and when (D57). Its rows are snapshots: they keep public ids
+and the actor's label without foreign keys, so the log outlives renames and
+keeps the actor as it was.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigserial | Internal; orders the log |
+| `public_id` | UUID | Unique |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `personal_token_created`, or `personal_token_revoked` |
+| `actor_type` | text | `user` or `api_key` |
+| `actor_id` | UUID | The actor's public id |
+| `actor_label` | text | The user's email or the key's name when it acted |
+| `partner_id` | UUID, nullable | The partner acted for; `NULL` for a user of no partner |
+| `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, or `personal_token` |
+| `subject_id` | UUID | The subject's public id |
+| `inserted_at` | UTC timestamp | When the action occurred |
+
+| Rule | Application | Database |
+| --- | --- | --- |
+| The log is append-only | `EntryStore` only inserts | The statement trigger `audit_entries_append_only` rejects `UPDATE`, `DELETE`, and `TRUNCATE` |
+| An action on a subject for a partner is recorded once | `insert_entry/1` uses `ON CONFLICT DO NOTHING` | `audit_entries_once_index` on `(action, subject_id, partner_id)` with `NULLS NOT DISTINCT` |
+| A partner's entries list quickly | `list_entries/2` filters by partner, newest first | Index on `(partner_id, id)` |
+
 ## Across contexts
 
 - A wallet refers to its member by the member's `public_id`, never by the

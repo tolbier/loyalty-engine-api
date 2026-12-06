@@ -34,6 +34,10 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   ledger_overview: LoyaltyEngine.Ledger.Adapters.Ecto.OverviewStore,
   ledger_reconciler: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
 
+config :loyalty_engine, LoyaltyEngine.Audit,
+  entry_recorder: LoyaltyEngine.Audit.Adapters.Ecto.EntryStore,
+  entry_catalog: LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
+
 config :loyalty_engine, LoyaltyEngine.Identity,
   user_registrar: LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
   sign_in_link_issuer: LoyaltyEngine.Identity.Adapters.Ecto.TokenStore,

@@ -32,7 +32,9 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Identity.Ports.PersonalTokenManager,
     LoyaltyEngine.Identity.Ports.ApiKeyManager,
     LoyaltyEngine.Identity.Ports.ApiKeyVerifier,
-    LoyaltyEngine.Identity.Ports.SignInLinkSender
+    LoyaltyEngine.Identity.Ports.SignInLinkSender,
+    LoyaltyEngine.Audit.Ports.EntryRecorder,
+    LoyaltyEngine.Audit.Ports.EntryCatalog
   ]
 
   @doc "The ports that have a double."

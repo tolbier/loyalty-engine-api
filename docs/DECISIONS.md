@@ -2656,3 +2656,58 @@ without adding meaning.
   split by technology, as `EnrolmentNotifier` is (D46).
 - Behaviour did not change; the tests' expectations changed mechanically and
   keep their prefixes.
+
+## D57. Keep an append-only audit log, recorded by the API
+
+**Status.** Accepted in step 7.21.
+
+**Context.** Since step 7.17 an operator acts for any partner, and nothing
+recorded who did what across the platform. Transactions and API keys record
+their actor (D52), but enrolments, onboardings, and tokens do not, and an
+operator had no single place to read them.
+
+**Decision.**
+
+- **A new `Audit` context** owns `audit_entries`, with the ports
+  `EntryRecorder` for `RecordAction` and `EntryCatalog` for `ListEntries`,
+  both implemented by `EntryStore`.
+- **The API records, atomically.** A controller makes its change through
+  `AuditTrail.record_with/5`, and `Audit.record_with/4` runs the change and
+  records the action with the request's actor, its partner, and the subject,
+  in one transaction. The actor and partner are already in `conn.assigns`,
+  so no use case needs a new argument; a rejected change records nothing,
+  and a failed entry rolls the change back.
+- **Jobs after the outermost commit.** `Infrastructure.Transaction.run/1`
+  joins a transaction already open, and `after_commit/1` defers a job until
+  the outermost one commits. Enrolling a member and onboarding a partner
+  defer their emails with it, so no notice or invitation goes out for a
+  change that is rolled back. The jobs live in the process that runs the
+  transaction.
+- **Actions.** Enrolling a member, earning, redeeming, reversing,
+  onboarding a partner, and creating or revoking an API key or a personal
+  token. Sign-in and sign-out are not recorded.
+- **Actors.** A user or an API key, as transactions record (D52), with its
+  email or name at that moment as a label.
+- **Snapshots.** An entry keeps public ids and the label, without foreign
+  keys, so it outlives what it names.
+- **Append-only.** `EntryStore` only inserts, and a statement trigger
+  rejects any update, delete, or truncate. A unique index on the action,
+  subject, and partner, with `NULLS NOT DISTINCT`, makes a retried request,
+  which answers its original transaction again, record nothing new.
+- **Reading.** `GET /api/v1/operator/audit-entries` lists the entries newest
+  first, a page at a time, with each partner's name; `filter[partner]`
+  narrows them, and the pagination links keep it. `Query.page_and_filter/2`
+  replaces `page_and_email_filter/1` for both operator lists.
+
+**Reason.** Recording from the controllers keeps the use cases unchanged and
+puts each action next to the endpoint that does it, and one transaction
+around the change keeps the log complete. Recording inside each store would
+be atomic too, but every use case and store would need the actor.
+
+**Consequences.**
+
+- The change's own transaction joins the audit log's, so its row locks are
+  held for one more insert.
+- A change made outside the API, such as a Mix task or the remote console,
+  is not recorded.
+- `ConnCase` stubs the audit ports with `EntryStore` for every API test.
