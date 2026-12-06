@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.OverviewStore
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
@@ -361,7 +362,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     end
   end
 
-  describe "list_by_wallet/2" do
+  describe "list_transactions/2" do
     setup ctx do
       {:ok, earn} = LedgerStore.earn(@partner, request(ctx))
       {:ok, redeem} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
@@ -373,7 +374,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       {:ok, page} = Page.new(%{})
 
       assert {:ok, %{entries: transactions, total: 3}} =
-               LedgerStore.list_by_wallet(@partner, ctx.wallet, page)
+               LedgerStore.list_transactions(@partner, ctx.wallet, page)
 
       assert Enum.map(transactions, & &1.public_id) == ctx.ids
       assert [%Transaction{entries: [_, %Entry{account: %{balance: 100}}]} | _] = transactions
@@ -383,7 +384,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       {:ok, page} = Page.new(%{number: 2, size: 2})
 
       assert {:ok, %{entries: [last], total: 3}} =
-               LedgerStore.list_by_wallet(@partner, ctx.wallet, page)
+               LedgerStore.list_transactions(@partner, ctx.wallet, page)
 
       assert last.public_id == List.last(ctx.ids)
     end
@@ -396,14 +397,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
       {:ok, page} = Page.new(%{})
 
-      assert LedgerStore.list_by_wallet(@partner, Ecto.UUID.load!(public_id), page) ==
+      assert LedgerStore.list_transactions(@partner, Ecto.UUID.load!(public_id), page) ==
                {:ok, %{entries: [], total: 0}}
     end
 
     test "[RM_6_14] returns not found for an unknown wallet" do
       {:ok, page} = Page.new(%{})
 
-      assert LedgerStore.list_by_wallet(@partner, Ecto.UUID.generate(), page) ==
+      assert LedgerStore.list_transactions(@partner, Ecto.UUID.generate(), page) ==
                {:error, :not_found}
     end
   end
@@ -455,12 +456,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       {:ok, page} = Page.new(%{})
 
       assert {:ok, %{entries: [own], total: 1}} =
-               LedgerStore.list_by_wallet(@partner, ctx.wallet, page)
+               LedgerStore.list_transactions(@partner, ctx.wallet, page)
 
       assert own.id == ctx.earn.id
 
       assert {:ok, %{entries: [theirs], total: 1}} =
-               LedgerStore.list_by_wallet(ctx.other, ctx.wallet, page)
+               LedgerStore.list_transactions(ctx.other, ctx.wallet, page)
 
       assert theirs.id == other_earn.id
     end
@@ -562,7 +563,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     insert_system_account!(globex, "redemption")
     {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
 
-    totals = Map.new(LedgerStore.platform_totals(), &{&1.program.currency, &1})
+    totals = Map.new(OverviewStore.platform_totals(), &{&1.program.currency, &1})
 
     assert %{program: %{partner_id: @partner}, earned: 100, outstanding: 100} = totals["ACME"]
     assert %{program: %{partner_id: ^other}, earned: 0, redeemed: 0} = totals["GLOB"]

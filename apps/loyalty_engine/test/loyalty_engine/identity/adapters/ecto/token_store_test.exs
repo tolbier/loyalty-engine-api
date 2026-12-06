@@ -1,0 +1,130 @@
+defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
+  use LoyaltyEngine.DataCase, async: true
+
+  @moduletag :integration
+
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Identity.User
+  alias LoyaltyEngine.Identity.UserToken
+
+  setup do
+    {:ok, user: register!("owner@example.com")}
+  end
+
+  defp register!(email) do
+    {:ok, user} = UserStore.register(User.registration_changeset(%{email: email}))
+    user
+  end
+
+  defp hash, do: :crypto.strong_rand_bytes(32)
+  defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
+
+  test "[RM_7_5] finds the user of a session until it expires or is deleted", %{user: user} do
+    session = :crypto.strong_rand_bytes(32)
+    :ok = TokenStore.insert_session(user, session)
+
+    assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, user}
+    assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, user}
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '61 seconds' WHERE token_hash = $1",
+      [session]
+    )
+
+    assert TokenStore.fetch_session_user(session, ago(60)) == {:error, :not_found}
+
+    assert TokenStore.delete_session(session) == :ok
+    assert Repo.aggregate(UserToken, :count) == 0
+  end
+
+  test "[RM_7_5] neither finds nor deletes a personal token", %{user: user} do
+    personal = :crypto.strong_rand_bytes(32)
+    {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
+
+    assert TokenStore.fetch_session_user(personal, ago(60)) == {:error, :not_found}
+    assert TokenStore.delete_session(personal) == :ok
+    assert Repo.aggregate(UserToken, :count) == 1
+  end
+
+  test "[RM_7_5] redeems a link token once, while it is valid", %{user: user} do
+    token_hash = hash()
+    :ok = TokenStore.insert_link(user, token_hash)
+
+    assert TokenStore.redeem_link(token_hash, ago(900)) == {:ok, user}
+    assert TokenStore.redeem_link(token_hash, ago(900)) == {:error, :not_found}
+  end
+
+  test "[RM_7_5] does not redeem an expired token, nor a session", %{user: user} do
+    expired = hash()
+    session = hash()
+    :ok = TokenStore.insert_link(user, expired)
+    :ok = TokenStore.insert_session(user, session)
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '901 seconds' WHERE token_hash = $1",
+      [expired]
+    )
+
+    assert TokenStore.redeem_link(expired, ago(900)) == {:error, :not_found}
+    assert TokenStore.redeem_link(session, ago(900)) == {:error, :not_found}
+  end
+
+  test "[RM_7_5] finds the user of a token whatever its age" do
+    user = register!("ada@example.com")
+    personal = hash()
+    {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '400 days' WHERE token_hash = $1",
+      [personal]
+    )
+
+    assert TokenStore.fetch_personal_user(personal) == {:ok, user}
+  end
+
+  test "[RM_7_5] does not find the user of a session" do
+    user = register!("ada@example.com")
+    session = hash()
+    :ok = TokenStore.insert_session(user, session)
+
+    assert TokenStore.fetch_personal_user(session) == {:error, :not_found}
+  end
+
+  test "[RM_7_5] lists and deletes only the tokens of their user" do
+    ada = register!("ada@example.com")
+    grace = register!("grace@example.com")
+    {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI")
+    {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac")
+    :ok = TokenStore.insert_session(ada, hash())
+    {:ok, other} = TokenStore.insert_personal(grace, hash(), "CLI")
+
+    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.name) == ["CLI", "httpyac"]
+    assert TokenStore.delete_personal(ada, other.public_id) == {:error, :not_found}
+    assert TokenStore.delete_personal(ada, first.public_id) == :ok
+    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.public_id) == [second.public_id]
+  end
+
+  test "[RM_7_13] redeems an invitation once within its validity, apart from sign-in links", %{
+    user: user
+  } do
+    invitation = hash()
+    :ok = TokenStore.insert_invitation(user, invitation)
+
+    assert TokenStore.redeem_link(invitation, ago(900)) == {:error, :not_found}
+    assert TokenStore.redeem_invitation(invitation, ago(7 * 86_400)) == {:ok, user}
+    assert TokenStore.redeem_invitation(invitation, ago(7 * 86_400)) == {:error, :not_found}
+  end
+
+  test "[RM_7_13] does not redeem an expired invitation", %{user: user} do
+    expired = hash()
+    :ok = TokenStore.insert_invitation(user, expired)
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '8 days' WHERE token_hash = $1",
+      [expired]
+    )
+
+    assert TokenStore.redeem_invitation(expired, ago(7 * 86_400)) == {:error, :not_found}
+  end
+end

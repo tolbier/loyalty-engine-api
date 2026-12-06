@@ -6,18 +6,14 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
-  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
 
   @media_type "application/vnd.api+json"
 
   setup do
     stub_with_adapter(UserStore)
-    stub_with_adapter(SignInLinkStore)
-    stub_with_adapter(SessionStore)
-    stub_with_adapter(PersonalTokenStore)
+    stub_with_adapter(TokenStore)
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
     {:ok, %{user: ^user, session_token: session}} = sign_in_directly(user)
     {:ok, user: user, session: session}
@@ -26,7 +22,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   # A session without the emailed link, which the sessions tests cover.
   defp sign_in_directly(user) do
     {secret, hash} = Identity.UserToken.generate()
-    :ok = SessionStore.insert(user, hash)
+    :ok = TokenStore.insert_session(user, hash)
     {:ok, %{user: user, session_token: secret}}
   end
 

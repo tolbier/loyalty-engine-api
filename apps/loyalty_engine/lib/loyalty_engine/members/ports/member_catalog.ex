@@ -18,14 +18,14 @@ defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
   Returns a page of the members the filter keeps, every member with an empty
   one, in the order of creation, each with their enrolments, and their total.
   """
-  @callback list_all(Page.t(), filter()) :: Page.result(Member.t())
+  @callback list_members(Page.t(), filter()) :: Page.result(Member.t())
 
   @doc "Returns the member with the public id and their enrolments, or `{:error, :not_found}`."
-  @callback fetch_any(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
+  @callback fetch_member(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
 
   @doc "Returns the number of enrolments of each given partner that has any."
   @callback count_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => pos_integer()}
 
   @doc "Returns the number of members, each counted once however many partners enrolled them."
-  @callback count() :: non_neg_integer()
+  @callback count_members() :: non_neg_integer()
 end

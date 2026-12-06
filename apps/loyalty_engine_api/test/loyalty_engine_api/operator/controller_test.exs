@@ -19,14 +19,13 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   setup do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
-          Identity.Adapters.Ecto.PersonalTokenStore,
+          Identity.Adapters.Ecto.TokenStore,
           Identity.Adapters.Ecto.ApiKeyStore,
-          Identity.Adapters.Ecto.SignInLinkStore,
-          Identity.Adapters.Ecto.SessionStore,
           Partners.Adapters.Ecto.PartnerStore,
           Ledger.Adapters.Ecto.ProgramStore,
           Ledger.Adapters.Ecto.WalletStore,
           Ledger.Adapters.Ecto.LedgerStore,
+          Ledger.Adapters.Ecto.OverviewStore,
           LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
           LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
         ],

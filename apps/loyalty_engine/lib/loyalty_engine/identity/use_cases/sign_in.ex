@@ -7,8 +7,7 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   receives. Signing out deletes the session.
   """
 
-  alias LoyaltyEngine.Identity.Ports.SessionStorer
-  alias LoyaltyEngine.Identity.Ports.SignInLinkStorer
+  alias LoyaltyEngine.Identity.Ports.SessionStarter
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
@@ -27,7 +26,7 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
     Repo.transact(fn ->
       with {:ok, user} <- redeem(UserToken.hash(token)) do
         {secret, hash} = UserToken.generate()
-        :ok = session_storer().insert(user, hash)
+        :ok = session_starter().insert_session(user, hash)
         {:ok, %{user: user, session_token: secret}}
       end
     end)
@@ -41,7 +40,8 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
 
   @doc "Deletes the session of a session token."
   @spec sign_out(String.t()) :: :ok
-  def sign_out(session_token), do: session_storer().delete(UserToken.hash(session_token))
+  def sign_out(session_token),
+    do: session_starter().delete_session(UserToken.hash(session_token))
 
   @doc "The earliest issue time of a valid session."
   @spec session_valid_since() :: DateTime.t()
@@ -52,15 +52,12 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   def session_validity_s, do: @session_validity_s
 
   defp redeem(hash) do
-    with {:error, :not_found} <- sign_in_link_storer().redeem(hash, since(@link_validity_s)),
-         do: sign_in_link_storer().redeem_invitation(hash, since(@invitation_validity_s))
+    with {:error, :not_found} <- session_starter().redeem_link(hash, since(@link_validity_s)),
+         do: session_starter().redeem_invitation(hash, since(@invitation_validity_s))
   end
 
   defp since(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
 
-  @spec sign_in_link_storer() :: SignInLinkStorer.t()
-  defp sign_in_link_storer, do: Config.fetch!(LoyaltyEngine.Identity, :sign_in_link_storer)
-
-  @spec session_storer() :: SessionStorer.t()
-  defp session_storer, do: Config.fetch!(LoyaltyEngine.Identity, :session_storer)
+  @spec session_starter() :: SessionStarter.t()
+  defp session_starter, do: Config.fetch!(LoyaltyEngine.Identity, :session_starter)
 end

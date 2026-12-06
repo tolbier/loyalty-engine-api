@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer do
+defmodule LoyaltyEngine.Ledger.Ports.ActivitySummarizer do
   @moduledoc """
   Outbound port that summarizes a partner's activity for its dashboard (D50):
   the points totals of each program, with aggregate queries, and the latest

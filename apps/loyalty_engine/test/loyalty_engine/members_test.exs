@@ -128,7 +128,7 @@ defmodule LoyaltyEngine.MembersTest do
   end
 
   test "[RM_7_7] lists the partner's enrolments of the requested page" do
-    expect(MemberDirectoryMock, :list, fn @partner_id, %Page{number: 2, size: 5} ->
+    expect(MemberDirectoryMock, :list_enrolments, fn @partner_id, %Page{number: 2, size: 5} ->
       %{entries: [@enrolment], total: 6}
     end)
 
@@ -137,8 +137,8 @@ defmodule LoyaltyEngine.MembersTest do
   end
 
   test "[RM_7_7] fetches the partner's enrolment of a member by public id" do
-    expect(MemberDirectoryMock, :fetch, fn @partner_id, member_id
-                                           when member_id == @member.public_id ->
+    expect(MemberDirectoryMock, :fetch_enrolment, fn @partner_id, member_id
+                                                     when member_id == @member.public_id ->
       {:ok, @enrolment}
     end)
 
@@ -153,7 +153,7 @@ defmodule LoyaltyEngine.MembersTest do
     test "[RM_7_10] lists every member of a valid page and rejects an invalid one" do
       member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
 
-      expect(MemberCatalogMock, :list_all, fn %{number: 1}, %{} ->
+      expect(MemberCatalogMock, :list_members, fn %{number: 1}, %{} ->
         %{entries: [member], total: 1}
       end)
 
@@ -163,7 +163,7 @@ defmodule LoyaltyEngine.MembersTest do
 
     test "[RM_7_10] fetches any member, and an id that is not a UUID is not found" do
       id = Ecto.UUID.generate()
-      expect(MemberCatalogMock, :fetch_any, fn ^id -> {:error, :not_found} end)
+      expect(MemberCatalogMock, :fetch_member, fn ^id -> {:error, :not_found} end)
 
       assert Members.fetch_any_member(id) == {:error, :not_found}
       assert Members.fetch_any_member("42") == {:error, :not_found}
@@ -178,7 +178,7 @@ defmodule LoyaltyEngine.MembersTest do
   end
 
   test "[RM_7_18] counts the members of the platform" do
-    expect(MemberCatalogMock, :count, fn -> 7 end)
+    expect(MemberCatalogMock, :count_members, fn -> 7 end)
 
     assert Members.count_members() == 7
   end
@@ -186,7 +186,7 @@ defmodule LoyaltyEngine.MembersTest do
   test "[RM_7_19] lists the members whose email contains a text, a page at a time" do
     member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
 
-    expect(MemberCatalogMock, :list_all, fn %{number: 2, size: 5}, %{email: "ADA"} ->
+    expect(MemberCatalogMock, :list_members, fn %{number: 2, size: 5}, %{email: "ADA"} ->
       %{entries: [member], total: 6}
     end)
 

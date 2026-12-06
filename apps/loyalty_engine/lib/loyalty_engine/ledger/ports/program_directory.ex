@@ -1,5 +1,5 @@
-defmodule LoyaltyEngine.Ledger.Ports.Programs.ProgramLister do
-  @moduledoc "Outbound port that lists the programs of a partner."
+defmodule LoyaltyEngine.Ledger.Ports.ProgramDirectory do
+  @moduledoc "Outbound port of `ListPrograms`: it reads a partner's programs."
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger.Program

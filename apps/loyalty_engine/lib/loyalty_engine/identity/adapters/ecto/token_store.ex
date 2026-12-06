@@ -1,0 +1,121 @@
+defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
+  @moduledoc """
+  Ecto store of the users' tokens in `users_tokens`, one context each:
+  sign-in links, invitations (D51), sessions, and personal tokens (D42). It
+  implements the `SignInLinkIssuer`, `InvitationIssuer`, `SessionStarter`,
+  `TokenVerifier`, and `PersonalTokenManager` ports. Every token is stored by
+  the hash of its secret. Redeeming a link or an invitation deletes it with
+  one `DELETE ... RETURNING`, so two requests cannot both use it. A user
+  lists and deletes only their own personal tokens. Emails are compared
+  without regard to case, as the unique index on `lower(email)` does.
+  """
+
+  @behaviour LoyaltyEngine.Identity.Ports.InvitationIssuer
+  @behaviour LoyaltyEngine.Identity.Ports.PersonalTokenManager
+  @behaviour LoyaltyEngine.Identity.Ports.SessionStarter
+  @behaviour LoyaltyEngine.Identity.Ports.SignInLinkIssuer
+  @behaviour LoyaltyEngine.Identity.Ports.TokenVerifier
+
+  import Ecto.Query, only: [from: 2]
+
+  alias LoyaltyEngine.Identity.User
+  alias LoyaltyEngine.Identity.UserToken
+  alias LoyaltyEngine.Infrastructure.Repo
+
+  @impl true
+  @spec fetch_user_by_email(String.t()) :: {:ok, User.t()} | {:error, :not_found}
+  def fetch_user_by_email(email) do
+    case Repo.one(from u in User, where: fragment("lower(?)", u.email) == ^String.downcase(email)) do
+      %User{} = user -> {:ok, user}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
+  @spec insert_link(User.t(), binary()) :: :ok
+  def insert_link(user, hash), do: insert!(user, :sign_in_link, hash)
+
+  @impl true
+  @spec insert_invitation(User.t(), binary()) :: :ok
+  def insert_invitation(user, hash), do: insert!(user, :invitation, hash)
+
+  @impl true
+  @spec redeem_link(binary(), DateTime.t()) :: {:ok, User.t()} | {:error, :not_found}
+  def redeem_link(hash, valid_since), do: redeem(:sign_in_link, hash, valid_since)
+
+  @impl true
+  @spec redeem_invitation(binary(), DateTime.t()) :: {:ok, User.t()} | {:error, :not_found}
+  def redeem_invitation(hash, valid_since), do: redeem(:invitation, hash, valid_since)
+
+  @impl true
+  @spec insert_session(User.t(), binary()) :: :ok
+  def insert_session(user, hash), do: insert!(user, :session, hash)
+
+  @impl true
+  @spec delete_session(binary()) :: :ok
+  def delete_session(hash) do
+    Repo.delete_all(valid(:session, hash, nil))
+    :ok
+  end
+
+  @impl true
+  @spec fetch_session_user(binary(), DateTime.t()) :: {:ok, User.t()} | {:error, :not_found}
+  def fetch_session_user(hash, valid_since), do: fetch_user(:session, hash, valid_since)
+
+  @impl true
+  @spec fetch_personal_user(binary()) :: {:ok, User.t()} | {:error, :not_found}
+  def fetch_personal_user(hash), do: fetch_user(:personal, hash, nil)
+
+  @impl true
+  @spec insert_personal(User.t(), binary(), String.t()) :: {:ok, UserToken.t()}
+  def insert_personal(user, hash, name), do: insert(user, :personal, hash, name)
+
+  @impl true
+  @spec list_personal(User.t()) :: [UserToken.t()]
+  def list_personal(%User{} = user), do: Repo.all(from t in owned(user), order_by: t.id)
+
+  @impl true
+  @spec delete_personal(User.t(), Ecto.UUID.t()) :: :ok | {:error, :not_found}
+  def delete_personal(%User{} = user, public_id) do
+    case Repo.delete_all(from t in owned(user), where: t.public_id == ^public_id) do
+      {1, _deleted} -> :ok
+      {0, _deleted} -> {:error, :not_found}
+    end
+  end
+
+  defp insert!(user, context, hash) do
+    {:ok, _token} = insert(user, context, hash, nil)
+    :ok
+  end
+
+  defp insert(%User{id: user_id}, context, hash, name),
+    do: Repo.insert(%UserToken{user_id: user_id, context: context, token_hash: hash, name: name})
+
+  # The tokens of a context and hash, issued at or after `valid_since` unless it is `nil`.
+  defp valid(context, hash, nil),
+    do: from(t in UserToken, where: t.context == ^context and t.token_hash == ^hash)
+
+  defp valid(context, hash, valid_since),
+    do: from(t in valid(context, hash, nil), where: t.inserted_at >= ^valid_since)
+
+  defp fetch_user(context, hash, valid_since) do
+    query = from t in valid(context, hash, valid_since), join: u in assoc(t, :user), select: u
+
+    case Repo.one(query) do
+      %User{} = user -> {:ok, user}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  defp redeem(context, hash, valid_since) do
+    query = from t in valid(context, hash, valid_since), select: t.user_id
+
+    case Repo.delete_all(query) do
+      {1, [user_id]} -> {:ok, Repo.get!(User, user_id)}
+      {0, []} -> {:error, :not_found}
+    end
+  end
+
+  defp owned(%User{id: user_id}),
+    do: from(t in UserToken, where: t.user_id == ^user_id and t.context == :personal)
+end

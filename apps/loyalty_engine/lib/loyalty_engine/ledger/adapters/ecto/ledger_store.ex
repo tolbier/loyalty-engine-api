@@ -1,9 +1,7 @@
 defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @moduledoc """
-  Ecto store of the ledger's movements, which implements the `PointsEarner`,
-  `PointsRedeemer`, `TransactionReverser`, `TransactionFetcher`,
-  `TransactionLister`, `LedgerReconciler`, `ActivitySummarizer`, and
-  `PlatformSummarizer` ports. It is the only writer of
+  Ecto store of the ledger's movements, which implements the `PointsMover`,
+  `TransactionHistory`, `LedgerReconciler`, and `ActivitySummarizer` ports. It is the only writer of
   member balances (D27).
 
   Each operation runs in one database transaction. It opens the member's
@@ -25,27 +23,22 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   system and member accounts per program with one aggregate query (D50).
   """
 
-  @behaviour LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
-  @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
-  @behaviour LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
-  @behaviour LoyaltyEngine.Ledger.Ports.Reconciliation.LedgerReconciler
-  @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionFetcher
-  @behaviour LoyaltyEngine.Ledger.Ports.Transactions.TransactionLister
-  @behaviour LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
-  @behaviour LoyaltyEngine.Ledger.Ports.Overview.PlatformSummarizer
+  @behaviour LoyaltyEngine.Ledger.Ports.ActivitySummarizer
+  @behaviour LoyaltyEngine.Ledger.Ports.LedgerReconciler
+  @behaviour LoyaltyEngine.Ledger.Ports.PointsMover
+  @behaviour LoyaltyEngine.Ledger.Ports.TransactionHistory
 
   import Ecto.Query, only: [from: 2, where: 3]
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger.Account
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerQueries
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
-  alias LoyaltyEngine.Ledger.Ports.Movements.PointsEarner
-  alias LoyaltyEngine.Ledger.Ports.Movements.PointsRedeemer
-  alias LoyaltyEngine.Ledger.Ports.Movements.TransactionReverser
+  alias LoyaltyEngine.Ledger.Ports.ActivitySummarizer
+  alias LoyaltyEngine.Ledger.Ports.PointsMover
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ReversalReason
   alias LoyaltyEngine.Ledger.ReversalRequest
@@ -54,19 +47,19 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
   @impl true
   @spec earn(Ecto.UUID.t(), MovementRequest.t()) ::
-          {:ok, Transaction.t()} | {:error, PointsEarner.error()}
+          {:ok, Transaction.t()} | {:error, PointsMover.earn_error()}
   def earn(partner_id, %MovementRequest{type: :earn} = request),
     do: move(partner_id, request, :issuance)
 
   @impl true
   @spec redeem(Ecto.UUID.t(), MovementRequest.t()) ::
-          {:ok, Transaction.t()} | {:error, PointsRedeemer.error()}
+          {:ok, Transaction.t()} | {:error, PointsMover.redeem_error()}
   def redeem(partner_id, %MovementRequest{type: :redeem} = request),
     do: move(partner_id, request, :redemption)
 
   @impl true
   @spec reverse(Ecto.UUID.t(), ReversalRequest.t()) ::
-          {:ok, Transaction.t()} | {:error, TransactionReverser.error()}
+          {:ok, Transaction.t()} | {:error, PointsMover.reverse_error()}
   def reverse(partner_id, %ReversalRequest{} = request) do
     Repo.transact(fn ->
       with :ok <- known_reason(request.reason),
@@ -94,9 +87,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   # wallet, newest first; the id breaks ties between transactions of the same
   # instant.
   @impl true
-  @spec list_by_wallet(Ecto.UUID.t(), Ecto.UUID.t(), Page.t()) ::
+  @spec list_transactions(Ecto.UUID.t(), Ecto.UUID.t(), Page.t()) ::
           {:ok, Page.result(Transaction.t())} | {:error, :not_found}
-  def list_by_wallet(partner_id, public_id, page) do
+  def list_transactions(partner_id, public_id, page) do
     with {:ok, wallet_id} <- wallet_id(public_id) do
       query =
         from t in of_partner(partner_id),
@@ -128,44 +121,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   @impl true
   @spec totals_by_program(Ecto.UUID.t()) :: [ActivitySummarizer.program_totals()]
   def totals_by_program(partner_id) do
-    program_totals()
+    LedgerQueries.program_totals()
     |> where([p], p.partner_id == ^partner_id)
     |> Repo.all()
-  end
-
-  # Every program of every partner, summed as a partner's activity sums them.
-  @impl true
-  @spec platform_totals() :: [ActivitySummarizer.program_totals()]
-  def platform_totals, do: Repo.all(program_totals())
-
-  defp program_totals do
-    moved =
-      from e in Entry,
-        group_by: e.account_id,
-        select: %{account_id: e.account_id, sum: sum(e.amount)}
-
-    from(p in Program,
-      join: a in Account,
-      on: a.program_id == p.id,
-      left_join: m in subquery(moved),
-      on: m.account_id == a.id,
-      group_by: p.id,
-      order_by: p.id,
-      select: %{
-        program: p,
-        earned:
-          type(
-            fragment("-COALESCE(SUM(?) FILTER (WHERE ? = 'issuance'), 0)", m.sum, a.kind),
-            :integer
-          ),
-        redeemed:
-          type(
-            fragment("COALESCE(SUM(?) FILTER (WHERE ? = 'redemption'), 0)", m.sum, a.kind),
-            :integer
-          ),
-        outstanding: type(coalesce(sum(a.balance), 0), :integer)
-      }
-    )
   end
 
   @impl true

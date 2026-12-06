@@ -6,6 +6,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStoreTest do
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.OverviewStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
   alias LoyaltyEngine.Ledger.Program
 
@@ -49,7 +50,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStoreTest do
     {:ok, globex} = ProgramStore.create(changeset(other, "PSGLOB"))
     empty = insert_partner!("Program Empty")
 
-    assert ProgramStore.list_by_partners([partner, other, empty]) == %{
+    assert OverviewStore.list_programs_by_partners([partner, other, empty]) == %{
              partner => [acme],
              other => [globex]
            }

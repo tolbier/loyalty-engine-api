@@ -53,8 +53,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
-  @spec list(Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
-  def list(partner_id, page) do
+  @spec list_enrolments(Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
+  def list_enrolments(partner_id, page) do
     entries =
       Repo.all(
         from e in of_partner(partner_id),
@@ -68,8 +68,9 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
-  @spec fetch(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Enrolment.t()} | {:error, :not_found}
-  def fetch(partner_id, member_id) do
+  @spec fetch_enrolment(Ecto.UUID.t(), Ecto.UUID.t()) ::
+          {:ok, Enrolment.t()} | {:error, :not_found}
+  def fetch_enrolment(partner_id, member_id) do
     query =
       from e in of_partner(partner_id),
         join: m in assoc(e, :member),
@@ -83,8 +84,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
-  @spec list_all(Page.t(), MemberCatalog.filter()) :: Page.result(Member.t())
-  def list_all(page, filter) do
+  @spec list_members(Page.t(), MemberCatalog.filter()) :: Page.result(Member.t())
+  def list_members(page, filter) do
     members = filtered(filter)
 
     entries =
@@ -109,8 +110,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
 
   @impl true
-  @spec fetch_any(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
-  def fetch_any(member_id) do
+  @spec fetch_member(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
+  def fetch_member(member_id) do
     query =
       from m in Member, where: m.public_id == ^member_id, preload: [enrolments: ^by_enrolment()]
 
@@ -133,8 +134,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
-  @spec count() :: non_neg_integer()
-  def count, do: Repo.aggregate(Member, :count)
+  @spec count_members() :: non_neg_integer()
+  def count_members, do: Repo.aggregate(Member, :count)
 
   defp by_enrolment, do: from(e in Enrolment, order_by: e.id)
 

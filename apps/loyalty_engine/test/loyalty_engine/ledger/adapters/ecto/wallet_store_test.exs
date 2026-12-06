@@ -9,6 +9,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.OverviewStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Ledger.Wallet
 
@@ -42,14 +43,20 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     {:ok, _other_wallet} = WalletStore.open(other_member_id)
     {:ok, page} = Page.new(%{})
 
-    assert WalletStore.list_by_member(@partner, member_id, page) == %{entries: [wallet], total: 1}
+    assert WalletStore.list_wallets_by_member(@partner, member_id, page) == %{
+             entries: [wallet],
+             total: 1
+           }
   end
 
   test "[RM_5_6] returns no wallets after the last page", %{member_id: member_id} do
     {:ok, _wallet} = WalletStore.open(member_id)
     {:ok, page} = Page.new(%{number: 2, size: 1})
 
-    assert WalletStore.list_by_member(@partner, member_id, page) == %{entries: [], total: 1}
+    assert WalletStore.list_wallets_by_member(@partner, member_id, page) == %{
+             entries: [],
+             total: 1
+           }
   end
 
   test "[RM_5_6] lists the wallets of several members in one call", %{member_id: member_id} do
@@ -58,7 +65,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     {:ok, other_wallet} = WalletStore.open(other_member_id)
     member_without_wallet = insert_member!("none@example.com")
 
-    assert WalletStore.list_by_members(@partner, [
+    assert WalletStore.list_wallets_by_members(@partner, [
              member_id,
              other_member_id,
              member_without_wallet
@@ -99,10 +106,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     {:ok, page} = Page.new(%{})
 
     assert %{entries: [%Wallet{accounts: [^account]}]} =
-             WalletStore.list_by_member(@partner, member_id, page)
+             WalletStore.list_wallets_by_member(@partner, member_id, page)
 
     assert %{^member_id => [%Wallet{accounts: [^account]}]} =
-             WalletStore.list_by_members(@partner, [member_id])
+             WalletStore.list_wallets_by_members(@partner, [member_id])
   end
 
   test "[RM_7_6] shows only the accounts of the partner's programs", %{member_id: member_id} do
@@ -119,10 +126,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     assert theirs.program.currency == "OTHER"
 
     assert %{entries: [%Wallet{accounts: [^account]}]} =
-             WalletStore.list_by_member(@partner, member_id, page)
+             WalletStore.list_wallets_by_member(@partner, member_id, page)
 
     assert %{^member_id => [%Wallet{accounts: [^theirs]}]} =
-             WalletStore.list_by_members(other, [member_id])
+             WalletStore.list_wallets_by_members(other, [member_id])
   end
 
   test "[RM_7_10] lists the wallets of members with the accounts of every partner's programs" do
@@ -132,7 +139,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     insert_member_account!(insert_program!("OVDEMO"), wallet_id, 5)
     insert_member_account!(insert_program!("OVGLOB", other), wallet_id, 7)
 
-    assert %{^member_id => [wallet]} = WalletStore.list_by_members_in_every_program([member_id])
+    assert %{^member_id => [wallet]} = OverviewStore.list_wallets_by_members([member_id])
 
     assert wallet.accounts |> Enum.map(&{&1.program.currency, &1.balance}) ==
              [{"OVDEMO", 5}, {"OVGLOB", 7}]

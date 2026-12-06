@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
   recognizable, for example by secret scanners.
   """
 
-  alias LoyaltyEngine.Identity.Ports.PersonalTokenStorer
+  alias LoyaltyEngine.Identity.Ports.PersonalTokenManager
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
     if changeset.valid? do
       {secret, hash} = UserToken.generate(@prefix)
       name = Ecto.Changeset.get_field(changeset, :name)
-      {:ok, token} = personal_token_storer().insert(user, hash, name)
+      {:ok, token} = personal_token_manager().insert_personal(user, hash, name)
       {:ok, %{token: token, secret: secret}}
     else
       {:error, {:invalid, UserToken.error_codes(changeset)}}
@@ -33,16 +33,16 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
 
   @doc "Lists a user's personal tokens, oldest first."
   @spec list(User.t()) :: [UserToken.t()]
-  def list(%User{} = user), do: personal_token_storer().list(user)
+  def list(%User{} = user), do: personal_token_manager().list_personal(user)
 
   @doc "Revokes a personal token of a user by public id."
   @spec revoke(User.t(), term()) :: :ok | {:error, :not_found}
   def revoke(%User{} = user, public_id) do
     with {:ok, public_id} <- PublicId.cast(public_id) do
-      personal_token_storer().delete(user, public_id)
+      personal_token_manager().delete_personal(user, public_id)
     end
   end
 
-  @spec personal_token_storer() :: PersonalTokenStorer.t()
-  defp personal_token_storer, do: Config.fetch!(LoyaltyEngine.Identity, :personal_token_storer)
+  @spec personal_token_manager() :: PersonalTokenManager.t()
+  defp personal_token_manager, do: Config.fetch!(LoyaltyEngine.Identity, :personal_token_manager)
 end

@@ -2223,7 +2223,8 @@ and members have no verified email until members sign in (section 8).
   needs: `MemberEnroller` (`link_member`, `enrol`) for enrolling,
   `MemberDirectory` (`list`, `fetch`) for reading a partner's members, which
   replaces `MemberLister` and `MemberFetcher`, and `EnrolmentNotifier` apart,
-  because its adapter sends email. Step 7.15 applies the rule to `Ledger`.
+  because its adapter sends email. Step 7.15 applies the rule to `Ledger`
+  and `Identity` (D56).
 - **One mailer.** `Infrastructure.Mailer` sends every email, and `MAIL_FROM`
   moves to the `Infrastructure` configuration.
 - **Existing members.** The migration enrols every member in the demo
@@ -2594,3 +2595,64 @@ type and public id lets an operator find it through the API.
 - Each request scans the whole ledger (D34); a stored or scheduled run can
   replace it when the ledger grows.
 - The web client's step 6.7 runs it from the Operator section.
+
+## D56. Group the Ledger and Identity ports by client
+
+**Status.** Accepted in step 7.15.
+
+**Context.** D38 gave each `Ledger` use case its own port, in folders by
+capability, so the context had 15 ports of one or two operations, each with
+its Mox double. D44 grouped the `Identity` token ports by kind of token, so
+`SessionStorer` served both `SignIn` and `Authenticate`. D46 set the rule for
+`Members`: a port serves one client and groups what that client needs.
+
+**Decision.**
+
+- **Ledger.** The ports live flat in `ledger/ports/`: `WalletOpener` for
+  `Members`; `WalletDirectory` for the wallet readers; `PointsMover` for
+  earning, redeeming, and reversing; `TransactionHistory` for the transaction
+  readers; `ProgramCreator` for `OnboardPartner`, which creates a partner's
+  first program, and `ProgramDirectory` for the partner's program readers,
+  split because writing and reading have different clients;
+  `ActivitySummarizer` for a partner's dashboard; `LedgerOverview` for the
+  operator's views, which replaces `ProgramOverview`, `WalletOverview`, and
+  `PlatformSummarizer`; and `LedgerReconciler`.
+- **One adapter per port.** `LedgerOverview` gets its own `OverviewStore`,
+  the only store whose queries span every partner. `LedgerQueries` holds the
+  queries it shares with `LedgerStore` and `WalletStore`: the programs'
+  totals and the accounts with their program.
+- **Identity.** One port per use case: `SignInLinkIssuer`,
+  `InvitationIssuer`, `SessionStarter`, `TokenVerifier`, and
+  `PersonalTokenManager`, all implemented by one `TokenStore` over
+  `users_tokens`, which replaces `SignInLinkStore`, `SessionStore`,
+  `PersonalTokenStore`, and their shared `Tokens`. `UserFinder` becomes
+  `SignInLinkIssuer.fetch_user_by_email/1`. `UserRegistrar`, the API key
+  ports, and `SignInLinkSender` stay.
+- **Partners.** Its ports already serve one client each: `PartnerRegistrar`
+  for `RegisterPartner`, which `OnboardPartner` calls, `PartnerFetcher` for
+  `FetchPartner`, and `PartnerCatalog` for `ListPartners`.
+- **Distinct names.** Callbacks that one adapter implements for several
+  ports have distinct names, such as `insert_session/2` and
+  `insert_personal/3`, and name what they return: `MemberDirectory` lists
+  and fetches a partner's enrolments with `list_enrolments/2` and
+  `fetch_enrolment/2`, and `MemberCatalog` every member with
+  `list_members/2`, `fetch_member/1`, and `count_members/0`, instead of
+  `list`, `list_all`, `fetch`, `fetch_any`, and `count`. `LedgerStore` lists
+  a wallet's transactions with `list_transactions/3`, not `list_by_wallet/3`,
+  and `WalletStore` a member's wallets with `list_wallets_by_member/3` and
+  `list_wallets_by_members/2`.
+  An adapter that stores one kind of record, such as `PartnerStore`,
+  `ProgramStore`, `WalletStore`, or `ApiKeyStore`, keeps short verbs such as
+  `fetch` and `list`, because its name says what they return.
+
+**Reason.** A port per client says what each use case needs from storage,
+and changes with it; a test of a use case sets the expectations of one
+double. Folders per capability and ports per operation multiplied files
+without adding meaning.
+
+**Consequences.**
+
+- `SignInLinkSender` still serves `RequestSignInLink` and `InviteUser`: it is
+  split by technology, as `EnrolmentNotifier` is (D46).
+- Behaviour did not change; the tests' expectations changed mechanically and
+  keep their prefixes.

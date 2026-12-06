@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
 
   import LoyaltyEngine.SqlConstraints, only: [insert_partner!: 1]
 
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
@@ -27,13 +27,13 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
   test "[RM_7_5] finds a user by email without regard to case" do
     user = register!("ada@example.com")
 
-    assert UserStore.fetch_by_email("Ada@Example.com") == {:ok, user}
-    assert UserStore.fetch_by_email("grace@example.com") == {:error, :not_found}
+    assert TokenStore.fetch_user_by_email("Ada@Example.com") == {:ok, user}
+    assert TokenStore.fetch_user_by_email("grace@example.com") == {:error, :not_found}
   end
 
   test "[RM_7_5] deleting a user deletes their tokens" do
     user = register!("ada@example.com")
-    :ok = SessionStore.insert(user, :crypto.strong_rand_bytes(32))
+    :ok = TokenStore.insert_session(user, :crypto.strong_rand_bytes(32))
 
     Repo.delete!(user)
 

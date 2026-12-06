@@ -15,7 +15,7 @@ defmodule LoyaltyEngine.Ledger do
 
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.Ports.Activity.ActivitySummarizer
+  alias LoyaltyEngine.Ledger.Ports.ActivitySummarizer
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.Activity.SummarizeActivity

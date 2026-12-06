@@ -6,6 +6,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias Mix.Tasks.LoyaltyEngine.CreateUser
 
@@ -19,7 +20,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
     CreateUser.run(["ada@example.com", "--operator"])
 
     assert_received {:mix_shell, :info, ["Created the user ada@example.com with roles: operator"]}
-    assert {:ok, user} = UserStore.fetch_by_email("ada@example.com")
+    assert {:ok, user} = TokenStore.fetch_user_by_email("ada@example.com")
     assert Identity.roles(user) == [:operator]
   end
 

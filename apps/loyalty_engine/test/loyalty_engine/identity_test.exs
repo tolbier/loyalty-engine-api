@@ -8,9 +8,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SignInLinkStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
 
@@ -18,9 +16,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
   setup do
     stub_with_adapter(UserStore)
-    stub_with_adapter(SignInLinkStore)
-    stub_with_adapter(SessionStore)
-    stub_with_adapter(PersonalTokenStore)
+    stub_with_adapter(TokenStore)
     stub_with_adapter(ApiKeyStore)
     :ok
   end

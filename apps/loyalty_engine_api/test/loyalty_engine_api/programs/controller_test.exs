@@ -6,8 +6,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
-  alias LoyaltyEngine.Identity.Adapters.Ecto.PersonalTokenStore
-  alias LoyaltyEngine.Identity.Adapters.Ecto.SessionStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
@@ -22,8 +21,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   setup do
     for store <- [
           UserStore,
-          SessionStore,
-          PersonalTokenStore,
+          TokenStore,
           PartnerStore,
           ProgramStore,
           MemberStore,
@@ -41,7 +39,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
 
     {:ok, user} = Identity.register_user(%{email: "ada@acme.com", partner_id: partner.public_id})
     {secret, hash} = Identity.UserToken.generate()
-    :ok = SessionStore.insert(user, hash)
+    :ok = TokenStore.insert_session(user, hash)
 
     %{wallet_id: wallet_id} = enrol_member!(%{name: "Grace", email: "grace@example.com"})
 
