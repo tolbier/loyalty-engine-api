@@ -1,0 +1,70 @@
+defmodule LoyaltyEngine.Audit.Entry do
+  @moduledoc """
+  An entry of the audit log (D57): an action, who did it, for which partner,
+  on which subject, and when. The actor is a user or an API key, with a
+  label, its email or name, as it was then. The partner is `nil` for an
+  action of a user of no partner, such as an operator's personal token.
+  Entries are never changed or deleted.
+  """
+
+  use Ecto.Schema
+
+  @actions [
+    :member_enrolled,
+    :points_earned,
+    :points_redeemed,
+    :transaction_reversed,
+    :partner_onboarded,
+    :api_key_created,
+    :api_key_revoked,
+    :personal_token_created,
+    :personal_token_revoked
+  ]
+
+  @typedoc "What was done."
+  @type action ::
+          :member_enrolled
+          | :points_earned
+          | :points_redeemed
+          | :transaction_reversed
+          | :partner_onboarded
+          | :api_key_created
+          | :api_key_revoked
+          | :personal_token_created
+          | :personal_token_revoked
+
+  @typedoc "Who did it."
+  @type actor_type :: :user | :api_key
+
+  @typedoc "What it was done on."
+  @type subject_type :: :member | :transaction | :partner | :api_key | :personal_token
+
+  @type t :: %__MODULE__{
+          id: pos_integer() | nil,
+          public_id: Ecto.UUID.t() | nil,
+          action: action() | nil,
+          actor_type: actor_type() | nil,
+          actor_id: Ecto.UUID.t() | nil,
+          actor_label: String.t() | nil,
+          partner_id: Ecto.UUID.t() | nil,
+          subject_type: subject_type() | nil,
+          subject_id: Ecto.UUID.t() | nil,
+          inserted_at: DateTime.t() | nil
+        }
+
+  schema "audit_entries" do
+    field :public_id, Ecto.UUID, autogenerate: true
+    field :action, Ecto.Enum, values: @actions
+    field :actor_type, Ecto.Enum, values: [:user, :api_key]
+    field :actor_id, Ecto.UUID
+    field :actor_label, :string
+    field :partner_id, Ecto.UUID
+
+    field :subject_type, Ecto.Enum,
+      values: [:member, :transaction, :partner, :api_key, :personal_token]
+
+    field :subject_id, Ecto.UUID
+
+    timestamps(type: :utc_datetime_usec, updated_at: false)
+  end
+end

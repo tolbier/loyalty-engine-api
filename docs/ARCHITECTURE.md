@@ -24,8 +24,8 @@ and reach only those members (D46).
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, and `PublicId`, the `Members`, `Ledger`, `Identity`, and `Partners` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
-| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, the sign-in rate limit, and the shared JSON:API code |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, and `Transaction`, the `Members`, `Ledger`, `Identity`, `Partners`, and `Audit` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
+| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, `AuditTrail`, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -96,22 +96,26 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, `Ledger`, `Identity`, and `Partners` facades, so the API may use
-them, but not internal modules such as `Repo`, ports, or adapters. Inside the
-domain, `Members`, `Ledger`, `Identity`, `Partners`, `Health`, and
-`Infrastructure` are boundaries too: `Members` depends on `Ledger`, `Partners`,
-and `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure`
-to onboard a partner (D51), `Ledger`, `Identity`, and `Health` only on
-`Infrastructure`, `Identity` exports its `User` and `UserToken` entities,
-`Ledger` its `Program`, `Wallet`, and `Discrepancy`, `Members` its `Member` and
-`Enrolment`, `Partners` its `Partner`, and `Infrastructure` exports `Repo`,
-`Config`, `Mailer`, `Page`, and `PublicId`. The domain boundary checks the API
-application explicitly, so a domain reference to an API module is a `Boundary`
-violation. Violations are compiler warnings, which fail the build only with
+`Members`, `Ledger`, `Identity`, `Partners`, and `Audit` facades, so the API
+may use them, but not internal modules such as `Repo`, ports, or adapters.
+Inside the domain, `Members`, `Ledger`, `Identity`, `Partners`, `Audit`,
+`Health`, and `Infrastructure` are boundaries too: `Members` depends on
+`Ledger`, `Partners`, and `Infrastructure`, `Partners` on `Identity`, `Ledger`,
+and `Infrastructure` to onboard a partner (D51), `Ledger`, `Identity`,
+`Audit`, and `Health` only on `Infrastructure`, `Identity` exports its `User`
+and `UserToken` entities, `Ledger` its `Program`, `Wallet`, and `Discrepancy`,
+`Members` its `Member` and `Enrolment`, `Partners` its `Partner`, `Audit` its
+`Entry`, and `Infrastructure` exports `Repo`, `Config`, `Mailer`, `Page`,
+`PublicId`, and `Transaction`. The domain boundary checks the API application
+explicitly, so a domain reference to an API module is a `Boundary` violation.
+Violations are compiler warnings, which fail the build only with
 `--warnings-as-errors`. In that mode, a domain reference to the API also fails
 earlier, because Elixir cannot find the module from the domain application.
 `DataCase` is a top-level boundary without checks, compiled only for tests. Both
 test helpers enable the manual sandbox through it, so they do not name `Repo`.
+`ConnCase` also makes the audit log's doubles use its real store through
+`DataCase.stub_audit_log/0`, since every successful write of the API records
+an entry (D57).
 
 ### HTTP behavior
 
@@ -455,6 +459,7 @@ partner-scoped ones.
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
 | `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
 | `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` narrows the list |
+| `GET /operator/audit-entries` | `Audit`, `Partners` | `auditEntries`, newest first: `action`, `occurredAt`, `actor` with its `label`, `partner` with its name, and `subject`; `filter[partner]` narrows the list |
 | `GET /operator/reconciliation` | `Ledger` | one `reconciliations` resource, id `ledger`: `reconciled` and each discrepancy's `kind`, `subject`, `currency`, `expected`, and `actual` |
 | `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
 
@@ -495,7 +500,7 @@ sequenceDiagram
 - **Onboarding.** `Partners.onboard/2` runs `OnboardPartner`: in one
   transaction it registers the partner, creates its first program through
   `Ledger.create_program/2`, and, given `userEmail`, registers the partner
-  user through `Identity.register_user/1`; after the commit it calls
+  user through `Identity.register_user/1`; after the outermost commit it calls
   `Identity.invite_user/2`, which emails a link valid once for 7 days. A
   rejected part rolls back the others, and `422` names the attribute, such
   as `taken` at `/data/attributes/currency` (D51).
@@ -628,8 +633,17 @@ apps/loyalty_engine/lib/loyalty_engine/
     ports/                    # partner_registrar, partner_fetcher,
                               # partner_catalog
     adapters/ecto/            # PartnerStore, implements the three ports
+  audit.ex                    # facade: record_with/4, list_entries/2 (D57)
+  audit/
+    entry.ex                  # entry of the append-only log, Ecto schema
+    use_cases/                # record_action.ex, list_entries.ex
+    ports/                    # entry_recorder for RecordAction,
+                              # entry_catalog for ListEntries
+    adapters/ecto/            # EntryStore, implements both ports
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
+  infrastructure/transaction.ex # nested transactions, jobs after the
+                                # outermost commit (D57)
 ```
 
 ```mermaid
@@ -716,6 +730,56 @@ partner by its public id, as `Ledger` refers to members (D19), so neither
 `Ledger` nor `Identity` depends on `Partners`; `Release.register_partner/2`
 creates a partner and its first program in one transaction.
 
+Since step 7.21 the API keeps an audit log of every action that changes state
+(D57). A controller makes its change through
+`LoyaltyEngineApi.AuditTrail.record_with/5`, which calls
+`Audit.record_with/4`: in one transaction it runs the change and, when it
+returns `{:ok, result}`, records the action with the actor of the request,
+the API key or the user, with the key's name or the user's email at that
+moment, the partner, and the subject taken from the result. A rejected change
+records nothing, and a failed entry rolls the change back. The partner is the
+one `PartnerScope` chose, or else the user's own; onboarding names the new
+partner, and an operator's personal token has none. `EntryStore` only
+inserts: the unique index on the action, subject, and partner makes a retried
+request, which answers its original transaction again, record nothing new, and
+a statement trigger rejects every update, delete, or truncate of
+`audit_entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
+Sign-in and sign-out are not recorded.
+
+The transaction may wrap others: `Infrastructure.Transaction.run/1` joins the
+transaction already open, and `after_commit/1` defers a job until the
+outermost one commits, or discards it on a rollback. Enrolling and onboarding
+defer their emails this way, so a customer's notice or a user's invitation
+never goes out for a change that the audit log's transaction rolls back.
+
+| Action | Recorded by | Subject |
+| --- | --- | --- |
+| `member_enrolled` | `POST /members` | the member |
+| `points_earned`, `points_redeemed` | `POST /wallets/:id/earn`, `/redeem` | the transaction |
+| `transaction_reversed` | `POST /transactions/:id/reversal` | the reversal |
+| `partner_onboarded` | `POST /operator/partners` | the new partner |
+| `api_key_created`, `api_key_revoked` | `POST /api-keys`, `DELETE /api-keys/:id` | the API key |
+| `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant T as Controller
+  participant D as Domain facade
+  participant A as AuditTrail
+  participant L as Audit, Transaction, EntryStore
+  C->>T: a write, such as POST /wallets/:id/earn
+  T->>A: record_with(conn, :points_earned, change, subject_of)
+  A->>L: record_with(action, {type, id, label}, change, entry_of)
+  L->>L: BEGIN
+  L->>D: change: earn_points(partner_id, attrs, actor)
+  D-->>L: {:ok, transaction}
+  L->>L: INSERT entry ... ON CONFLICT DO NOTHING
+  L->>L: COMMIT, then the deferred jobs
+  L-->>T: {:ok, transaction}
+  T-->>C: 201
+```
+
 Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
 the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
 the transactions whose entries do not sum to zero per currency and the member
@@ -737,7 +801,7 @@ flowchart LR
 Since step 7.7 a partner enrols its customers (D46). `Members.enrol/3` links
 the global member whose email matches, without regard to case, or creates it
 with its wallet, and stores the enrolment, all in one transaction. After the
-commit the customer gets a notice by email naming the partner, unless
+outermost commit (D57) the customer gets a notice by email naming the partner, unless
 `notify: false`, as the seed of fake members passes; a failed notice is only
 logged.
 

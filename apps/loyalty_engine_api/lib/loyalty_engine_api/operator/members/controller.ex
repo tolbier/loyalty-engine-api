@@ -53,7 +53,7 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
-    with {:ok, page, filter} <- Query.page_and_email_filter(conn.query_params),
+    with {:ok, page, filter} <- Query.page_and_filter(conn.query_params, :email),
          {:ok, listing} <- Members.list_all_members(page, filter) do
       Response.send_document(conn, 200, JSON.index(listing, details(listing.entries), filter))
     else

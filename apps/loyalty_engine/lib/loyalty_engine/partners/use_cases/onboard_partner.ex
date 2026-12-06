@@ -2,15 +2,16 @@ defmodule LoyaltyEngine.Partners.UseCases.OnboardPartner do
   @moduledoc """
   Use case that onboards a partner (D51): in one transaction it registers the
   partner, creates its first program in `Ledger`, and, given an email,
-  registers its first partner user in `Identity`; after the commit it invites
-  that user by email unless `invite: false`. Nothing is created when a part
+  registers its first partner user in `Identity`; after the commit of the
+  outermost transaction it invites that user by email unless `invite: false`
+  (D57). Nothing is created when a part
   is rejected. Each part is validated in that order, so the errors are those
   of the first rejected part, named by the field of the onboarding.
   """
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.User
-  alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Partners.Partner
@@ -39,21 +40,22 @@ defmodule LoyaltyEngine.Partners.UseCases.OnboardPartner do
   """
   @spec call(map(), opts()) :: {:ok, onboarded()} | {:error, error()}
   def call(attrs, opts \\ []) when is_map(attrs) do
-    result =
-      Repo.transact(fn ->
-        with {:ok, partner} <- register_partner(attrs),
-             {:ok, program} <- create_program(partner, attrs),
-             {:ok, user} <- register_user(partner, attrs[:user_email]) do
-          {:ok, %{partner: partner, program: program, user: user}}
-        end
-      end)
-
-    with {:ok, %{partner: partner, user: user}} <- result,
-         true <- Keyword.get(opts, :invite, true) and user != nil,
-         do: :ok = Identity.invite_user(user, partner.name)
-
-    result
+    Transaction.run(fn -> onboard(attrs, Keyword.get(opts, :invite, true)) end)
   end
+
+  defp onboard(attrs, invite?) do
+    with {:ok, partner} <- register_partner(attrs),
+         {:ok, program} <- create_program(partner, attrs),
+         {:ok, user} <- register_user(partner, attrs[:user_email]) do
+      if invite?, do: invite_after_commit(user, partner)
+      {:ok, %{partner: partner, program: program, user: user}}
+    end
+  end
+
+  defp invite_after_commit(nil, _partner), do: :ok
+
+  defp invite_after_commit(user, partner),
+    do: Transaction.after_commit(fn -> :ok = Identity.invite_user(user, partner.name) end)
 
   defp register_partner(attrs) do
     with {:error, {:invalid, errors}} <- RegisterPartner.call(%{name: attrs[:name]}),

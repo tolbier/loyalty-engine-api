@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
   import Mox
   import Swoosh.TestAssertions
 
+  alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Ledger.WalletOpenerMock
@@ -91,5 +92,24 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
              {:error, {:invalid, %{name: :invalid_format}}}
 
     assert count("members") == 0
+  end
+
+  test "[RM_7_21] inside a larger transaction, emails the notice only after it commits" do
+    stub_with_adapter(WalletStore)
+    partner = Partners.demo_partner_id()
+
+    assert Transaction.run(fn ->
+             {:ok, _enrolment} = Members.enrol(partner, ada("C-1"))
+             refute_email_sent()
+             {:error, :rolled_back}
+           end) == {:error, :rolled_back}
+
+    assert count("members") == 0
+    refute_email_sent()
+
+    assert {:ok, _enrolment} =
+             Transaction.run(fn -> Members.enrol(partner, ada("C-2", "grace@example.com")) end)
+
+    assert_email_sent(to: {"Ada Lovelace", "grace@example.com"})
   end
 end

@@ -8,6 +8,7 @@ defmodule LoyaltyEngineApi.Users.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.Auth
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
@@ -99,7 +100,16 @@ defmodule LoyaltyEngineApi.Users.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "personalTokens"),
          {:ok, %{token: token, secret: secret}} <-
-           Identity.create_personal_token(conn.assigns.current_user, %{name: attributes["name"]}) do
+           AuditTrail.record_with(
+             conn,
+             :personal_token_created,
+             fn ->
+               Identity.create_personal_token(conn.assigns.current_user, %{
+                 name: attributes["name"]
+               })
+             end,
+             &{:personal_token, &1.token.public_id}
+           ) do
       conn
       |> put_resp_header("location", JSON.token_path(token))
       |> Response.send_document(201, JSON.created_token(token, secret))
@@ -111,11 +121,22 @@ defmodule LoyaltyEngineApi.Users.Controller do
   @spec revoke_token(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def revoke_token(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         :ok <- Identity.revoke_personal_token(conn.assigns.current_user, id) do
+         {:ok, _id} <- revoke_token_audited(conn, id) do
       send_resp(conn, 204, "")
     else
       error -> send_error(conn, error)
     end
+  end
+
+  defp revoke_token_audited(conn, id) do
+    AuditTrail.record_with(
+      conn,
+      :personal_token_revoked,
+      fn ->
+        with :ok <- Identity.revoke_personal_token(conn.assigns.current_user, id), do: {:ok, id}
+      end,
+      &{:personal_token, &1}
+    )
   end
 
   defp send_error(conn, {:error, {:invalid, errors}}) do

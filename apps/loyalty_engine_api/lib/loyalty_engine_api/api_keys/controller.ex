@@ -12,6 +12,7 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   alias LoyaltyEngine.Identity
   alias LoyaltyEngineApi.ApiKeys.JSON
   alias LoyaltyEngineApi.ApiKeys.OpenApi
+  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -81,9 +82,16 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "apiKeys"),
          {:ok, %{api_key: api_key, secret: secret}} <-
-           Identity.create_api_key(conn.assigns.current_user, conn.assigns.partner_id, %{
-             name: attributes["name"]
-           }) do
+           AuditTrail.record_with(
+             conn,
+             :api_key_created,
+             fn ->
+               Identity.create_api_key(conn.assigns.current_user, conn.assigns.partner_id, %{
+                 name: attributes["name"]
+               })
+             end,
+             &{:api_key, &1.api_key.public_id}
+           ) do
       conn
       |> put_resp_header("location", JSON.path(api_key))
       |> Response.send_document(201, JSON.created(api_key, secret))
@@ -96,7 +104,14 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   def revoke(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, api_key} <-
-           Identity.revoke_api_key(conn.assigns.current_user, conn.assigns.partner_id, id) do
+           AuditTrail.record_with(
+             conn,
+             :api_key_revoked,
+             fn ->
+               Identity.revoke_api_key(conn.assigns.current_user, conn.assigns.partner_id, id)
+             end,
+             &{:api_key, &1.public_id}
+           ) do
       Response.send_document(conn, 200, JSON.show(api_key))
     else
       error -> send_error(conn, error)

@@ -3,7 +3,8 @@
 # /api/v1/operator/members/:id, the operator's views of every partner and
 # every member with their balances in every program (D49), searched by email
 # with filter[email] (D54), ReconcileLedger: GET
-# /api/v1/operator/reconciliation (D55), and
+# /api/v1/operator/reconciliation (D55), ListAuditEntries: GET
+# /api/v1/operator/audit-entries, filtered with filter[partner] (D57), and
 # SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
 # partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
 # from top to bottom against the local or requests environment, which
@@ -191,6 +192,42 @@ Cookie: le_session={{session}}
 # Expected: 400 bad_request.
 # @no-cookie-jar
 GET {{baseUrl}}/api/v1/operator/reconciliation?page[size]=1
+Cookie: le_session={{session}}
+
+?? status == 400
+
+### List the audit log
+# Expected: 200, newest first, starting with the setup's enrolment by the API
+# key, for its partner.
+# @name auditEntries
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/audit-entries?page[size]=5
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data[0].attributes.action == member_enrolled
+?? js response.parsedBody.data[0].attributes.actor.type == apiKeys
+?? js response.parsedBody.data[0].attributes.subject.type == members
+
+{{
+  exports.auditPartnerId = response.parsedBody.data[0].attributes.partner.id;
+}}
+
+### List the audit log of one partner
+# Expected: 200 with only that partner's entries, and links that keep the
+# filter.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/audit-entries?filter[partner]={{auditPartnerId}}&page[size]=5
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.every((e) => e.attributes.partner.id === auditPartnerId) == true
+?? js response.parsedBody.links.first includes {{auditPartnerId}}
+
+### List the audit log with an unknown filter
+# Expected: 400 bad_request.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/audit-entries?filter[member]=x
 Cookie: le_session={{session}}
 
 ?? status == 400
