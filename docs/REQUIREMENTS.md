@@ -293,7 +293,7 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.21** Keep an append-only audit log of every write of users and API
   keys, recorded with its change in one transaction, who did what for which
   partner and when, and let operators read it (D57).
-- [ ] **7.22** Require operators to name the partner they act for: a partner
+- [x] **7.22** Require operators to name the partner they act for: a partner
   route without `X-Partner-Id` answers `400` `partner_required` to an
   operator, instead of acting for the demo partner (D52).
 - [x] **7.23** Record each audit entry's details as they were when it

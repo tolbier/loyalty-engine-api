@@ -147,12 +147,25 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
   end
 
-  test "[RM_7_17] an operator manages the demo partner's keys, and a user without roles none",
+  defp json_response(conn, status, media_type) do
+    assert conn.status == status
+    assert_documented(conn)
+    assert get_resp_header(conn, "content-type") == [media_type]
+    Jason.decode!(conn.resp_body)
+  end
+
+  test "[RM_7_22] an operator manages the keys of the partner they name, and a user without roles none",
        %{operator: operator} do
-    assert operator |> bearer() |> create_key() |> json_response(201, @media_type)
+    demo = fn conn -> put_req_header(conn, "x-partner-id", Partners.demo_partner_id()) end
+
+    assert operator |> bearer() |> demo.() |> create_key() |> json_response(201, @media_type)
 
     assert %{"data" => [_key]} =
-             operator |> bearer() |> get(~p"/api/v1/api-keys") |> json_response(200, @media_type)
+             operator
+             |> bearer()
+             |> demo.()
+             |> get(~p"/api/v1/api-keys")
+             |> json_response(200, @media_type)
 
     %{token: nobody} = user_token!("nobody@keys.example", [])
 
@@ -163,12 +176,5 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
       assert %{"errors" => [%{"code" => "partner_user_required"}]} =
                json_response(conn, 403, @media_type)
     end
-  end
-
-  defp json_response(conn, status, media_type) do
-    assert conn.status == status
-    assert_documented(conn)
-    assert get_resp_header(conn, "content-type") == [media_type]
-    Jason.decode!(conn.resp_body)
   end
 end

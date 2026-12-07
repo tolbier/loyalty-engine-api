@@ -176,8 +176,9 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
        in: :header,
        required: false,
        description:
-         "Operators only: the public id of the partner to act for, the demo partner when " <>
-           "absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+         "The public id of the partner to act for: required of operators, who get 400 " <>
+           "partner_required without it. Anyone else gets 403 partner_choice_not_allowed, " <>
+           "and an unknown partner 404.",
        type: :string
      ]}
   end

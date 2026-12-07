@@ -14,6 +14,7 @@ defmodule LoyaltyEngineApi.VersioningTest do
 
     stub_with_adapter(MemberStore)
     stub_with_adapter(WalletStore)
+    stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
 
     :ok
   end

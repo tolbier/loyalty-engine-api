@@ -60,7 +60,8 @@ defmodule LoyaltyEngineApi.ConnCase do
 
   @doc """
   Signs in a new operator with a personal token and returns `conn` with it in
-  `Authorization: Bearer`, so its requests act for the demo partner (D48).
+  `Authorization: Bearer` and the demo partner named in `X-Partner-Id`, so
+  its requests act for the demo partner (D48, D52).
   Use it as `setup :sign_in_operator` after stubbing the user and personal
   token ports with their adapters.
   """
@@ -71,7 +72,12 @@ defmodule LoyaltyEngineApi.ConnCase do
     {:ok, %{secret: secret}} =
       LoyaltyEngine.Identity.create_personal_token(user, %{name: "tests"})
 
-    %{conn: Plug.Conn.put_req_header(conn, "authorization", "Bearer " <> secret)}
+    conn =
+      conn
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> secret)
+      |> Plug.Conn.put_req_header("x-partner-id", LoyaltyEngine.Partners.demo_partner_id())
+
+    %{conn: conn}
   end
 
   setup tags do
