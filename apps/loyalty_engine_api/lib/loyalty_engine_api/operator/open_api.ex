@@ -302,7 +302,8 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "api_key_created",
       "api_key_revoked",
       "personal_token_created",
-      "personal_token_revoked"
+      "personal_token_revoked",
+      "user_invited"
     ]
 
     actor = reference.(["users", "apiKeys"])
@@ -329,12 +330,19 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
                   description: "The partner acted for; null for a user of no partner"
               },
               subject:
-                reference.(["members", "transactions", "partners", "apiKeys", "personalTokens"]),
+                reference.([
+                  "members",
+                  "transactions",
+                  "partners",
+                  "apiKeys",
+                  "personalTokens",
+                  "users"
+                ]),
               details: %Schema{
                 type: :object,
                 additionalProperties: true,
                 description:
-                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency. Empty for entries recorded before step 7.23."
+                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email. Empty for entries recorded before step 7.23."
               }
             })
         )

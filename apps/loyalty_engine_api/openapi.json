@@ -1412,7 +1412,8 @@
                   "api_key_created",
                   "api_key_revoked",
                   "personal_token_created",
-                  "personal_token_revoked"
+                  "personal_token_revoked",
+                  "user_invited"
                 ],
                 "type": "string"
               },
@@ -1444,7 +1445,7 @@
               },
               "details": {
                 "additionalProperties": true,
-                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency. Empty for entries recorded before step 7.23.",
+                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email. Empty for entries recorded before step 7.23.",
                 "type": "object"
               },
               "occurredAt": {
@@ -1484,7 +1485,8 @@
                       "transactions",
                       "partners",
                       "apiKeys",
-                      "personalTokens"
+                      "personalTokens",
+                      "users"
                     ],
                     "type": "string"
                   }
@@ -1744,6 +1746,19 @@
         "title": "Transaction",
         "type": "object"
       },
+      "InvitedUserDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InvitedUser"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "InvitedUserDocument",
+        "type": "object"
+      },
       "PersonalTokenCreation": {
         "properties": {
           "data": {
@@ -1886,6 +1901,88 @@
           "meta"
         ],
         "title": "Readiness",
+        "type": "object"
+      },
+      "InvitedUser": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "roles": {
+                "items": {
+                  "enum": [
+                    "partner_user"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "email",
+              "roles"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "users"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "InvitedUser",
+        "type": "object"
+      },
+      "UserInvitation": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "format": "email",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "users"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "UserInvitation",
         "type": "object"
       },
       "PersonalTokenCollection": {
@@ -5422,6 +5519,148 @@
         "summary": "Reverse a transaction",
         "tags": [
           "Ledger"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "post": {
+        "callbacks": {},
+        "description": "Registers a user of the partner with the email, who is emailed a link to\nsign in, and records the invitation in the audit log.\n",
+        "operationId": "inviteUser",
+        "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInvitation"
+              }
+            }
+          },
+          "description": "A users document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitedUserDocument"
+                }
+              }
+            },
+            "description": "The invited user"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Invite a colleague to the partner",
+        "tags": [
+          "Users"
         ]
       }
     },

@@ -629,7 +629,8 @@ apps/loyalty_engine/lib/loyalty_engine/
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
     use_cases/                # register_partner.ex, fetch_partner.ex,
-                              # list_partners.ex, onboard_partner.ex
+                              # list_partners.ex, onboard_partner.ex,
+                              # invite_user.ex (D59)
     ports/                    # partner_registrar, partner_fetcher,
                               # partner_catalog
     adapters/ecto/            # PartnerStore, implements the three ports
@@ -758,9 +759,10 @@ camelCase.
 
 The transaction may wrap others: `Infrastructure.Transaction.run/1` joins the
 transaction already open, and `after_commit/1` defers a job until the
-outermost one commits, or discards it on a rollback. Enrolling and onboarding
-defer their emails this way, so a customer's notice or a user's invitation
-never goes out for a change that the audit log's transaction rolls back.
+outermost one commits, or discards it on a rollback. Enrolling, onboarding,
+and inviting a colleague defer their emails this way, so a customer's notice
+or a user's invitation never goes out for a change that the audit log's
+transaction rolls back.
 
 | Action | Recorded by | Subject |
 | --- | --- | --- |
@@ -770,6 +772,7 @@ never goes out for a change that the audit log's transaction rolls back.
 | `partner_onboarded` | `POST /operator/partners` | the new partner |
 | `api_key_created`, `api_key_revoked` | `POST /api-keys`, `DELETE /api-keys/:id` | the API key |
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
+| `user_invited` | `POST /users` | the invited user |
 
 ```mermaid
 sequenceDiagram
@@ -924,6 +927,7 @@ requires these credentials or an API key (D48).
 | `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included, without secrets |
 | `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
 | `DELETE /api/v1/api-keys/:id` | `revokeApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with `revokedAt`, or `404` for a key of another partner |
+| `POST /api/v1/users` | `inviteUser` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the invited user of the partner, emailed a link to sign in |
 
 Since step 7.8 a partner's systems send its API keys (D47). A key is a bearer
 token recognized by its `le_live_` prefix: on the partner's routes, the
@@ -935,6 +939,18 @@ acts for the key's partner. On the user's routes, a key answers `403`
 operator's views (D49). A user of no
 partner answers `403` `partner_user_required` on the key routes, and a
 revoked or unknown key `401`.
+
+Since step 7.14 a partner user invites a colleague with `POST /api/v1/users`
+(D59), on the same `partner_users_scoped` routes as the keys, so an API key
+answers `403` `api_key_not_allowed`. `Partners.invite_user/3` checks that the
+inviter is a user of the partner, or an operator acting for it (D52), or
+answers `:not_allowed`, which the API renders as `403`
+`partner_user_required`; in one transaction it registers the colleague as a
+user of the partner through `Identity.register_user/1`, and
+`Transaction.after_commit/1` emails the invitation through
+`Identity.invite_user/2`, as onboarding does. The controller records
+`user_invited` with the invited user's email as its details, and a taken or
+invalid email answers `422` on `/data/attributes/email`.
 
 ```mermaid
 sequenceDiagram
