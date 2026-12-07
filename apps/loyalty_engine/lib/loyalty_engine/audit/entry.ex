@@ -19,7 +19,8 @@ defmodule LoyaltyEngine.Audit.Entry do
     :api_key_created,
     :api_key_revoked,
     :personal_token_created,
-    :personal_token_revoked
+    :personal_token_revoked,
+    :user_invited
   ]
 
   @typedoc "What was done."
@@ -33,12 +34,13 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :api_key_revoked
           | :personal_token_created
           | :personal_token_revoked
+          | :user_invited
 
   @typedoc "Who did it."
   @type actor_type :: :user | :api_key
 
   @typedoc "What it was done on."
-  @type subject_type :: :member | :transaction | :partner | :api_key | :personal_token
+  @type subject_type :: :member | :transaction | :partner | :api_key | :personal_token | :user
 
   @typedoc "What the action changed, as it was then; string keys once read back."
   @type details :: %{optional(atom() | String.t()) => term()}
@@ -66,7 +68,7 @@ defmodule LoyaltyEngine.Audit.Entry do
     field :partner_id, Ecto.UUID
 
     field :subject_type, Ecto.Enum,
-      values: [:member, :transaction, :partner, :api_key, :personal_token]
+      values: [:member, :transaction, :partner, :api_key, :personal_token, :user]
 
     field :subject_id, Ecto.UUID
     field :details, :map, default: %{}

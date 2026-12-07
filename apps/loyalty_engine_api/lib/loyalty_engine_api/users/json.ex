@@ -25,6 +25,10 @@ defmodule LoyaltyEngineApi.Users.JSON do
   def created_token(token, secret),
     do: %{data: update_in(token_resource(token).attributes, &Map.put(&1, :token, secret))}
 
+  @doc "A document with a user invited to a partner, which has no path of its own."
+  @spec invited(User.t()) :: map()
+  def invited(user), do: %{data: Map.delete(user_resource(user), :links)}
+
   @doc "The path of a personal token."
   @spec token_path(UserToken.t()) :: String.t()
   def token_path(token), do: ~p"/api/v1/me/tokens/#{token.public_id}"

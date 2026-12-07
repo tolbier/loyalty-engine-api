@@ -95,6 +95,7 @@ defmodule LoyaltyEngineApi.Router do
     get "/api-keys", ApiKeys.Controller, :index
     post "/api-keys", ApiKeys.Controller, :create
     delete "/api-keys/:id", ApiKeys.Controller, :revoke
+    post "/users", PartnerUsers.Controller, :create
   end
 
   # The local mailbox of the sign-in emails, in development only (D42).

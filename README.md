@@ -188,6 +188,9 @@ curl -i http://localhost:4000/api/v1/sign-in-links \
   -d '{"data":{"type":"signInLinks","attributes":{"email":"ada@example.com"}}}'
 ```
 
+A partner user invites a colleague to the partner with `POST /api/v1/users`,
+who is emailed a link to sign in (D59).
+
 A partner user creates an API key with `POST /api/v1/api-keys`, and the
 partner's systems send it to enrol a customer, which emails them a notice, and
 read their wallets:

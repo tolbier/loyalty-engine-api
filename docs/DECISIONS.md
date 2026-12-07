@@ -2737,3 +2737,29 @@ log append-only, and reads the log without joining other contexts.
 
 - Entries recorded before step 7.23 have empty details.
 - Revoking a personal token reads it first, to record its name.
+
+## D59. Let partner users invite their colleagues
+
+**Context.** Only an operator's onboarding or a release command added users
+to a partner (D45, D51), so a partner could not grow its own staff.
+
+**Decision.**
+
+- `POST /api/v1/users` invites a colleague by email to the partner the
+  caller acts for, on the `partner_users_scoped` routes of the API keys: a
+  user of the partner, or an operator acting for it (D52). An API key, a
+  user of no partner, or one of another partner answers `403`.
+- `Partners.invite_user/3`, beside onboarding, checks the inviter, registers
+  the colleague as a user of the partner, and defers the invitation email to
+  the outermost commit, as onboarding does (D57).
+- The invitation is audited as `user_invited`, whose subject is the user and
+  whose details are their email (D58).
+
+**Reason.** `Partners` already orchestrates `Identity` to onboard a partner,
+and the same rule as the keys keeps one answer to who manages a partner.
+
+**Consequences.**
+
+- The web client must recognize `user_invited` and the `users` subject
+  before it reads an audit log with an invitation.
+- Every invited user has the partner user role; there are no finer roles.

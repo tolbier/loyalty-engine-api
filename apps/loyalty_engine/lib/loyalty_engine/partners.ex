@@ -11,8 +11,10 @@ defmodule LoyaltyEngine.Partners do
     deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Identity, LoyaltyEngine.Ledger],
     exports: [Partner]
 
+  alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Partners.Partner
   alias LoyaltyEngine.Partners.UseCases.FetchPartner
+  alias LoyaltyEngine.Partners.UseCases.InviteUser
   alias LoyaltyEngine.Partners.UseCases.ListPartners
   alias LoyaltyEngine.Partners.UseCases.OnboardPartner
   alias LoyaltyEngine.Partners.UseCases.RegisterPartner
@@ -38,6 +40,14 @@ defmodule LoyaltyEngine.Partners do
   @spec onboard(map(), OnboardPartner.opts()) ::
           {:ok, OnboardPartner.onboarded()} | {:error, OnboardPartner.error()}
   defdelegate onboard(attrs, opts \\ []), to: OnboardPartner, as: :call
+
+  @doc """
+  Invites a colleague with an `:email` to a partner on behalf of a user of the
+  partner or an operator: registers them as a user of the partner and, once
+  committed, emails them an invitation (D59).
+  """
+  @spec invite_user(User.t(), term(), map()) :: {:ok, User.t()} | {:error, InviteUser.error()}
+  defdelegate invite_user(inviter, partner_id, attrs), to: InviteUser, as: :call
 
   @doc "Fetches a partner by public id, or returns `{:error, :not_found}`."
   @spec fetch_partner(term()) :: {:ok, Partner.t()} | {:error, :not_found}

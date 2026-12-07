@@ -219,4 +219,61 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
       struct?: false
     )
   end
+
+  defmodule InvitedUser do
+    @moduledoc "OpenAPI schema of a `users` resource invited to a partner, without a link."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.resource("users",
+          attributes:
+            OpenApiSchema.object(%{
+              email: %Schema{type: :string, format: :email},
+              roles: %Schema{type: :array, items: %Schema{type: :string, enum: ["partner_user"]}}
+            })
+        )
+        | title: "InvitedUser"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule InvitedUserDocument do
+    @moduledoc "OpenAPI schema of a document with a user invited to a partner."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Users.OpenApi
+
+    OpenApiSpex.schema(
+      %{OpenApiSchema.object(%{data: OpenApi.InvitedUser}) | title: "InvitedUserDocument"},
+      struct?: false
+    )
+  end
+
+  defmodule UserInvitation do
+    @moduledoc "OpenAPI schema of a request to invite a colleague to the partner."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.request(
+          "users",
+          OpenApiSchema.object(%{email: %Schema{type: :string, format: :email}})
+        )
+        | title: "UserInvitation"
+      },
+      struct?: false
+    )
+  end
 end

@@ -1,0 +1,92 @@
+# InviteUser: POST /api/v1/users, which invites a colleague to the partner
+# by email, recorded in the audit log (D59).
+# Run with httpyac from top to bottom against the local or requests
+# environment, which sign_in.http describes: it signs in through the
+# development mailbox as partner@example.com, a user of a partner that
+# `mix requests` creates with its REQ program.
+
+### Setup: request a link for the partner user
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "partner@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("partner@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: sign in
+# @name signIn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+  exports.colleague = `colleague-${Date.now()}@example.com`;
+}}
+
+### Invite a colleague to the partner
+# Expected: 201 with the new user of the partner.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "users", "attributes": {"email": "{{colleague}}"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.roles.join() == partner_user
+
+### Read the invitation from the development mailbox
+# Expected: an email to the colleague with a link to sign in.
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+?? status == 200
+
+{{
+  const invitation = response.parsedBody.data.find((e) => e.to.some((to) => to.includes(colleague)));
+  test("the colleague is emailed a link to sign in", () => {
+    if (!/#token=/.test(invitation.text_body)) throw new Error("no sign-in link");
+  });
+}}
+
+### Invite the same colleague again
+# Expected: 422 with code taken on /data/attributes/email.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "users", "attributes": {"email": "{{colleague}}"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == taken
+
+### Invite a colleague with an invalid email
+# Expected: 422 with code invalid_format on /data/attributes/email.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "users", "attributes": {"email": "nope"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_format
