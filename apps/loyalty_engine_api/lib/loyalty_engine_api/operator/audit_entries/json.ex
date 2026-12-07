@@ -2,7 +2,8 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
   @moduledoc """
   Renders the audit log (D57) as JSON:API `auditEntries` resources: the
   action, when it occurred, the actor, a user or an API key with its email or
-  name then, the partner with its name, or `null`, and the subject.
+  name then, the partner with its name, or `null`, the subject, and the
+  details of what it changed, as they were then (D58).
   """
 
   use LoyaltyEngineApi, :verified_routes
@@ -19,6 +20,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
           :partner_id => String.t() | nil,
           :subject_type => atom(),
           :subject_id => String.t(),
+          :details => map(),
           :inserted_at => DateTime.t(),
           optional(atom()) => term()
         }
@@ -53,9 +55,21 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
           label: entry.actor_label
         },
         partner: partner(entry.partner_id, partner_names),
-        subject: %{type: resource_type(entry.subject_type), id: entry.subject_id}
+        subject: %{type: resource_type(entry.subject_type), id: entry.subject_id},
+        details: camelize(entry.details)
       }
     }
+  end
+
+  # Details are stored with snake_case keys and rendered in camelCase (D17).
+  defp camelize(%{} = map),
+    do: Map.new(map, fn {key, value} -> {key |> to_string() |> camel_case(), camelize(value)} end)
+
+  defp camelize(value), do: value
+
+  defp camel_case(key) do
+    [first | rest] = String.split(key, "_")
+    Enum.join([first | Enum.map(rest, &String.capitalize/1)])
   end
 
   defp partner(nil, _names), do: nil

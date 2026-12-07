@@ -1442,6 +1442,11 @@
                 ],
                 "type": "object"
               },
+              "details": {
+                "additionalProperties": true,
+                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency. Empty for entries recorded before step 7.23.",
+                "type": "object"
+              },
               "occurredAt": {
                 "format": "date-time",
                 "type": "string"
@@ -1494,6 +1499,7 @@
             "required": [
               "action",
               "actor",
+              "details",
               "occurredAt",
               "partner",
               "subject"

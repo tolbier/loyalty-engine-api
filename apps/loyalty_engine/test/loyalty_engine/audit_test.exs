@@ -18,29 +18,6 @@ defmodule LoyaltyEngine.AuditTest do
   @partner "00000000-0000-4000-8000-000000000001"
   @transaction "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
 
-  test "[RM_7_21] records who did what, for which partner, with the change it records" do
-    expect(EntryRecorderMock, :insert_entry, fn %Entry{} = entry ->
-      assert %Entry{
-               action: :points_earned,
-               actor_type: :user,
-               actor_id: @user,
-               actor_label: "ada@example.com",
-               partner_id: @partner,
-               subject_type: :transaction,
-               subject_id: @transaction
-             } = entry
-
-      :ok
-    end)
-
-    assert Audit.record_with(
-             :points_earned,
-             {:user, @user, "ada@example.com"},
-             fn -> {:ok, %{id: @transaction}} end,
-             fn result -> {@partner, {:transaction, result.id}} end
-           ) == {:ok, %{id: @transaction}}
-  end
-
   test "[RM_7_21] records nothing for a rejected change, and returns its error" do
     expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
 
@@ -66,5 +43,29 @@ defmodule LoyaltyEngine.AuditTest do
     assert Audit.list_entries(%{number: 0}, %{}) == {:error, :invalid_page}
 
     assert {:ok, %{entries: [], total: 0}} = Audit.list_entries(%{}, %{partner_id: "acme"})
+  end
+
+  test "[RM_7_23] records who did what, for which partner, with its details and the change" do
+    expect(EntryRecorderMock, :insert_entry, fn %Entry{} = entry ->
+      assert %Entry{
+               action: :points_earned,
+               actor_type: :user,
+               actor_id: @user,
+               actor_label: "ada@example.com",
+               partner_id: @partner,
+               subject_type: :transaction,
+               subject_id: @transaction,
+               details: %{amount: 50}
+             } = entry
+
+      :ok
+    end)
+
+    assert Audit.record_with(
+             :points_earned,
+             {:user, @user, "ada@example.com"},
+             fn -> {:ok, %{id: @transaction}} end,
+             fn result -> {@partner, {:transaction, result.id}, %{amount: 50}} end
+           ) == {:ok, %{id: @transaction}}
   end
 end

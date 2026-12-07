@@ -225,4 +225,83 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     body = conn |> get("/api/v1/me") |> json_response(200)
     body["data"]["attributes"]["email"]
   end
+
+  test "[RM_7_23] records each action's details as they were when it occurred",
+       %{conn: conn, grace_conn: grace} do
+    enrolment =
+      resource("members", %{
+        "customerReference" => "C-1",
+        "name" => "Ada",
+        "email" => "ada@example.com"
+      })
+
+    member = grace |> write(:post, "/api/v1/members", enrolment) |> json_response(201)
+    member_id = member["data"]["id"]
+    [wallet] = member["data"]["relationships"]["wallets"]["data"]
+    earn = resource("transactions", %{"currency" => "ACME", "amount" => 50})
+
+    earned =
+      grace
+      |> write(:post, "/api/v1/wallets/#{wallet["id"]}/earn", earn, "details-earn")
+      |> json_response(201)
+
+    reversal = resource("transactions", %{"reason" => "correction"})
+
+    grace
+    |> write(
+      :post,
+      "/api/v1/transactions/#{earned["data"]["id"]}/reversal",
+      reversal,
+      "details-reverse"
+    )
+    |> json_response(201)
+
+    key =
+      grace
+      |> write(:post, "/api/v1/api-keys", resource("apiKeys", %{"name" => "POS"}))
+      |> json_response(201)
+
+    grace |> write(:delete, "/api/v1/api-keys/#{key["data"]["id"]}") |> json_response(200)
+
+    token =
+      grace
+      |> write(:post, "/api/v1/me/tokens", resource("personalTokens", %{"name" => "CLI"}))
+      |> json_response(201)
+
+    assert grace
+           |> write(:delete, "/api/v1/me/tokens/#{token["data"]["id"]}")
+           |> Map.fetch!(:status) ==
+             204
+
+    onboarding =
+      resource("partners", %{
+        "name" => "Globex",
+        "programName" => "Globex Miles",
+        "currency" => "GLOB"
+      })
+
+    conn |> write(:post, "/api/v1/operator/partners", onboarding) |> json_response(201)
+
+    details =
+      conn |> entries() |> Enum.map(&{&1["attributes"]["action"], &1["attributes"]["details"]})
+
+    ada = %{"id" => member_id, "email" => "ada@example.com"}
+    movement = %{"member" => ada, "currency" => "ACME", "program" => "Acme Points"}
+
+    assert details == [
+             {"partner_onboarded",
+              %{"partner" => "Globex", "program" => "Globex Miles", "currency" => "GLOB"}},
+             {"personal_token_revoked", %{"name" => "CLI"}},
+             {"personal_token_created", %{"name" => "CLI"}},
+             {"api_key_revoked", %{"name" => "POS"}},
+             {"api_key_created", %{"name" => "POS"}},
+             {"transaction_reversed",
+              Map.merge(movement, %{
+                "amount" => -50,
+                "reversedTransactionId" => earned["data"]["id"]
+              })},
+             {"points_earned", Map.put(movement, "amount", 50)},
+             {"member_enrolled", %{"member" => ada, "customerReference" => "C-1"}}
+           ]
+  end
 end

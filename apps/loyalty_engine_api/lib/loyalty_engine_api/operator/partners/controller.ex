@@ -76,7 +76,7 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
              conn,
              :partner_onboarded,
              fn -> Partners.onboard(attrs) end,
-             &{:partner, &1.partner.public_id},
+             &{{:partner, &1.partner.public_id}, onboarding_details(&1)},
              & &1.partner.public_id
            ) do
       conn
@@ -156,4 +156,7 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
       member_counts: Members.count_enrolments_by_partners(ids)
     }
   end
+
+  defp onboarding_details(%{partner: partner, program: program}),
+    do: %{partner: partner.name, program: program.name, currency: program.currency}
 end

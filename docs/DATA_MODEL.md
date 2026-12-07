@@ -405,6 +405,7 @@ keeps the actor as it was.
 | `partner_id` | UUID, nullable | The partner acted for; `NULL` for a user of no partner |
 | `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, or `personal_token` |
 | `subject_id` | UUID | The subject's public id |
+| `details` | JSON map, default `{}` | What the action changed, as it was then (D58) |
 | `inserted_at` | UTC timestamp | When the action occurred |
 
 | Rule | Application | Database |

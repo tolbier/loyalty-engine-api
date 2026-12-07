@@ -15,7 +15,8 @@ defmodule LoyaltyEngine.Audit do
   Makes a change and records it in one transaction: when `change` returns
   `{:ok, result}`, it records that an actor, `{:user | :api_key, public_id,
   label}`, did the action for the partner and on the subject,
-  `{type, public_id}`, that `entry_of` takes from the result. A rejected
+  `{type, public_id}`, with the details, that `entry_of` takes from the
+  result (D58). A rejected
   change records nothing. The same action on the same subject for the same
   partner is recorded once.
   """
