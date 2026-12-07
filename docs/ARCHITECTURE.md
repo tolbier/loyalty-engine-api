@@ -386,7 +386,16 @@ sequenceDiagram
 | `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/3` | `201`, `Location`, the reversal, and the member accounts |
 | `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/2` | `200` and the transaction |
 | `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/3`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
+| `GET /api/v1/transactions` | `Ledger.list_partner_transactions/2` (D61) | `200`, a page of the partner's transactions newest first, their member accounts and wallets, `links`, and `meta.total` |
 | `GET /api/v1/programs` | `Ledger.list_programs/2` | `200`, a page of the partner's `programs` with `name` and `currency`, `links`, and `meta.total` |
+
+Since step 7.26 `GET /api/v1/transactions` lists every transaction of the
+partner, a page at a time, newest first by insertion time and then by id
+(D61). `LedgerStore.list_partner_transactions/2` shares the ordering and the
+page with the wallet history, over the partner's transactions, and
+`Transactions.JSON.partner_index/1` includes the member accounts and their
+wallets once each, with the helper the activity uses, so a client reaches
+each transaction's member.
 
 D35 lists how each domain error maps to a status and a code. A missing
 `Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
@@ -575,6 +584,7 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # list_wallets_by_members/2, earn_points/2,
                               # redeem_points/2, reverse_transaction/2,
                               # fetch_transaction/2, list_transactions/3,
+                              # list_partner_transactions/2 (D61),
                               # create_program/2, list_programs/2,
                               # summarize_activity/1;
                               # for the operator (D49):
@@ -605,6 +615,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       transactions/
         fetch_transaction.ex
         list_transactions.ex  # history of a wallet, newest first
+        list_partner_transactions.ex  # of the partner, newest first (D61)
       programs/
         create_program.ex     # with its system accounts
         list_programs.ex      # of one partner

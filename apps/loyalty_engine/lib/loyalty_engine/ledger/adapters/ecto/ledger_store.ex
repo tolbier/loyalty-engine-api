@@ -84,8 +84,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   end
 
   # The partner's transactions with an entry in a member account of the
-  # wallet, newest first; the id breaks ties between transactions of the same
-  # instant.
+  # wallet, newest first.
   @impl true
   @spec list_transactions(Ecto.UUID.t(), Ecto.UUID.t(), Page.t()) ::
           {:ok, Page.result(Transaction.t())} | {:error, :not_found}
@@ -102,17 +101,28 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
                 select: e.transaction_id
             )
 
-      entries =
-        from(t in query,
-          order_by: [desc: t.inserted_at, desc: t.id],
-          limit: ^page.size,
-          offset: ^Page.offset(page)
-        )
-        |> Repo.all()
-        |> Repo.preload(@loaded)
-
-      {:ok, %{entries: entries, total: Repo.aggregate(query, :count)}}
+      {:ok, newest_first_page(query, page)}
     end
+  end
+
+  @impl true
+  @spec list_partner_transactions(Ecto.UUID.t(), Page.t()) :: {:ok, Page.result(Transaction.t())}
+  def list_partner_transactions(partner_id, page),
+    do: {:ok, partner_id |> of_partner() |> newest_first_page(page)}
+
+  # A page of the transactions, newest first; the id breaks ties between
+  # transactions of the same instant, so the pages are stable.
+  defp newest_first_page(query, page) do
+    entries =
+      from(t in query,
+        order_by: [desc: t.inserted_at, desc: t.id],
+        limit: ^page.size,
+        offset: ^Page.offset(page)
+      )
+      |> Repo.all()
+      |> Repo.preload(@loaded)
+
+    %{entries: entries, total: Repo.aggregate(query, :count)}
   end
 
   # An earn takes points from the issuance account and a redemption gives them

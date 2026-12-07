@@ -1,0 +1,43 @@
+# ListPartnerTransactions: GET /api/v1/transactions, every transaction of the
+# partner, newest first (step 7.26).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: later
+# requests read the responses of earlier ones by name, and the ?? lines check
+# each response. Choose the local or prod environment (requests/README.md).
+
+### Setup: create a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"customerReference": "c-{{$guid}}", "name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+
+@walletId = {{createMember.data.relationships.wallets.data[0].id}}
+
+### Setup: earn 100 points
+# @name earn
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+Idempotency-Key: partner-history-earn-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 100}}}
+
+### List the partner's transactions a transaction at a time
+# Expected: 200 with the earn just made, newest first, its member account and
+# wallet included, a next link, and meta.total.
+GET {{baseUrl}}/api/v1/transactions?page[size]=1
+Authorization: Bearer {{apiKey}}
+
+?? status == 200
+?? js response.parsedBody.data[0].id == {{earn.data.id}}
+?? js response.parsedBody.included.some(r => r.type === "wallets") == true
+
+### List the partner's transactions with an invalid page
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/v1/transactions?page[number]=0
+Authorization: Bearer {{apiKey}}
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request

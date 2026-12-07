@@ -87,6 +87,7 @@ The local server listens on `http://localhost:4000`, started with
 | `ledger/movements/` | `ReverseTransaction` | `POST /api/v1/transactions/:id/reversal` |
 | `ledger/transactions/` | `FetchTransaction` | `GET /api/v1/transactions/:id` |
 | `ledger/transactions/` | `ListTransactions` | `GET /api/v1/wallets/:wallet_id/transactions` |
+| `ledger/transactions/` | `ListPartnerTransactions` | `GET /api/v1/transactions` |
 
 Three use cases have no file. `OpenWallet` runs inside `EnrolMember`,
 `ListWalletsByMembers` loads the wallets of a members page, and

@@ -569,4 +569,34 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert %{program: %{partner_id: ^other}, earned: 0, redeemed: 0} = totals["GLOB"]
     assert Map.has_key?(totals, "DEMO")
   end
+
+  describe "list_partner_transactions/2" do
+    test "[RM_7_26] lists every transaction of the partner newest first, a page at a time", ctx do
+      {:ok, earn} = LedgerStore.earn(@partner, request(ctx))
+      {:ok, redeem} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
+      {:ok, reversal} = LedgerStore.reverse(@partner, reversal_request(redeem))
+      {:ok, page} = Page.new(%{number: 1, size: 2})
+
+      assert {:ok, %{entries: [first, second], total: 3}} =
+               LedgerStore.list_partner_transactions(@partner, page)
+
+      assert [first.id, second.id] == [reversal.id, redeem.id]
+      assert %Transaction{entries: [%Entry{account: %{program: %{}, wallet: _}} | _]} = first
+
+      {:ok, page} = Page.new(%{number: 2, size: 2})
+
+      assert {:ok, %{entries: [last], total: 3}} =
+               LedgerStore.list_partner_transactions(@partner, page)
+
+      assert last.id == earn.id
+    end
+
+    test "[RM_7_26] leaves out the transactions of other partners", ctx do
+      other = insert_partner!("Transactions Globex")
+      {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
+      {:ok, page} = Page.new(%{})
+
+      assert LedgerStore.list_partner_transactions(other, page) == {:ok, %{entries: [], total: 0}}
+    end
+  end
 end
