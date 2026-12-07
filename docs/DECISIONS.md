@@ -2766,3 +2766,24 @@ and the same rule as the keys keeps one answer to who manages a partner.
 - Since step 7.24 `GET /api/v1/users` lists the partner's users to the same
   callers, without pages, as the API keys are, since a partner's staff is
   small; `Identity` reads them through the `UserDirectory` port.
+
+## D60. Require operators to name the partner they act for
+
+**Context.** An operator who sent no `X-Partner-Id` acted for the demo
+partner (D52), so a missing choice silently read or wrote another partner's
+data.
+
+**Decision.** `PartnerScope` answers `400` `partner_required` to an operator
+without `X-Partner-Id` on every partner route, the API keys' and the
+partner users' included. Partner users and API keys still act for their own
+partner without it, and a user of no partner and no role still acts for the
+demo partner.
+
+**Reason.** An operator acts for many partners, so the API cannot guess one;
+refusing is safer than acting for the wrong partner.
+
+**Consequences.**
+
+- The web client's Partner section at `/partner`, which acted for the demo
+  partner for an operator, must stop offering it to operators (web step 6.9).
+- `ConnCase.sign_in_operator/1` names the demo partner in `X-Partner-Id`.

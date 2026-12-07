@@ -413,15 +413,16 @@ sequenceDiagram
   C->>A: request with a session cookie, a personal token, or an API key
   A-->>C: 401 without valid credentials, 403 for a cookie write without X-CSRF-Token
   A->>S: current_user or current_api_key
-  S-->>C: 403 X-Partner-Id from anyone but an operator, 404 an unknown partner
-  S->>T: partner_id: the key's or the user's partner, the operator's choice, or the demo partner; actor
+  S-->>C: 400 an operator without X-Partner-Id, 403 it from anyone else, 404 an unknown partner
+  S->>T: partner_id: the key's or the user's partner, or the operator's choice; actor
   T->>L: operation(partner_id, ..., actor)
   L-->>T: only the partner's programs and their accounts
 ```
 
 - **Who acts.** An API key and a partner user act for their partner. Since
-  step 7.17 an operator acts for the partner of the `X-Partner-Id` header, or
-  for the demo partner without it (D52); anyone else who sends it gets `403`
+  step 7.17 an operator acts for the partner of the `X-Partner-Id` header,
+  and since step 7.22 gets `400` `partner_required` without it, instead of
+  acting for the demo partner (D52, D60); anyone else who sends it gets `403`
   `partner_choice_not_allowed`, and an unknown partner `404`
   `partner_not_found`. A user of no partner and no role acts for the demo
   partner. The operator's own views see every partner (D49).

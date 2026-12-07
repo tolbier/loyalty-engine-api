@@ -81,25 +81,6 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     )
   end
 
-  test "[RM_7_17] an operator earns for the partner they choose, recorded as the actor", ctx do
-    assert ctx.operator_conn |> earn(ctx.wallet_id, "op-demo") |> json_response(422)
-
-    body =
-      ctx.operator_conn
-      |> acting_for(ctx.acme)
-      |> earn(ctx.wallet_id, "op-acme")
-      |> json_response(201)
-
-    operator_id = ctx.operator.public_id
-
-    assert %{
-             "relationships" => %{
-               "actor" => %{"data" => %{"type" => "users", "id" => ^operator_id}}
-             }
-           } =
-             body["data"]
-  end
-
   test "[RM_7_17] a partner user and an API key act for their own partner, recorded as the actor",
        ctx do
     grace_id = ctx.grace.public_id
@@ -157,5 +138,49 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     assert length(listed["data"]) == 2
 
     assert ctx.key_conn |> get(~p"/api/v1/api-keys") |> json_response(403)
+  end
+
+  test "[RM_7_22] an operator must name the partner they act for", ctx do
+    for request <- [
+          &get(&1, ~p"/api/v1/programs"),
+          &get(&1, ~p"/api/v1/api-keys"),
+          &get(&1, ~p"/api/v1/users"),
+          &earn(&1, ctx.wallet_id, "no-partner"),
+          &create_key/1
+        ] do
+      assert %{"errors" => [%{"code" => "partner_required"}]} =
+               ctx.operator_conn |> request.() |> json_response(400)
+    end
+
+    assert %{"data" => [%{"attributes" => %{"currency" => "ACME"}}]} =
+             ctx.operator_conn
+             |> acting_for(ctx.acme)
+             |> get(~p"/api/v1/programs")
+             |> json_response(200)
+
+    assert %{"data" => [_program]} =
+             ctx.grace_conn |> get(~p"/api/v1/programs") |> json_response(200)
+  end
+
+  test "[RM_7_22] an operator earns only for the partner they name, recorded as the actor", ctx do
+    assert ctx.operator_conn
+           |> acting_for(Partners.demo_partner_id())
+           |> earn(ctx.wallet_id, "op-demo")
+           |> json_response(422)
+
+    body =
+      ctx.operator_conn
+      |> acting_for(ctx.acme)
+      |> earn(ctx.wallet_id, "op-acme")
+      |> json_response(201)
+
+    operator_id = ctx.operator.public_id
+
+    assert %{
+             "relationships" => %{
+               "actor" => %{"data" => %{"type" => "users", "id" => ^operator_id}}
+             }
+           } =
+             body["data"]
   end
 end

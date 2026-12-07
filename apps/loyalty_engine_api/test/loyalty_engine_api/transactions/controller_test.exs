@@ -294,10 +294,10 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
 
   test "[RM_7_3] rejects an amount above the business limit, storing nothing",
        %{conn: conn, wallet_id: wallet_id} do
-    conn = earn(conn, wallet_id, %{"amount" => 2 ** 63})
+    rejected = earn(conn, wallet_id, %{"amount" => 2 ** 63})
 
     assert [%{"code" => "too_large", "source" => %{"pointer" => "/data/attributes/amount"}}] =
-             json_response(conn, 422, @media_type)["errors"]
+             json_response(rejected, 422, @media_type)["errors"]
 
     assert json_response(
              get(conn, "/api/v1/wallets/#{wallet_id}/transactions"),

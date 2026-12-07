@@ -2941,7 +2941,7 @@
         "operationId": "getActivity",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3033,7 +3033,7 @@
         "operationId": "listApiKeys",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3123,7 +3123,7 @@
         "operationId": "createApiKey",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3265,7 +3265,7 @@
         "operationId": "revokeApiKey",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3711,7 +3711,7 @@
         "operationId": "listMembers",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3819,7 +3819,7 @@
         "operationId": "enrolMember",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -3970,7 +3970,7 @@
         "operationId": "fetchMember",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -4070,7 +4070,7 @@
         "operationId": "listWallets",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -4930,7 +4930,7 @@
         "operationId": "listPrograms",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5284,7 +5284,7 @@
         "operationId": "fetchTransaction",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5385,7 +5385,7 @@
         "operationId": "reverseTransaction",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5545,7 +5545,7 @@
         "operationId": "listPartnerUsers",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5635,7 +5635,7 @@
         "operationId": "inviteUser",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5776,7 +5776,7 @@
         "operationId": "fetchWallet",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5877,7 +5877,7 @@
         "operationId": "earnPoints",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6037,7 +6037,7 @@
         "operationId": "redeemPoints",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6196,7 +6196,7 @@
         "operationId": "listTransactions",
         "parameters": [
           {
-            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,

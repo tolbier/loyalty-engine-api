@@ -24,7 +24,7 @@ wallet's transaction history, list the partner's programs, and summarize its
 activity for a dashboard. Every ledger
 operation acts for one partner: a signed-in partner user's, an API key's, which
 a partner user creates and revokes for the partner's systems (D47), or, for
-operators, the partner named by `X-Partner-Id` or the demo partner (D52). Each
+operators, the partner they must name in `X-Partner-Id` (D52, D60). Each
 transaction and API key records who acted. Operators also see every partner
 and every member with their balances across programs at `/api/v1/operator/*`
 (D49), onboard a partner with its first program and user, who is invited by

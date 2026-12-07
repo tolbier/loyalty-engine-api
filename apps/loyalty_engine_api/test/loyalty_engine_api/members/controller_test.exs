@@ -348,14 +348,14 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   test "[RM_7_7] POST /api/v1/members enrols a new member with its wallet, without accounts", %{
     conn: conn
   } do
-    conn =
+    created =
       post_member(conn, %{
         "customerReference" => "C-1",
         "name" => "Ada Lovelace",
         "email" => "ada@example.com"
       })
 
-    assert %{"data" => data} = json_response(conn, 201, @media_type)
+    assert %{"data" => data} = json_response(created, 201, @media_type)
     assert %{"type" => "members", "id" => id} = data
 
     assert data["attributes"] == %{
@@ -366,7 +366,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
     assert data["links"] == %{"self" => "/api/v1/members/#{id}"}
 
-    assert get_resp_header(conn, "location") == ["/api/v1/members/#{id}"]
+    assert get_resp_header(created, "location") == ["/api/v1/members/#{id}"]
     assert {:ok, _uuid} = Ecto.UUID.cast(id)
 
     wallets_conn = get(conn, ~p"/api/v1/members/#{id}/wallets")
@@ -381,7 +381,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
              }
            }
 
-    assert json_response(conn, 201, @media_type)["included"] == [
+    assert json_response(created, 201, @media_type)["included"] == [
              %{
                "type" => "wallets",
                "id" => wallet_id,
