@@ -243,4 +243,22 @@ defmodule LoyaltyEngine.IdentityTest do
                {operator.public_id, user.public_id}
     end
   end
+
+  test "[RM_7_24] lists a partner's users for its users and operators only" do
+    partner = LoyaltyEngine.SqlConstraints.insert_partner!("Users Inc")
+    other = LoyaltyEngine.SqlConstraints.insert_partner!("Others Inc")
+    {:ok, ada} = Identity.register_user(%{email: "ada@users.example", partner_id: partner})
+    {:ok, lin} = Identity.register_user(%{email: "lin@users.example", partner_id: partner})
+    {:ok, kim} = Identity.register_user(%{email: "kim@others.example", partner_id: other})
+    {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+    {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+
+    for viewer <- [ada, operator] do
+      assert Identity.list_partner_users(viewer, partner) == {:ok, [ada, lin]}
+    end
+
+    for viewer <- [kim, nobody] do
+      assert Identity.list_partner_users(viewer, partner) == {:error, :not_allowed}
+    end
+  end
 end

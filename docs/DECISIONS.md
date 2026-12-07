@@ -2763,3 +2763,6 @@ and the same rule as the keys keeps one answer to who manages a partner.
 - The web client must recognize `user_invited` and the `users` subject
   before it reads an audit log with an invitation.
 - Every invited user has the partner user role; there are no finer roles.
+- Since step 7.24 `GET /api/v1/users` lists the partner's users to the same
+  callers, without pages, as the API keys are, since a partner's staff is
+  small; `Identity` reads them through the `UserDirectory` port.

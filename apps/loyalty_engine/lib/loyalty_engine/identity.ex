@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.UseCases.Authenticate
   alias LoyaltyEngine.Identity.UseCases.AuthenticateApiKey
   alias LoyaltyEngine.Identity.UseCases.InviteUser
+  alias LoyaltyEngine.Identity.UseCases.ListPartnerUsers
   alias LoyaltyEngine.Identity.UseCases.ManageApiKeys
   alias LoyaltyEngine.Identity.UseCases.ManagePersonalTokens
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
@@ -80,6 +81,13 @@ defmodule LoyaltyEngine.Identity do
   @doc "Lists a user's personal tokens, oldest first, without their secrets."
   @spec list_personal_tokens(User.t()) :: [UserToken.t()]
   defdelegate list_personal_tokens(user), to: ManagePersonalTokens, as: :list
+
+  @doc """
+  The users of a partner, oldest first, to one of them or to an operator;
+  `:not_allowed` to anyone else (D59).
+  """
+  @spec list_partner_users(User.t(), Ecto.UUID.t()) :: {:ok, [User.t()]} | {:error, :not_allowed}
+  defdelegate list_partner_users(viewer, partner_id), to: ListPartnerUsers, as: :call
 
   @doc "Revokes one of a user's personal tokens by public id."
   @spec revoke_personal_token(User.t(), term()) :: :ok | {:error, :not_found}

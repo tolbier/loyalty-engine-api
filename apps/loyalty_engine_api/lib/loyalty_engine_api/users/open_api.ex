@@ -221,7 +221,7 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
   end
 
   defmodule InvitedUser do
-    @moduledoc "OpenAPI schema of a `users` resource invited to a partner, without a link."
+    @moduledoc "OpenAPI schema of a `users` resource of a partner, without a link."
 
     require OpenApiSpex
 
@@ -253,6 +253,24 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
 
     OpenApiSpex.schema(
       %{OpenApiSchema.object(%{data: OpenApi.InvitedUser}) | title: "InvitedUserDocument"},
+      struct?: false
+    )
+  end
+
+  defmodule PartnerUserCollection do
+    @moduledoc "OpenAPI schema of a document with the users of a partner."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Users.OpenApi
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.object(%{data: %Schema{type: :array, items: OpenApi.InvitedUser}})
+        | title: "PartnerUserCollection"
+      },
       struct?: false
     )
   end

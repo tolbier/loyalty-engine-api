@@ -1,5 +1,6 @@
-# InviteUser: POST /api/v1/users, which invites a colleague to the partner
-# by email, recorded in the audit log (D59).
+# The partner's users: POST /api/v1/users, which invites a colleague to the
+# partner by email, recorded in the audit log, and GET /api/v1/users, which
+# lists them (D59).
 # Run with httpyac from top to bottom against the local or requests
 # environment, which sign_in.http describes: it signs in through the
 # development mailbox as partner@example.com, a user of a partner that
@@ -90,3 +91,19 @@ X-CSRF-Token: {{signIn.meta.csrfToken}}
 
 ?? status == 422
 ?? js response.parsedBody.errors[0].code == invalid_format
+
+### List the partner's users
+# Expected: 200 with the partner's users, oldest first, the colleague last.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/users
+Cookie: le_session={{session}}
+
+?? status == 200
+
+{{
+  const emails = response.parsedBody.data.map((user) => user.attributes.email);
+  test("the partner's users end with the invited colleague", () => {
+    if (emails[emails.length - 1] !== colleague) throw new Error(emails.join());
+  });
+}}
+

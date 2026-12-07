@@ -1746,6 +1746,22 @@
         "title": "Transaction",
         "type": "object"
       },
+      "PartnerUserCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/InvitedUser"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PartnerUserCollection",
+        "type": "object"
+      },
       "InvitedUserDocument": {
         "additionalProperties": false,
         "properties": {
@@ -5523,6 +5539,96 @@
       }
     },
     "/api/v1/users": {
+      "get": {
+        "callbacks": {},
+        "description": "Every user of the partner, oldest first, with their email and roles.",
+        "operationId": "listPartnerUsers",
+        "parameters": [
+          {
+            "description": "Operators only: the public id of the partner to act for, the demo partner when absent. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerUserCollection"
+                }
+              }
+            },
+            "description": "The partner's users"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the partner's users",
+        "tags": [
+          "Users"
+        ]
+      },
       "post": {
         "callbacks": {},
         "description": "Registers a user of the partner with the email, who is emailed a link to\nsign in, and records the invitation in the audit log.\n",

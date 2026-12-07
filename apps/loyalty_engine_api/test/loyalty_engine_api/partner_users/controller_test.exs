@@ -140,4 +140,30 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     assert get_resp_header(conn, "content-type") == [@media_type]
     Jason.decode!(conn.resp_body)
   end
+
+  test "[RM_7_24] lists the partner's users, oldest first, to its users and operators",
+       %{ada: ada, operator: operator, acme: acme, globex: globex} do
+    {:ok, _lin} = Identity.register_user(%{email: "lin@acme.com", partner_id: acme.public_id})
+    {:ok, _kim} = Identity.register_user(%{email: "kim@globex.com", partner_id: globex.public_id})
+
+    emails = fn conn ->
+      for user <- document(conn, 200)["data"], do: user["attributes"]["email"]
+    end
+
+    assert ada |> bearer() |> get(~p"/api/v1/users") |> emails.() == [
+             "ada@acme.com",
+             "lin@acme.com"
+           ]
+
+    assert operator
+           |> bearer()
+           |> put_req_header("x-partner-id", globex.public_id)
+           |> get(~p"/api/v1/users")
+           |> emails.() == ["kim@globex.com"]
+
+    nobody = user_token!("nobody@example.com", [])
+
+    assert %{"errors" => [%{"code" => "partner_user_required"}]} =
+             nobody |> bearer() |> get(~p"/api/v1/users") |> document(403)
+  end
 end
