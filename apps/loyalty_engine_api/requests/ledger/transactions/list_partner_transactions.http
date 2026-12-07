@@ -1,5 +1,5 @@
 # ListPartnerTransactions: GET /api/v1/transactions, every transaction of the
-# partner, newest first (step 7.26).
+# partner, newest first (step 7.26), with their members (step 7.27).
 # Run with httpyac, in VS Code or from a terminal, from top to bottom: later
 # requests read the responses of earlier ones by name, and the ?? lines check
 # each response. Choose the local or prod environment (requests/README.md).
@@ -25,14 +25,16 @@ Idempotency-Key: partner-history-earn-{{walletId}}
 {"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 100}}}
 
 ### List the partner's transactions a transaction at a time
-# Expected: 200 with the earn just made, newest first, its member account and
-# wallet included, a next link, and meta.total.
+# Expected: 200 with the earn just made, newest first, its member account,
+# wallet, and member, with their customer reference, included, a next link,
+# and meta.total.
 GET {{baseUrl}}/api/v1/transactions?page[size]=1
 Authorization: Bearer {{apiKey}}
 
 ?? status == 200
 ?? js response.parsedBody.data[0].id == {{earn.data.id}}
 ?? js response.parsedBody.included.some(r => r.type === "wallets") == true
+?? js response.parsedBody.included.find(r => r.type === "members").attributes.customerReference == {{createMember.data.attributes.customerReference}}
 
 ### List the partner's transactions with an invalid page
 # Expected: 400 with code bad_request.

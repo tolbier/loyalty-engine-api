@@ -309,7 +309,7 @@ separate sign-in of each client planned in step 6.1.
   first, with `GET /api/v1/transactions`, for its users, its API keys, and
   an operator acting for it, each with its kind, points, and member, ordered
   by date and then by id so the pages are stable.
-- [ ] **7.27** Include in `GET /api/v1/transactions` each transaction's
+- [x] **7.27** Include in `GET /api/v1/transactions` each transaction's
   member as the partner enrolled them, with their customer reference and
   name, so a client can name the member without another request.
 

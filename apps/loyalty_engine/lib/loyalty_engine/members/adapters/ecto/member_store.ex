@@ -84,6 +84,18 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
+  @spec list_enrolments_of(Ecto.UUID.t(), [Ecto.UUID.t()]) :: [Enrolment.t()]
+  def list_enrolments_of(partner_id, member_ids) do
+    Repo.all(
+      from e in of_partner(partner_id),
+        join: m in assoc(e, :member),
+        where: m.public_id in ^member_ids,
+        order_by: e.id,
+        preload: [member: m]
+    )
+  end
+
+  @impl true
   @spec list_members(Page.t(), MemberCatalog.filter()) :: Page.result(Member.t())
   def list_members(page, filter) do
     members = filtered(filter)

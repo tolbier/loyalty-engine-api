@@ -66,10 +66,10 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
           total: non_neg_integer(),
           page: Pagination.page()
         }) :: map()
-  def partner_index(%{entries: transactions, total: total, page: page}) do
+  def partner_index(%{entries: transactions, total: total, page: page}, members \\ []) do
     %{
       data: Enum.map(transactions, &resource/1),
-      included: included_with_wallets(transactions),
+      included: Enum.uniq_by(included_with_wallets(transactions) ++ members, &{&1.type, &1.id}),
       links: Pagination.links(~p"/api/v1/transactions", page, total),
       meta: Pagination.meta(total)
     }
@@ -84,6 +84,11 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
     (transactions |> Enum.flat_map(&included/1) |> Enum.uniq_by(& &1.id)) ++
       Enum.map(wallets(transactions), &Wallets.JSON.resource/1)
   end
+
+  @doc "The public ids of the members whose accounts the transactions touch."
+  @spec member_ids([transaction()]) :: [String.t()]
+  def member_ids(transactions),
+    do: transactions |> wallets() |> Enum.map(& &1.member_id) |> Enum.uniq()
 
   defp wallets(transactions) do
     accounts =

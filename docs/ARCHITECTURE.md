@@ -386,7 +386,7 @@ sequenceDiagram
 | `POST /api/v1/transactions/:id/reversal` | `Ledger.reverse_transaction/3` | `201`, `Location`, the reversal, and the member accounts |
 | `GET /api/v1/transactions/:id` | `Ledger.fetch_transaction/2` | `200` and the transaction |
 | `GET /api/v1/wallets/:id/transactions` | `Ledger.list_transactions/3`; `404` for an unknown wallet | `200`, a page of transactions newest first, their member accounts, `links`, and `meta.total` |
-| `GET /api/v1/transactions` | `Ledger.list_partner_transactions/2` (D61) | `200`, a page of the partner's transactions newest first, their member accounts and wallets, `links`, and `meta.total` |
+| `GET /api/v1/transactions` | `Ledger.list_partner_transactions/2` (D61) | `200`, a page of the partner's transactions newest first, their member accounts, wallets, and `members`, `links`, and `meta.total` |
 | `GET /api/v1/programs` | `Ledger.list_programs/2` | `200`, a page of the partner's `programs` with `name` and `currency`, `links`, and `meta.total` |
 
 Since step 7.26 `GET /api/v1/transactions` lists every transaction of the
@@ -396,6 +396,16 @@ page with the wallet history, over the partner's transactions, and
 `Transactions.JSON.partner_index/1` includes the member accounts and their
 wallets once each, with the helper the activity uses, so a client reaches
 each transaction's member.
+
+Since step 7.27 the page also includes those members as the partner enrolled
+them, as `members` resources the same as `GET /api/v1/members` renders, with
+their customer reference, name, and email, and their wallets in the partner.
+The controller takes the members' public ids from the wallets with
+`Transactions.JSON.member_ids/1`, reads their enrolments with
+`Members.list_members_by_ids/2`, through `MemberDirectory.list_enrolments_of/2`,
+which reads only the partner's enrolments, and their wallets with
+`Ledger.list_wallets_by_members/2`; `Members.JSON.included_members/2` renders
+them, and the included resources appear once each.
 
 D35 lists how each domain error maps to a status and a code. A missing
 `Idempotency-Key` gets `400` `idempotency_key_missing`, and an invalid one
