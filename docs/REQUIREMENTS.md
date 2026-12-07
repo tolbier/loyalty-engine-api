@@ -302,6 +302,9 @@ separate sign-in of each client planned in step 6.1.
   partner and first program of an onboarding (D57).
 - [x] **7.24** List the users of a partner, with `GET /api/v1/users`, for
   its users and for an operator acting for it (D59).
+- [ ] **7.25** Filter the operator's members by partner, with
+  `filter[partner]` on `GET /api/v1/operator/members`, alone or with
+  `filter[email]`, keeping both in the pagination links.
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
