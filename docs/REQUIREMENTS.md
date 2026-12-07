@@ -300,6 +300,8 @@ separate sign-in of each client planned in step 6.1.
   occurred: the member, amount, currency, and program of a movement, the
   member of an enrolment, the name of an API key or personal token, and the
   partner and first program of an onboarding (D57).
+- [ ] **7.24** List the users of a partner, with `GET /api/v1/users`, for
+  its users and for an operator acting for it (D59).
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
