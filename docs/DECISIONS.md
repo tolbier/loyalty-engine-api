@@ -2818,3 +2818,8 @@ request per row to show its member.
 - The activity keeps its 10 latest transactions for the dashboards that
   still read them.
 - Filters, such as by kind or member, can be added to this collection later.
+- Since step 7.27 the page also includes each transaction's member as the
+  partner enrolled them, a `members` resource the same as `GET
+  /api/v1/members` renders, so a client names the member by their customer
+  reference and name without a request per row. Only the requesting partner's
+  enrolments are read, so another partner's references never leak.

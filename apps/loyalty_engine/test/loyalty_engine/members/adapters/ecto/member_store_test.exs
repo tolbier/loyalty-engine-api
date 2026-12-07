@@ -196,6 +196,18 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert MemberStore.fetch_enrolment(partner, enrolment.member.public_id) == {:ok, enrolment}
     end
 
+    test "[RM_7_27] lists the partner's enrolments of some members, leaving out the others" do
+      partner = insert_partner!("Directory Acme")
+      ada = enrol!(partner, "A-1", "ada@directory.example")
+      grace = enrol!(partner, "A-2", "grace@directory.example")
+      other = enrol!(insert_partner!("Directory Globex"), "G-1", "linus@directory.example")
+
+      ids = [ada.member.public_id, other.member.public_id, Ecto.UUID.generate()]
+      assert MemberStore.list_enrolments_of(partner, ids) == [ada]
+      assert MemberStore.list_enrolments_of(partner, []) == []
+      refute grace in MemberStore.list_enrolments_of(partner, ids)
+    end
+
     test "[RM_7_7] returns not found for a member of another partner or an unknown member" do
       enrolment = enrol!(insert_partner!("Acme Store"), "C-1", "ada@example.com")
 

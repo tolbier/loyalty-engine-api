@@ -22,4 +22,12 @@ defmodule LoyaltyEngine.Members.Ports.MemberDirectory do
   """
   @callback fetch_enrolment(partner_id :: Ecto.UUID.t(), member_id :: Ecto.UUID.t()) ::
               {:ok, Enrolment.t()} | {:error, :not_found}
+
+  @doc """
+  Returns the partner's enrolments of the members with the public ids, with
+  their members, in the order of enrolment; members the partner did not enrol
+  are left out.
+  """
+  @callback list_enrolments_of(partner_id :: Ecto.UUID.t(), member_ids :: [Ecto.UUID.t()]) ::
+              [Enrolment.t()]
 end

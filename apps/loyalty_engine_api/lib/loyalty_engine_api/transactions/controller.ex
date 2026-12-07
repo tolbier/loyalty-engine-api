@@ -17,6 +17,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
   alias LoyaltyEngineApi.JsonApi.Response
+  alias LoyaltyEngineApi.Members.JSON, as: MemberJSON
   alias LoyaltyEngineApi.Transactions.JSON
   alias LoyaltyEngineApi.Transactions.OpenApi
   alias LoyaltyEngineApi.Transactions.Params
@@ -104,7 +105,8 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     summary: "List the partner's transactions",
     description:
       "Every transaction of the partner, newest first, with the member accounts " <>
-        "they touch and those accounts' wallets, which lead to their members.",
+        "they touch, those accounts' wallets, and their members as the partner " <>
+        "enrolled them, with their customer reference and name.",
     parameters: [OpenApiSchema.partner_parameter() | OpenApiSchema.page_parameters()],
     security: OpenApiSchema.security(),
     responses:
@@ -171,10 +173,21 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   def partner_index(conn, _params) do
     with {:ok, page} <- Query.page(conn.query_params),
          {:ok, listing} <- Ledger.list_partner_transactions(conn.assigns.partner_id, page) do
-      Response.send_document(conn, 200, JSON.partner_index(listing))
+      Response.send_document(conn, 200, JSON.partner_index(listing, members(conn, listing)))
     else
       error -> send_error(conn, error)
     end
+  end
+
+  # The members the transactions lead to, as the partner enrolled them (D50).
+  defp members(conn, %{entries: transactions}) do
+    partner_id = conn.assigns.partner_id
+    member_ids = JSON.member_ids(transactions)
+
+    MemberJSON.included_members(
+      Members.list_members_by_ids(partner_id, member_ids),
+      Ledger.list_wallets_by_members(partner_id, member_ids)
+    )
   end
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()

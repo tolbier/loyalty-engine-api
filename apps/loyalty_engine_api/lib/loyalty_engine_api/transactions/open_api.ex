@@ -89,11 +89,12 @@ defmodule LoyaltyEngineApi.Transactions.OpenApi do
     require OpenApiSpex
 
     alias LoyaltyEngineApi.Accounts.OpenApi.Account
+    alias LoyaltyEngineApi.Members.OpenApi.Member
     alias LoyaltyEngineApi.Wallets.OpenApi.Wallet
     alias OpenApiSpex.Schema
 
     OpenApiSpex.schema(
-      %Schema{title: "PartnerTransactionIncluded", oneOf: [Account, Wallet]},
+      %Schema{title: "PartnerTransactionIncluded", oneOf: [Account, Wallet, Member]},
       struct?: false
     )
   end
@@ -101,7 +102,7 @@ defmodule LoyaltyEngineApi.Transactions.OpenApi do
   defmodule PartnerTransactionCollection do
     @moduledoc """
     OpenAPI schema of a document with a page of the partner's transactions,
-    their member accounts, and those accounts' wallets.
+    their member accounts, those accounts' wallets, and their members.
     """
 
     require OpenApiSpex

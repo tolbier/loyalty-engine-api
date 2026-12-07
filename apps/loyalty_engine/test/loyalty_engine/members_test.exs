@@ -207,4 +207,13 @@ defmodule LoyaltyEngine.MembersTest do
     assert {:ok, %{entries: [], total: 0, page: %{number: 1}}} =
              Members.list_all_members(%{}, %{partner_id: "not-a-uuid"})
   end
+
+  test "[RM_7_27] lists the partner's enrolments of some members, skipping ids that are not UUIDs" do
+    expect(MemberDirectoryMock, :list_enrolments_of, fn @partner_id, [member_id]
+                                                        when member_id == @member.public_id ->
+      [@enrolment]
+    end)
+
+    assert Members.list_members_by_ids(@partner_id, [@member.public_id, "42"]) == [@enrolment]
+  end
 end

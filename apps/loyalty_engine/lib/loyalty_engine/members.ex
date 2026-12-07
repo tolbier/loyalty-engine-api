@@ -54,6 +54,13 @@ defmodule LoyaltyEngine.Members do
   defdelegate fetch_member(partner_id, member_id), to: FetchMember, as: :call
 
   @doc """
+  Lists the partner's enrolments of the members with the public ids, in the
+  order of enrolment, leaving out the members it did not enrol (D50).
+  """
+  @spec list_members_by_ids(partner_id(), [term()]) :: [Enrolment.t()]
+  defdelegate list_members_by_ids(partner_id, member_ids), to: FetchMember, as: :many
+
+  @doc """
   Lists every member one page at a time, across partners, each with all their
   enrolments, for the operator (D49). The page has optional `:number` and
   `:size` values (D18); invalid ones return `{:error, :invalid_page}`. The

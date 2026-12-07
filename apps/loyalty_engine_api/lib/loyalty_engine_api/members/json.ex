@@ -52,6 +52,16 @@ defmodule LoyaltyEngineApi.Members.JSON do
     }
   end
 
+  @doc """
+  The `members` resources of the enrolments, with their wallets and those
+  wallets' accounts, for another document to include.
+  """
+  @spec included_members([member()], wallets_by_member()) :: [map()]
+  def included_members(members, wallets_by_member) do
+    wallets = &Map.get(wallets_by_member, &1.member.public_id, [])
+    Enum.map(members, &resource(&1, wallets.(&1))) ++ included(Enum.flat_map(members, wallets))
+  end
+
   @doc "The path of a member."
   @spec path(String.t()) :: String.t()
   def path(public_id), do: ~p"/api/v1/members/#{public_id}"

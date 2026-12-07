@@ -2782,6 +2782,9 @@
           },
           {
             "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Member"
           }
         ],
         "title": "PartnerTransactionIncluded"
@@ -5366,7 +5369,7 @@
     "/api/v1/transactions": {
       "get": {
         "callbacks": {},
-        "description": "Every transaction of the partner, newest first, with the member accounts they touch and those accounts' wallets, which lead to their members.",
+        "description": "Every transaction of the partner, newest first, with the member accounts they touch, those accounts' wallets, and their members as the partner enrolled them, with their customer reference and name.",
         "operationId": "listPartnerTransactions",
         "parameters": [
           {
