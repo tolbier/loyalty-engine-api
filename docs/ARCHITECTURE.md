@@ -459,7 +459,7 @@ partner-scoped ones.
 | --- | --- | --- |
 | `GET /operator/partners`, `/:id` | `Partners`, `Ledger`, `Members` | `partners` with `memberCount`, programs included |
 | `POST /operator/partners` | `Partners` | `201` with the new `partners` resource, its program included, and `Location` |
-| `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` narrows the list |
+| `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` and `filter[partner]` narrow the list |
 | `GET /operator/audit-entries` | `Audit`, `Partners` | `auditEntries`, newest first: `action`, `occurredAt`, `actor` with its `label`, `partner` with its name, and `subject`; `filter[partner]` narrows the list |
 | `GET /operator/reconciliation` | `Ledger` | one `reconciliations` resource, id `ledger`: `reconciled` and each discrepancy's `kind`, `subject`, `currency`, `expected`, and `actual` |
 | `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
@@ -490,6 +490,11 @@ sequenceDiagram
   escaped, so they match themselves; the total counts only those members, and
   `Pagination.links/4` keeps the filter in every link. An empty text, another
   filter, or another parameter answers `400` (D54).
+- **Filter by partner.** Since step 7.25 `filter[partner]` keeps the members
+  of one partner, alone or with `filter[email]`: `Query.page_and_filter/2`
+  takes the allowed fields, `BrowseMembers` casts the public id, an id that is
+  not a UUID keeping no member, and `MemberStore` narrows the members to those
+  with an enrolment of the partner while preloading all their enrolments.
 - **Platform summary.** `Partners.count_partners/0` and
   `Members.count_members/0` count with one query each, a member once however
   many partners enrolled them. `Ledger.summarize_platform/0` sums every

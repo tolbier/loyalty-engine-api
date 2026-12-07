@@ -275,4 +275,25 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     assert %{entries: [], total: 0} =
              MemberStore.list_members(%Page{number: 1, size: 5}, %{email: "%"})
   end
+
+  test "[RM_7_25] finds the members of a partner, with all their enrolments, and by email too" do
+    acme = insert_partner!("Filter Acme")
+    globex = insert_partner!("Filter Globex")
+    enrol!(acme, "A-1", "ada@filter.example")
+    enrol!(globex, "G-1", "ada@filter.example")
+    enrol!(acme, "A-2", "grace@filter.example")
+    enrol!(globex, "G-2", "linus@filter.example")
+
+    assert %{entries: [first, second], total: 2} =
+             MemberStore.list_members(%Page{number: 1, size: 5}, %{partner_id: acme})
+
+    assert first.email == "ada@filter.example" and length(first.enrolments) == 2
+    assert second.email == "grace@filter.example"
+
+    assert %{entries: [%Member{email: "ada@filter.example"}], total: 1} =
+             MemberStore.list_members(%Page{number: 1, size: 5}, %{
+               partner_id: globex,
+               email: "ADA"
+             })
+  end
 end

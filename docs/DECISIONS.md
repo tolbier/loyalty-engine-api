@@ -2549,8 +2549,8 @@ find one member, an operator had to page through them all.
 
 - **JSON:API filter.** `GET /api/v1/operator/members?filter[email]=text` keeps
   the members whose email contains the text, in any case, and pages them as
-  before. `filter[email]` is the only filter; an empty text, another filter, or
-  another parameter answers `400` `bad_request` (D17).
+  before. An empty text, another filter, or another parameter answers `400`
+  `bad_request` (D17).
 - **Literal text.** The store matches with `ILIKE` and escapes `%`, `_`, and
   `\`, so the text is never a pattern.
 - **Counted and linked.** `meta.total` counts the matching members, and the
@@ -2565,6 +2565,11 @@ a name or a domain. Escaping keeps a search for `_` from matching everything.
 - Without an index for substrings, the search scans the members; a trigram
   index can serve it when the platform grows.
 - The web client's step 6.6 adds a search box to the Operator's members.
+- Since step 7.25 `filter[partner]`, a partner's public id, keeps the members
+  that partner enrolled, each still with all their enrolments, alone or with
+  `filter[email]`; the links keep both. As in the audit log's filter (D57), an
+  id that is not a UUID keeps no member rather than answering `400`, and the
+  web client's step 7.14 opens a partner's members through it.
 
 ## D55. Let operators reconcile the ledger with a read-only GET
 

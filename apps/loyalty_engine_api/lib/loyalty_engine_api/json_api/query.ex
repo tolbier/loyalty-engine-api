@@ -26,34 +26,43 @@ defmodule LoyaltyEngineApi.JsonApi.Query do
   def page(_query), do: {:error, :bad_request}
 
   @doc """
-  Parses the page as `page/1` does and an optional filter on one field, a
-  text that is not blank, such as `filter[email]` (D54): it becomes
+  Parses the page as `page/1` does and optional filters on the given fields,
+  each a text that is not blank, such as `filter[email]` (D54): it becomes
   `%{email: text}`. Any other query parameter or filter is rejected.
   """
-  @spec page_and_filter(map(), atom()) ::
+  @spec page_and_filter(map(), atom() | [atom()]) ::
           {:ok, %{optional(:number | :size) => integer()}, %{optional(atom()) => String.t()}}
           | {:error, :bad_request}
-  def page_and_filter(query, field) do
+  def page_and_filter(query, fields) do
     {filter, rest} = Map.pop(query, "filter", %{})
 
-    with {:ok, filter} <- one_filter(filter, field),
+    with {:ok, filter} <- filters(filter, List.wrap(fields)),
          {:ok, page} <- page(rest),
          do: {:ok, page, filter}
   end
 
-  defp one_filter(filter, _field) when map_size(filter) == 0, do: {:ok, %{}}
+  defp filters(%{} = filter, fields) do
+    names = Map.new(fields, &{Atom.to_string(&1), &1})
 
-  defp one_filter(filter, field) when map_size(filter) == 1 do
-    case Map.fetch(filter, Atom.to_string(field)) do
-      {:ok, value} when is_binary(value) ->
-        if String.trim(value) == "", do: {:error, :bad_request}, else: {:ok, %{field => value}}
-
-      _other ->
-        {:error, :bad_request}
-    end
+    Enum.reduce_while(filter, {:ok, %{}}, fn {name, value}, {:ok, acc} ->
+      case filter_value(names, name, value) do
+        {:ok, field, text} -> {:cont, {:ok, Map.put(acc, field, text)}}
+        :error -> {:halt, {:error, :bad_request}}
+      end
+    end)
   end
 
-  defp one_filter(_filter, _field), do: {:error, :bad_request}
+  defp filters(_filter, _fields), do: {:error, :bad_request}
+
+  # A filter on an allowed field, whose value is a text that is not blank.
+  defp filter_value(names, name, value) when is_binary(value) do
+    with {:ok, field} <- Map.fetch(names, name),
+         false <- String.trim(value) == "",
+         do: {:ok, field, value},
+         else: (_other -> :error)
+  end
+
+  defp filter_value(_names, _name, _value), do: :error
 
   @doc "Accepts only a request without query parameters."
   @spec none(map()) :: :ok | {:error, :bad_request}

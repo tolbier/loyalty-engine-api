@@ -349,6 +349,65 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     end
   end
 
+  describe "GET /api/v1/operator/members?filter[partner]=" do
+    setup :sign_in_operator
+
+    setup %{acme: acme} do
+      {:ok, globex} = Partners.register(%{name: "Globex"})
+
+      {:ok, _program} =
+        Ledger.create_program(globex.public_id, %{name: "Globex", currency: "GLOB"})
+
+      for {partner, reference, email} <- [
+            {acme, "A-2", "ada.byron@example.com"},
+            {acme, "A-3", "grace@example.com"},
+            {globex, "G-1", "ada.king@example.com"}
+          ],
+          do:
+            enrol_member!(
+              %{customer_reference: reference, name: "M", email: email},
+              partner.public_id
+            )
+
+      %{globex: globex}
+    end
+
+    test "[RM_7_25] finds a partner's members, by email too, keeping both filters in the links",
+         %{conn: conn, acme: acme, globex: globex} do
+      assert %{
+               "meta" => %{"total" => 1},
+               "data" => [%{"attributes" => %{"email" => "ada.king@example.com"}}]
+             } =
+               conn
+               |> get(~p"/api/v1/operator/members?filter[partner]=#{globex.public_id}")
+               |> json_response(200, @media_type)
+
+      body =
+        conn
+        |> get(
+          "/api/v1/operator/members?filter[partner]=#{acme.public_id}&filter[email]=BYRON&page[size]=1"
+        )
+        |> json_response(200, @media_type)
+
+      assert %{
+               "meta" => %{"total" => 1},
+               "data" => [%{"attributes" => %{"email" => "ada.byron@example.com"}}]
+             } = body
+
+      assert body["links"]["first"] =~ "filter[email]=BYRON&filter[partner]=#{acme.public_id}&"
+    end
+
+    test "[RM_7_25] finds no member for a partner id that is not a UUID, and rejects an empty one",
+         %{conn: conn} do
+      assert %{"data" => [], "meta" => %{"total" => 0}} =
+               conn
+               |> get(~p"/api/v1/operator/members?filter[partner]=nobody")
+               |> json_response(200, @media_type)
+
+      assert conn |> get("/api/v1/operator/members?filter[partner]=") |> json_response(400)
+    end
+  end
+
   describe "GET /api/v1/operator/reconciliation" do
     test "[RM_7_20] is for operators only", %{conn: conn} = context do
       %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)

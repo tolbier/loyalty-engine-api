@@ -100,12 +100,18 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
     %{entries: entries, total: Repo.aggregate(members, :count)}
   end
 
+  defp filtered(filter), do: Enum.reduce(filter, Member, &narrowed/2)
+
   # The members whose email contains the text, in any case; `%`, `_`, and `\`
   # in it match themselves (D54).
-  defp filtered(%{email: text}),
-    do: from(m in Member, where: ilike(m.email, ^"%#{escape_like(text)}%"))
+  defp narrowed({:email, text}, members),
+    do: from(m in members, where: ilike(m.email, ^"%#{escape_like(text)}%"))
 
-  defp filtered(_filter), do: Member
+  # The members the partner enrolled, each still with all their enrolments.
+  defp narrowed({:partner_id, partner_id}, members),
+    do: from(m in members, where: m.id in subquery(member_ids_of(partner_id)))
+
+  defp member_ids_of(partner_id), do: from(e in of_partner(partner_id), select: e.member_id)
 
   defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
 

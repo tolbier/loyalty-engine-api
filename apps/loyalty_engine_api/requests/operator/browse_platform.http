@@ -2,9 +2,9 @@
 # /api/v1/operator/partners/:id, /api/v1/operator/members, and
 # /api/v1/operator/members/:id, the operator's views of every partner and
 # every member with their balances in every program (D49), searched by email
-# with filter[email] (D54), ReconcileLedger: GET
-# /api/v1/operator/reconciliation (D55), ListAuditEntries: GET
-# /api/v1/operator/audit-entries, filtered with filter[partner] (D57), and
+# with filter[email] and by partner with filter[partner] (D54),
+# ReconcileLedger: GET /api/v1/operator/reconciliation (D55), ListAuditEntries:
+# GET /api/v1/operator/audit-entries, filtered with filter[partner] (D57), and
 # SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
 # partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
 # from top to bottom against the local or requests environment, which
@@ -231,3 +231,23 @@ GET {{baseUrl}}/api/v1/operator/audit-entries?filter[member]=x
 Cookie: le_session={{session}}
 
 ?? status == 400
+
+### Search one partner's members
+# Expected: 200 with the members of the audit log's partner, with every
+# enrolment, and links that keep the filter.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?filter[partner]={{auditPartnerId}}&page[size]=5
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.meta.total > 0
+?? js response.parsedBody.links.first includes {{auditPartnerId}}
+
+### Search the members of a partner id that is not a UUID
+# Expected: 200 with no member.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/members?filter[partner]=nobody
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.meta.total == 0
