@@ -354,6 +354,45 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
   end
 
+  describe "GET /api/v1/transactions" do
+    test "[RM_7_26] lists the partner's transactions newest first, with their accounts and wallets",
+         %{conn: conn, wallet_id: wallet_id} do
+      earn = json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]
+      redeem = json_response(redeem(conn, wallet_id, 30, "d-7"), 201, @media_type)["data"]["id"]
+      path = "/api/v1/transactions"
+
+      document =
+        json_response(get(conn, path <> "?page[number]=1&page[size]=1"), 200, @media_type)
+
+      assert [%{"id" => ^redeem}] = document["data"]
+      assert document["meta"] == %{"total" => 2}
+
+      assert [
+               %{"type" => "accounts", "attributes" => %{"balance" => 70}},
+               %{"type" => "wallets", "id" => ^wallet_id, "relationships" => %{"member" => _}}
+             ] = document["included"]
+
+      assert document["links"] == %{
+               "first" => "#{path}?page[number]=1&page[size]=1",
+               "prev" => nil,
+               "next" => "#{path}?page[number]=2&page[size]=1",
+               "last" => "#{path}?page[number]=2&page[size]=1"
+             }
+
+      assert [%{"id" => ^earn}] =
+               json_response(get(conn, path <> "?page[number]=2&page[size]=1"), 200, @media_type)[
+                 "data"
+               ]
+    end
+
+    for query <- ["page[size]=0", "sort=amount"] do
+      test "[RM_7_26] returns 400 for #{query}", %{conn: conn} do
+        conn = get(conn, "/api/v1/transactions?" <> unquote(query))
+        assert error_codes(conn, 400) == ["bad_request"]
+      end
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)

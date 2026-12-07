@@ -83,6 +83,42 @@ defmodule LoyaltyEngineApi.Transactions.OpenApi do
     )
   end
 
+  defmodule PartnerTransactionIncluded do
+    @moduledoc "OpenAPI schema of a resource included in a page of the partner's transactions."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.Accounts.OpenApi.Account
+    alias LoyaltyEngineApi.Wallets.OpenApi.Wallet
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %Schema{title: "PartnerTransactionIncluded", oneOf: [Account, Wallet]},
+      struct?: false
+    )
+  end
+
+  defmodule PartnerTransactionCollection do
+    @moduledoc """
+    OpenAPI schema of a document with a page of the partner's transactions,
+    their member accounts, and those accounts' wallets.
+    """
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Transactions.OpenApi.PartnerTransactionIncluded
+    alias LoyaltyEngineApi.Transactions.OpenApi.Transaction
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.collection(Transaction, PartnerTransactionIncluded)
+        | title: "PartnerTransactionCollection"
+      },
+      struct?: false
+    )
+  end
+
   defmodule Movement do
     @moduledoc "OpenAPI schema of the request document of an earn or a redemption."
 

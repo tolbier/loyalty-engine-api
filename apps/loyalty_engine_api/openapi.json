@@ -1527,6 +1527,70 @@
         "title": "AuditEntry",
         "type": "object"
       },
+      "PartnerTransactionCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerTransactionIncluded"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "PartnerTransactionCollection",
+        "type": "object"
+      },
       "OperatorMemberDocument": {
         "additionalProperties": false,
         "properties": {
@@ -2710,6 +2774,17 @@
         ],
         "title": "PartnerCollection",
         "type": "object"
+      },
+      "PartnerTransactionIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Account"
+          },
+          {
+            "$ref": "#/components/schemas/Wallet"
+          }
+        ],
+        "title": "PartnerTransactionIncluded"
       },
       "WalletDocument": {
         "additionalProperties": false,
@@ -5285,6 +5360,106 @@
         "summary": "Request a sign-in link",
         "tags": [
           "Sign-in"
+        ]
+      }
+    },
+    "/api/v1/transactions": {
+      "get": {
+        "callbacks": {},
+        "description": "Every transaction of the partner, newest first, with the member accounts they touch and those accounts' wallets, which lead to their members.",
+        "operationId": "listPartnerTransactions",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerTransactionCollection"
+                }
+              }
+            },
+            "description": "A page of transactions, newest first"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the partner's transactions",
+        "tags": [
+          "Ledger"
         ]
       }
     },

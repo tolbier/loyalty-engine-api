@@ -20,8 +20,8 @@ endpoint, the member and wallet endpoints, and the ledger actions: enrol a
 partner's customer, linked to a global member with their wallet, list and fetch
 the partner's members, list a member's wallets, fetch a wallet with its balance
 per program, earn, redeem, and reverse points, fetch a transaction, list a
-wallet's transaction history, list the partner's programs, and summarize its
-activity for a dashboard. Every ledger
+wallet's transaction history and the partner's, list the partner's programs,
+and summarize its activity for a dashboard. Every ledger
 operation acts for one partner: a signed-in partner user's, an API key's, which
 a partner user creates and revokes for the partner's systems (D47), or, for
 operators, the partner they must name in `X-Partner-Id` (D52, D60). Each

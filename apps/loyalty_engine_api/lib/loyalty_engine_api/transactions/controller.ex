@@ -1,7 +1,8 @@
 defmodule LoyaltyEngineApi.Transactions.Controller do
   @moduledoc """
   Ledger endpoints: the actions earn, redeem, and reversal, the transaction
-  they create, and the paginated transaction history of a wallet (D18). Each action requires the `Idempotency-Key` header
+  they create, and the paginated transaction history of a wallet and of the
+  whole partner (D18). Each action requires the `Idempotency-Key` header
   and answers `201` with the transaction and its `Location`, also for a retry
   with the same key and request (D28).
   """
@@ -98,6 +99,25 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
         OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
+  operation(:partner_index,
+    operation_id: "listPartnerTransactions",
+    summary: "List the partner's transactions",
+    description:
+      "Every transaction of the partner, newest first, with the member accounts " <>
+        "they touch and those accounts' wallets, which lead to their members.",
+    parameters: [OpenApiSchema.partner_parameter() | OpenApiSchema.page_parameters()],
+    security: OpenApiSchema.security(),
+    responses:
+      [
+        {200,
+         OpenApiSchema.response(
+           "A page of transactions, newest first",
+           OpenApi.PartnerTransactionCollection
+         )}
+      ] ++
+        OpenApiSchema.errors([400, 401, 403, 406])
+  )
+
   operation(:show,
     operation_id: "fetchTransaction",
     summary: "Fetch a transaction",
@@ -142,6 +162,16 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     with {:ok, page} <- Query.page(conn.query_params),
          {:ok, listing} <- Ledger.list_transactions(conn.assigns.partner_id, wallet_id, page) do
       Response.send_document(conn, 200, JSON.index(listing))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec partner_index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def partner_index(conn, _params) do
+    with {:ok, page} <- Query.page(conn.query_params),
+         {:ok, listing} <- Ledger.list_partner_transactions(conn.assigns.partner_id, page) do
+      Response.send_document(conn, 200, JSON.partner_index(listing))
     else
       error -> send_error(conn, error)
     end

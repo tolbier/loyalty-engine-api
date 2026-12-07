@@ -27,6 +27,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.Programs.ListPrograms
   alias LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger
   alias LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Transactions.ListPartnerTransactions
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions
   alias LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet
   alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets
@@ -45,6 +46,9 @@ defmodule LoyaltyEngine.Ledger do
 
   @typedoc "The transactions of a page, their total number, the page, and the wallet."
   @type transaction_listing :: ListTransactions.listing()
+
+  @typedoc "The transactions of a page of the partner's, their total number, and the page."
+  @type partner_transaction_listing :: ListPartnerTransactions.listing()
 
   @typedoc "The wallets of a page, their total number, and the page."
   @type wallet_listing :: ListWallets.listing()
@@ -122,6 +126,17 @@ defmodule LoyaltyEngine.Ledger do
           {:ok, transaction_listing()} | {:error, :invalid_page | :not_found}
   defdelegate list_transactions(partner_id, wallet_id, page_attrs),
     to: ListTransactions,
+    as: :call
+
+  @doc """
+  Lists every transaction of the partner, newest first, one page at a time,
+  each loaded as in `fetch_transaction/1`. Invalid page values return
+  `{:error, :invalid_page}` (D18).
+  """
+  @spec list_partner_transactions(partner_id(), term()) ::
+          {:ok, partner_transaction_listing()} | {:error, :invalid_page}
+  defdelegate list_partner_transactions(partner_id, page_attrs),
+    to: ListPartnerTransactions,
     as: :call
 
   @doc "The largest amount of one earn or redemption (step 6.16)."

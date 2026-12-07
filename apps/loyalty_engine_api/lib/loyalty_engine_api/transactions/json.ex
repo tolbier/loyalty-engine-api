@@ -11,6 +11,7 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
 
   alias LoyaltyEngineApi.Accounts
   alias LoyaltyEngineApi.JsonApi.Pagination
+  alias LoyaltyEngineApi.Wallets
 
   @typedoc "A transaction with its entries, their accounts, and the reversed transaction loaded."
   @type transaction :: %{
@@ -53,6 +54,49 @@ defmodule LoyaltyEngineApi.Transactions.JSON do
       links: Pagination.links(~p"/api/v1/wallets/#{wallet_id}/transactions", page, total),
       meta: Pagination.meta(total)
     }
+  end
+
+  @doc """
+  A document with a page of the partner's transactions, the member accounts
+  they touch and those accounts' wallets, once each, its pagination links,
+  and the total.
+  """
+  @spec partner_index(%{
+          entries: [transaction()],
+          total: non_neg_integer(),
+          page: Pagination.page()
+        }) :: map()
+  def partner_index(%{entries: transactions, total: total, page: page}) do
+    %{
+      data: Enum.map(transactions, &resource/1),
+      included: included_with_wallets(transactions),
+      links: Pagination.links(~p"/api/v1/transactions", page, total),
+      meta: Pagination.meta(total)
+    }
+  end
+
+  @doc """
+  The member accounts the transactions touch and those accounts' wallets,
+  once each, so a client reaches each transaction's member (D50).
+  """
+  @spec included_with_wallets([transaction()]) :: [map()]
+  def included_with_wallets(transactions) do
+    (transactions |> Enum.flat_map(&included/1) |> Enum.uniq_by(& &1.id)) ++
+      Enum.map(wallets(transactions), &Wallets.JSON.resource/1)
+  end
+
+  defp wallets(transactions) do
+    accounts =
+      for transaction <- transactions,
+          %{account: %{wallet: %{}} = account} <- transaction.entries,
+          uniq: true,
+          do: account
+
+    accounts
+    |> Enum.group_by(& &1.wallet.public_id)
+    |> Enum.map(fn {_id, [%{wallet: wallet} | _] = wallet_accounts} ->
+      %{public_id: wallet.public_id, member_id: wallet.member_id, accounts: wallet_accounts}
+    end)
   end
 
   @doc "The path of a transaction."

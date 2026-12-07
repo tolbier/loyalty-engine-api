@@ -2792,3 +2792,29 @@ refusing is safer than acting for the wrong partner.
 - The web client's Partner section at `/partner`, which acted for the demo
   partner for an operator, must stop offering it to operators (web step 6.9).
 - `ConnCase.sign_in_operator/1` names the demo partner in `X-Partner-Id`.
+
+## D61. List a partner's transactions at the root of the transactions
+
+**Context.** The web client showed only a partner's 10 latest transactions,
+from its activity (D50), and the wallet history reaches one wallet at a
+time, so no client could page through all of a partner's transactions.
+
+**Decision.** `GET /api/v1/transactions`, in the `partner_scoped` pipeline,
+answers a page of the partner's transactions, newest first by insertion time
+and then by id, paginated as D18 decides, without filters. It includes the
+member accounts the transactions touch and those accounts' wallets, once
+each, as the activity does since step 7.16, so each transaction leads to its
+member. `Ledger.list_partner_transactions/2` serves it through the
+`TransactionHistory` port, whose `LedgerStore` shares the ordering and the
+page with the wallet history.
+
+**Reason.** The collection's root path is where JSON:API clients look for
+it, already holds each transaction at `/transactions/:id`, and is scoped by
+the partner as every partner route is. Including the wallets avoids a
+request per row to show its member.
+
+**Consequences.**
+
+- The activity keeps its 10 latest transactions for the dashboards that
+  still read them.
+- Filters, such as by kind or member, can be added to this collection later.

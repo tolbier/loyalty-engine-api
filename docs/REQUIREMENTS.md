@@ -305,7 +305,7 @@ separate sign-in of each client planned in step 6.1.
 - [x] **7.25** Filter the operator's members by partner, with
   `filter[partner]` on `GET /api/v1/operator/members`, alone or with
   `filter[email]`, keeping both in the pagination links.
-- [ ] **7.26** List a partner's transactions, a page at a time, newest
+- [x] **7.26** List a partner's transactions, a page at a time, newest
   first, with `GET /api/v1/transactions`, for its users, its API keys, and
   an operator acting for it, each with its kind, points, and member, ordered
   by date and then by id so the pages are stable.

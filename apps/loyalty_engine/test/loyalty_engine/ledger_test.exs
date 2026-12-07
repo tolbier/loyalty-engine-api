@@ -395,4 +395,18 @@ defmodule LoyaltyEngine.LedgerTest do
 
     assert Ledger.summarize_platform() == totals
   end
+
+  test "[RM_7_26] lists the partner's transactions through the configured store with the page" do
+    expect(TransactionHistoryMock, :list_partner_transactions, fn @partner,
+                                                                  %Page{number: 2, size: 5} ->
+      {:ok, %{entries: [], total: 5}}
+    end)
+
+    assert {:ok, %{entries: [], total: 5, page: %Page{number: 2, size: 5}}} =
+             Ledger.list_partner_transactions(@partner, %{number: 2, size: 5})
+  end
+
+  test "[RM_7_26] rejects an invalid page of the partner's transactions without a lookup" do
+    assert Ledger.list_partner_transactions(@partner, %{number: 0}) == {:error, :invalid_page}
+  end
 end
