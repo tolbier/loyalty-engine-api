@@ -50,4 +50,26 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
     assert {:error, :partner_not_found} =
              UserStore.register(changeset.("grace@example.com", Ecto.UUID.generate()))
   end
+
+  test "[RM_7_24] lists a partner's users, oldest first" do
+    partner = insert_partner!("Users Inc")
+    other = insert_partner!("Others Inc")
+
+    [ada, lin] =
+      for email <- ["ada@users.example", "lin@users.example"] do
+        {:ok, user} =
+          UserStore.register(User.registration_changeset(%{email: email, partner_id: partner}))
+
+        user
+      end
+
+    {:ok, _other} =
+      UserStore.register(
+        User.registration_changeset(%{email: "kim@others.example", partner_id: other})
+      )
+
+    _operator = register!("op@example.com")
+
+    assert UserStore.list_users_by_partner(partner) == [ada, lin]
+  end
 end

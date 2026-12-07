@@ -48,6 +48,7 @@ config :loyalty_engine, LoyaltyEngine.Audit,
 
 config :loyalty_engine, LoyaltyEngine.Identity,
   user_registrar: LoyaltyEngine.Identity.UserRegistrarMock,
+  user_directory: LoyaltyEngine.Identity.UserDirectoryMock,
   sign_in_link_issuer: LoyaltyEngine.Identity.SignInLinkIssuerMock,
   invitation_issuer: LoyaltyEngine.Identity.InvitationIssuerMock,
   session_starter: LoyaltyEngine.Identity.SessionStarterMock,

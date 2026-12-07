@@ -927,6 +927,7 @@ requires these credentials or an API key (D48).
 | `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included, without secrets |
 | `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
 | `DELETE /api/v1/api-keys/:id` | `revokeApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with `revokedAt`, or `404` for a key of another partner |
+| `GET /api/v1/users` | `listPartnerUsers` | A partner user's cookie or personal token | `200`, the partner's users, oldest first |
 | `POST /api/v1/users` | `inviteUser` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the invited user of the partner, emailed a link to sign in |
 
 Since step 7.8 a partner's systems send its API keys (D47). A key is a bearer
@@ -951,6 +952,12 @@ user of the partner through `Identity.register_user/1`, and
 `Identity.invite_user/2`, as onboarding does. The controller records
 `user_invited` with the invited user's email as its details, and a taken or
 invalid email answers `422` on `/data/attributes/email`.
+
+Since step 7.24 `GET /api/v1/users` lists the partner's users, oldest first,
+to the same callers: `Identity.list_partner_users/2` applies the same rule
+and reads them through the `UserDirectory` port, which `UserStore`
+implements. The users are `users` resources with their email and roles,
+without a link, since a partner's user has no endpoint of their own.
 
 ```mermaid
 sequenceDiagram
