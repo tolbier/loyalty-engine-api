@@ -296,6 +296,10 @@ separate sign-in of each client planned in step 6.1.
 - [ ] **7.22** Require operators to name the partner they act for: a partner
   route without `X-Partner-Id` answers `400` `partner_required` to an
   operator, instead of acting for the demo partner (D52).
+- [ ] **7.23** Record each audit entry's details as they were when it
+  occurred: the member, amount, currency, and program of a movement, the
+  member of an enrolment, the name of an API key or personal token, and the
+  partner and first program of an onboarding (D57).
 
 Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
