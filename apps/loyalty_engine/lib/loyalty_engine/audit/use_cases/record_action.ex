@@ -16,13 +16,13 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
   @typedoc "What the action was done on, by public id."
   @type subject :: {Entry.subject_type(), Ecto.UUID.t()}
 
-  @typedoc "The partner acted for, or `nil`, and the subject of a change's result."
-  @type entry_of(result) :: (result -> {Ecto.UUID.t() | nil, subject()})
+  @typedoc "The partner acted for, or `nil`, the subject, and the details of a change's result."
+  @type entry_of(result) :: (result -> {Ecto.UUID.t() | nil, subject(), Entry.details()})
 
   @doc """
   Runs the change in a transaction and, when it succeeds, records the action
-  through the `entry_recorder` with the partner and subject that `entry_of`
-  takes from its result. A rejected change records nothing and returns its
+  through the `entry_recorder` with the partner, subject, and details that
+  `entry_of` takes from its result (D58). A rejected change records nothing and returns its
   error.
   """
   @spec call(Entry.action(), actor(), (-> {:ok, result} | {:error, reason}), entry_of(result)) ::
@@ -31,14 +31,16 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
   def call(action, actor, change, entry_of) do
     Transaction.run(fn ->
       with {:ok, result} <- change.() do
-        {partner_id, subject} = entry_of.(result)
-        :ok = entry_recorder().insert_entry(entry(action, actor, partner_id, subject))
+        {partner_id, subject, details} = entry_of.(result)
+        :ok = entry_recorder().insert_entry(entry(action, actor, partner_id, subject, details))
         {:ok, result}
       end
     end)
   end
 
-  defp entry(action, {actor_type, actor_id, actor_label}, partner_id, {subject_type, subject_id}) do
+  defp entry(action, {actor_type, actor_id, actor_label}, partner_id, subject, details) do
+    {subject_type, subject_id} = subject
+
     %Entry{
       action: action,
       actor_type: actor_type,
@@ -46,7 +48,8 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
       actor_label: actor_label,
       partner_id: partner_id,
       subject_type: subject_type,
-      subject_id: subject_id
+      subject_id: subject_id,
+      details: details
     }
   end
 

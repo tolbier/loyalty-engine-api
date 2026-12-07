@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Audit.Entry do
   @moduledoc """
   An entry of the audit log (D57): an action, who did it, for which partner,
   on which subject, and when. The actor is a user or an API key, with a
-  label, its email or name, as it was then. The partner is `nil` for an
+  label, its email or name, as it was then, and the details name what the
+  action changed, such as a movement's member, amount, and program (D58). The partner is `nil` for an
   action of a user of no partner, such as an operator's personal token.
   Entries are never changed or deleted.
   """
@@ -39,6 +40,9 @@ defmodule LoyaltyEngine.Audit.Entry do
   @typedoc "What it was done on."
   @type subject_type :: :member | :transaction | :partner | :api_key | :personal_token
 
+  @typedoc "What the action changed, as it was then; string keys once read back."
+  @type details :: %{optional(atom() | String.t()) => term()}
+
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
           public_id: Ecto.UUID.t() | nil,
@@ -49,6 +53,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           partner_id: Ecto.UUID.t() | nil,
           subject_type: subject_type() | nil,
           subject_id: Ecto.UUID.t() | nil,
+          details: details(),
           inserted_at: DateTime.t() | nil
         }
 
@@ -64,6 +69,7 @@ defmodule LoyaltyEngine.Audit.Entry do
       values: [:member, :transaction, :partner, :api_key, :personal_token]
 
     field :subject_id, Ecto.UUID
+    field :details, :map, default: %{}
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

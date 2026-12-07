@@ -85,8 +85,15 @@ defmodule LoyaltyEngineApi.Members.Controller do
       conn,
       :member_enrolled,
       fn -> Members.enrol(conn.assigns.partner_id, attrs) end,
-      &{:member, &1.member.public_id}
+      &{{:member, &1.member.public_id}, enrolment_details(&1)}
     )
+  end
+
+  defp enrolment_details(enrolment) do
+    %{
+      member: %{id: enrolment.member.public_id, email: enrolment.member.email},
+      customer_reference: enrolment.customer_reference
+    }
   end
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()

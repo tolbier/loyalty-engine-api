@@ -2711,3 +2711,29 @@ be atomic too, but every use case and store would need the actor.
 - A change made outside the API, such as a Mix task or the remote console,
   is not recorded.
 - `ConnCase` stubs the audit ports with `EntryStore` for every API test.
+
+## D58. Record each audit entry's details as a snapshot
+
+**Context.** An audit entry named its subject only by type and public id
+(D57), so an operator could not see whose points moved, how many, or in
+which program, and a key's name or a member's email may later change.
+
+**Decision.**
+
+- Each entry keeps a `details` JSON map, written with the entry in the same
+  transaction and never updated, like the actor's label.
+- The controller that records the action describes its result: a movement's
+  member (id and email), signed amount, currency, and program name, and the
+  reversed transaction of a reversal; an enrolment's member and customer
+  reference; an API key's or personal token's name; an onboarding's partner,
+  program, and currency.
+- The API renders the details in camelCase as the `details` attribute of
+  `auditEntries`.
+
+**Reason.** A snapshot shows what the action did as it was then, keeps the
+log append-only, and reads the log without joining other contexts.
+
+**Consequences.**
+
+- Entries recorded before step 7.23 have empty details.
+- Revoking a personal token reads it first, to record its name.

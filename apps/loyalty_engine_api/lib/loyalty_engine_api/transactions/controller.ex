@@ -10,6 +10,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Members
   alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -173,7 +174,26 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
 
   # A retried request returns its transaction again, which the log records once.
   defp record_with(conn, action, change),
-    do: AuditTrail.record_with(conn, action, change, &{:transaction, &1.public_id})
+    do: AuditTrail.record_with(conn, action, change, &{{:transaction, &1.public_id}, details(&1)})
+
+  # The movement of the member account: its member, signed amount, and program.
+  defp details(transaction) do
+    %{account: account, amount: amount} = Enum.find(transaction.entries, & &1.account.wallet)
+    {:ok, member} = Members.fetch_any_member(account.wallet.member_id)
+
+    %{
+      member: %{id: member.public_id, email: member.email},
+      amount: amount,
+      currency: account.program.currency,
+      program: account.program.name
+    }
+    |> put_reversed(transaction.reverses)
+  end
+
+  defp put_reversed(details, nil), do: details
+
+  defp put_reversed(details, reversed),
+    do: Map.put(details, :reversed_transaction_id, reversed.public_id)
 
   defp send_created(conn, transaction) do
     conn

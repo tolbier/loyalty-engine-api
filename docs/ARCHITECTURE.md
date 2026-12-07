@@ -746,6 +746,16 @@ a statement trigger rejects every update, delete, or truncate of
 `audit_entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
 Sign-in and sign-out are not recorded.
 
+Since step 7.23 each entry also keeps its details as they were then, in a
+`details` JSON map written with the entry (D58). The controller's `describe`
+function returns the subject and the details from the result: a movement's
+member, signed amount, currency, program, and reversed transaction; an
+enrolment's member and customer reference; a key's or token's name; an
+onboarding's partner and program. The transactions controller reads the
+member through `Members.fetch_any_member/1`, and revoking a personal token
+reads it first to keep its name. `AuditEntries.JSON` renders the details in
+camelCase.
+
 The transaction may wrap others: `Infrastructure.Transaction.run/1` joins the
 transaction already open, and `after_commit/1` defers a job until the
 outermost one commits, or discards it on a rollback. Enrolling and onboarding

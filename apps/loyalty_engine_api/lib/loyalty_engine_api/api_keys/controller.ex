@@ -90,7 +90,7 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
                  name: attributes["name"]
                })
              end,
-             &{:api_key, &1.api_key.public_id}
+             &{{:api_key, &1.api_key.public_id}, %{name: &1.api_key.name}}
            ) do
       conn
       |> put_resp_header("location", JSON.path(api_key))
@@ -110,7 +110,7 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
              fn ->
                Identity.revoke_api_key(conn.assigns.current_user, conn.assigns.partner_id, id)
              end,
-             &{:api_key, &1.public_id}
+             &{{:api_key, &1.public_id}, %{name: &1.name}}
            ) do
       Response.send_document(conn, 200, JSON.show(api_key))
     else

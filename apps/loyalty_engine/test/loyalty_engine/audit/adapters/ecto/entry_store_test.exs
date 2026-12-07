@@ -63,4 +63,11 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
 
     assert_raise Postgrex.Error, ~r/append-only/, fn -> Repo.delete_all(Entry) end
   end
+
+  test "[RM_7_23] keeps an entry's details" do
+    details = %{"member" => %{"email" => "ada@example.com"}, "amount" => 50}
+    :ok = EntryStore.insert_entry(%{entry(:points_earned, @demo) | details: details})
+
+    assert %{entries: [%Entry{details: ^details}]} = EntryStore.list_entries(page(1, 1), %{})
+  end
 end
