@@ -4286,7 +4286,7 @@
     "/api/v1/operator/members": {
       "get": {
         "callbacks": {},
-        "description": "Every member, with their enrolments and their wallets across every program; with `filter[email]`, those whose email contains the text, in any case. The pagination links keep the filter. Operators only.",
+        "description": "Every member, with their enrolments and their wallets across every program; with `filter[email]`, those whose email contains the text, in any case; with `filter[partner]`, those the partner enrolled, alone or with the email. The pagination links keep the filters. Operators only.",
         "operationId": "listAllMembers",
         "parameters": [
           {
@@ -4295,6 +4295,16 @@
             "name": "filter[email]",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A partner's public id",
+            "in": "query",
+            "name": "filter[partner]",
+            "required": false,
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },

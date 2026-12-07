@@ -193,4 +193,18 @@ defmodule LoyaltyEngine.MembersTest do
     assert {:ok, %{entries: [^member], total: 6, page: %{number: 2}}} =
              Members.list_all_members(%{number: 2, size: 5}, %{email: "ADA"})
   end
+
+  test "[RM_7_25] lists the members of a partner, and none for a partner id that is not a UUID" do
+    partner_id = Ecto.UUID.generate()
+
+    expect(MemberCatalogMock, :list_members, fn %{number: 1}, %{partner_id: ^partner_id} ->
+      %{entries: [], total: 0}
+    end)
+
+    assert {:ok, %{entries: [], total: 0}} =
+             Members.list_all_members(%{}, %{partner_id: partner_id})
+
+    assert {:ok, %{entries: [], total: 0, page: %{number: 1}}} =
+             Members.list_all_members(%{}, %{partner_id: "not-a-uuid"})
+  end
 end

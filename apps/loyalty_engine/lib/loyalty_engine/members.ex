@@ -15,7 +15,6 @@ defmodule LoyaltyEngine.Members do
 
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
-  alias LoyaltyEngine.Members.Ports.MemberCatalog
   alias LoyaltyEngine.Members.UseCases.BrowseMembers
   alias LoyaltyEngine.Members.UseCases.EnrolMember
   alias LoyaltyEngine.Members.UseCases.FetchMember
@@ -59,9 +58,10 @@ defmodule LoyaltyEngine.Members do
   enrolments, for the operator (D49). The page has optional `:number` and
   `:size` values (D18); invalid ones return `{:error, :invalid_page}`. The
   filter's optional `:email` keeps the members whose email contains it, in any
-  case (D54).
+  case (D54), and its optional `:partner_id` those the partner of that public
+  id enrolled; one that is not a UUID keeps none.
   """
-  @spec list_all_members(term(), MemberCatalog.filter()) ::
+  @spec list_all_members(term(), BrowseMembers.filter()) ::
           {:ok, BrowseMembers.listing()} | {:error, :invalid_page}
   def list_all_members(page_attrs, filter \\ %{}), do: BrowseMembers.list(page_attrs, filter)
 

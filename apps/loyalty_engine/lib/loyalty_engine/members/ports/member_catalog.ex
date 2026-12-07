@@ -11,8 +11,11 @@ defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @typedoc "Narrows the members: `email`, a text their email contains, in any case (D54)."
-  @type filter :: %{optional(:email) => String.t()}
+  @typedoc """
+  Narrows the members: `email`, a text their email contains, in any case
+  (D54), and `partner_id`, a partner that enrolled them.
+  """
+  @type filter :: %{optional(:email) => String.t(), optional(:partner_id) => Ecto.UUID.t()}
 
   @doc """
   Returns a page of the members the filter keeps, every member with an empty

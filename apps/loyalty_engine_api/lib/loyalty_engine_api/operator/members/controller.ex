@@ -23,11 +23,18 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
     summary: "List every member",
     description:
       "Every member, with their enrolments and their wallets across every program; with " <>
-        "`filter[email]`, those whose email contains the text, in any case. The pagination " <>
-        "links keep the filter. Operators only.",
+        "`filter[email]`, those whose email contains the text, in any case; with " <>
+        "`filter[partner]`, those the partner enrolled, alone or with the email. The " <>
+        "pagination links keep the filters. Operators only.",
     parameters: [
       {:"filter[email]",
-       [in: :query, description: "A part of the member's email, in any case", type: :string]}
+       [in: :query, description: "A part of the member's email, in any case", type: :string]},
+      {:"filter[partner]",
+       [
+         in: :query,
+         description: "A partner's public id",
+         schema: %OpenApiSpex.Schema{type: :string, format: :uuid}
+       ]}
       | OpenApiSchema.page_parameters()
     ],
     security: OpenApiSchema.security(),
@@ -53,8 +60,8 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
-    with {:ok, page, filter} <- Query.page_and_filter(conn.query_params, :email),
-         {:ok, listing} <- Members.list_all_members(page, filter) do
+    with {:ok, page, filter} <- Query.page_and_filter(conn.query_params, [:email, :partner]),
+         {:ok, listing} <- Members.list_all_members(page, member_filter(filter)) do
       Response.send_document(conn, 200, JSON.index(listing, details(listing.entries), filter))
     else
       {:error, reason} -> Response.send_common_error(conn, reason)
@@ -68,6 +75,13 @@ defmodule LoyaltyEngineApi.Operator.Members.Controller do
       Response.send_document(conn, 200, JSON.show(member, details([member])))
     else
       {:error, reason} -> Response.send_common_error(conn, reason)
+    end
+  end
+
+  defp member_filter(filter) do
+    case Map.pop(filter, :partner) do
+      {nil, filter} -> filter
+      {partner_id, filter} -> Map.put(filter, :partner_id, partner_id)
     end
   end
 
