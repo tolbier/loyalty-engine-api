@@ -671,6 +671,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # fingerprint (D30, D31)
     reversal_request.ex       # validated reversal and its fingerprint (D32)
     discrepancy.ex            # what the reconciliation reports (D34)
+    double_entry.ex           # a movement's and a reversal's entries and
+                              # balance changes, pure (D27, D32)
     request_fields.ex         # parse rule, error codes, and fingerprint
     use_cases/                # grouped by capability (D37)
       wallets/
@@ -786,6 +788,10 @@ call to the `PointsMover` port, `earn/2` or `redeem/2`, does the rest in one
 database transaction owned by the `LedgerStore` adapter (D27, D28, D30, D31).
 An earn moves points from the program's issuance account into the member
 account; a redemption, from the member account into the redemption account.
+Those entries, and a reversal's opposite ones, with the member balances they
+change, come from `Ledger.DoubleEntry`, pure functions of the domain, since
+step 8.12; `LedgerStore` finds the accounts, persists the entries, and locks
+the balances it changes.
 
 ```mermaid
 flowchart LR

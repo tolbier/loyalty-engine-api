@@ -10,8 +10,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   request with the same key waits for the first one and then finds it (D28).
   Only a newly inserted transaction gets its entries and changes the member
   balances, in ascending account id: a credit, or a conditional debit that
-  rolls everything back when the balance does not cover it (D27). A reversal
-  records the original's entries with opposite signs (D32). The database
+  rolls everything back when the balance does not cover it (D27). Which
+  entries and balance changes a movement or a reversal makes is the domain's
+  rule, `Ledger.DoubleEntry`; the store only persists and locks them. The database
   checks at commit that the entries sum to zero. Every operation acts for one
   partner and reaches only the programs whose `partner_id` is its public id:
   a transaction belongs to the program of its entries, since a movement and
@@ -35,6 +36,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Account
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerQueries
   alias LoyaltyEngine.Ledger.Discrepancy
+  alias LoyaltyEngine.Ledger.DoubleEntry
   alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.ActivitySummarizer
@@ -64,9 +66,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     Repo.transact(fn ->
       with :ok <- known_reason(request.reason),
            {:ok, original} <- reversible(partner_id, request.transaction_id) do
+        {entries, balance_changes} = DoubleEntry.reversal(original)
+
         original
-        |> reversal_changeset(request)
-        |> record(reversal_balance_changes(original), :reversal)
+        |> reversal_changeset(request, entries)
+        |> record(balance_changes, :reversal)
       end
     end)
   end
@@ -210,8 +214,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     |> Repo.all()
   end
 
-  # An earn moves points from the system account into the member account; a
-  # redemption, from the member account into the system account.
+  # `DoubleEntry` decides the entries and balance changes; the store finds
+  # the accounts, persists them, and locks the balances.
   defp move(partner_id, request, system_kind) do
     Repo.transact(fn ->
       with {:ok, wallet_id} <- movement_wallet_id(request.wallet_id),
@@ -225,9 +229,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   defp record_movement(request, wallet_id, program_id, system_account_id) do
     member_account_id = open_member_account(wallet_id, program_id)
 
+    {entries, balance_changes} =
+      DoubleEntry.movement(request, system_account_id, member_account_id)
+
     request
-    |> movement_changeset(system_account_id, member_account_id)
-    |> record([{member_account_id, member_amount(request)}], :movement)
+    |> movement_changeset(entries)
+    |> record(balance_changes, :movement)
   end
 
   defp movement_wallet_id(public_id) do
@@ -274,9 +281,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     )
   end
 
-  defp movement_changeset(request, system_account_id, member_account_id) do
-    member_amount = member_amount(request)
-
+  defp movement_changeset(request, entries) do
     Transaction.record_changeset(%{
       type: request.type,
       external_reference: request.external_reference,
@@ -284,15 +289,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       request_fingerprint: request.request_fingerprint,
       acted_by_user_id: request.acted_by_user_id,
       acted_by_api_key_id: request.acted_by_api_key_id,
-      entries: [
-        %{account_id: system_account_id, currency: request.currency, amount: -member_amount},
-        %{account_id: member_account_id, currency: request.currency, amount: member_amount}
-      ]
+      entries: entries
     })
   end
-
-  defp member_amount(%MovementRequest{type: :earn, amount: amount}), do: amount
-  defp member_amount(%MovementRequest{type: :redeem, amount: amount}), do: -amount
 
   defp known_reason(code) do
     if Repo.get(ReversalReason, code), do: :ok, else: {:error, :unknown_reason}
@@ -311,7 +310,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     end
   end
 
-  defp reversal_changeset(original, request) do
+  defp reversal_changeset(original, request, entries) do
     Transaction.record_changeset(%{
       type: :reversal,
       reverses_id: original.id,
@@ -321,22 +320,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       request_fingerprint: request.request_fingerprint,
       acted_by_user_id: request.acted_by_user_id,
       acted_by_api_key_id: request.acted_by_api_key_id,
-      entries:
-        Enum.map(original.entries, fn entry ->
-          %{
-            account_id: entry.account_id,
-            currency: entry.account.program.currency,
-            amount: -entry.amount
-          }
-        end)
+      entries: entries
     })
-  end
-
-  # A reversal changes each member balance of the original by the opposite of
-  # its entry; system accounts store no balance.
-  defp reversal_balance_changes(original) do
-    for %{account: %Account{kind: :member}} = entry <- original.entries,
-        do: {entry.account_id, -entry.amount}
   end
 
   # Inserts the transaction, its entries, and the balance changes, each a
