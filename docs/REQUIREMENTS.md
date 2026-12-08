@@ -333,11 +333,12 @@ unauthenticated request is rejected.
   deliveries, checks their signature, answers 2xx or a chosen failure, and
   lists what it received, so the demo shows webhooks arrive without a real
   partner; the endpoint's `demoReceiver` attribute switches it on and off.
-- [ ] **8.6** Publish a partner API reference apart from the internal one:
-  an OpenAPI document with only the operations a partner's API key reaches
-  and the webhooks it receives, with a guide to their events and payload,
-  signature, answer, retries, duplicates, order, and secret; the internal
-  document, with every operation, is no longer public.
+- [x] **8.6** Publish a partner API reference apart from the internal one,
+  at `/api/docs`: an OpenAPI 3.1 document with the health check, only the
+  operations a partner's API key reaches, and the webhooks it receives, with
+  a guide to their events and payload, signature, answer, retries,
+  duplicates, order, and secret; the internal document, with every
+  operation, is served only in development, at `/dev/api/docs`.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
