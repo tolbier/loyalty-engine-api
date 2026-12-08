@@ -1023,7 +1023,7 @@ sequenceDiagram
   `AuthenticateApiKey`, both implemented by `Adapters.Ecto.ApiKeyStore`.
 - **Roles.** `Identity.roles/1` returns `operator` for an operator and
   `partner_user` for a user linked to a partner by `partner_id`, both when
-  both apply; the member role comes from section 8.
+  both apply; the member role comes from section 9.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
@@ -1367,7 +1367,7 @@ flowchart LR
   Key --> Scope
   Scope --> Partner[partner endpoints, scoped to its programs]
   Scope --> Operator[operator endpoints]
-  Scope --> Wallet[member endpoints, section 8]
+  Scope --> Wallet[member endpoints, section 9]
 ```
 
 - One owner controls each transaction. For an operation of a persistence port,

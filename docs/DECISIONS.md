@@ -1101,7 +1101,7 @@ performs them, so step 6.1 defines them first in
   were already spent is rejected, so a member account never becomes negative.
 - An earn or a redemption can carry an optional external reference of the
   partner, separate from the idempotency key.
-- The expiration rule, per earned lot or global, is left to step 9.1, and the
+- The expiration rule, per earned lot or global, is left to step 10.1, and the
   model of section 6 must not prevent expiration per lot.
 
 **Reason.** Deciding the operations first keeps the model driven by the domain
@@ -1388,7 +1388,7 @@ could disagree with its account.
   tests in `Ledger.TablesTest` document and verify them.
 - Tests check deferred triggers with `SET CONSTRAINTS ALL IMMEDIATE`, because
   the sandbox never commits.
-- Settlement accounts in a currency of no points program, in section 10, may
+- Settlement accounts in a currency of no points program, in section 11, may
   need the currency on the account instead of its program.
 - The RM6 review found that a later database transaction could still insert a
   balanced pair of entries into a committed transaction, which the balance
@@ -1540,7 +1540,7 @@ earns and redemptions.
 - Adding a reason is a migration that inserts a row. If section 7 lets
   partners or operators define their own reasons, the catalog gains an owner
   and an API; the existing codes stay valid.
-- Reversing an exchange of section 10, with entries in two member accounts,
+- Reversing an exchange of section 11, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
 - Step 6.18, from the RM6 review, loads the original's entries with their
@@ -1626,7 +1626,7 @@ Public ids let an operator find each discrepancy through the API.
   discrepancy, because each check compares rows of one snapshot.
 - The check scans the whole ledger. When it grows, the reconciliation can be
   limited to transactions since the last clean run, or run on a replica.
-- Section 9 adds scheduled jobs, which can run the reconciliation and alert on
+- Section 10 adds scheduled jobs, which can run the reconciliation and alert on
   discrepancies; section 12 can expose its result as a metric.
 - A correction, if ever needed, would be a separate and explicit operation
   run by an operator after investigating, not part of the check: rebuilding a
@@ -2001,7 +2001,7 @@ session can live in an `HttpOnly` cookie.
   customer reference and the email, and the accounts of its programs. It
   never sees a member's global email, other partners' enrolments, or accounts
   in their programs. Operators see the global identity. Members see their own
-  data from section 8, which decides how they link enrolments made with
+  data from section 9, which decides how they link enrolments made with
   another email.
 - **Versioning.** Resource endpoints move under `/api/v1` (step 7.3). The
   health check stays at `/api/health`, where Fly.io probes it, and
@@ -2196,7 +2196,7 @@ of partners competing for codes.
 customers with its own reference and an email, and that a partner sees only
 what it gave. It left open whether enrolling emails the customer. Until step
 7.7 any caller registered members with a name and an email and saw them all,
-and members have no verified email until members sign in (section 8).
+and members have no verified email until members sign in (section 9).
 
 **Decision.**
 
@@ -2207,7 +2207,7 @@ and members have no verified email until members sign in (section 8).
   enrolments, so each partner gives its own.
 - **Link by email.** An enrolment links the member whose email matches,
   without regard to case, or creates one with its wallet, in the same
-  transaction. Section 8 adds verification when members sign in; until then
+  transaction. Section 9 adds verification when members sign in; until then
   the email given by the first partner identifies the member.
 - **Same routes.** `POST /api/v1/members` enrols, with `customerReference`
   required, and the members' `GET` routes, including their wallets, answer
@@ -2240,7 +2240,7 @@ people why a platform they never used has their email.
 **Consequences.**
 
 - Two partners can link the same person only when they give the same email;
-  section 8 decides how a member links enrolments made with other emails.
+  section 9 decides how a member links enrolments made with other emails.
 - The first partner's email becomes the member's, which no partner sees.
 - Earning on a wallet by its id does not check the enrolment; a partner learns
   wallet ids only from its own members, and step 7.9 requires credentials.
