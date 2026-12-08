@@ -339,10 +339,40 @@ unauthenticated request is rejected.
   a guide to their events and payload, signature, answer, retries,
   duplicates, order, and secret; the internal document, with every
   operation, is served only in development, at `/dev/api/docs`.
+- [ ] **8.7** Create each partner's webhook endpoint, at the demo receiver,
+  when the partner is registered, and backfill the existing partners, so no
+  read inserts one: no movement or `GET` creates it, a partner's own URL
+  cannot be overwritten by a concurrent first read, and only a disabled
+  endpoint skips an event; the tests' demo endpoint seed and the `PUT`'s
+  `201` go away.
+- [ ] **8.8** Serve the demo receiver's deliveries only to the partner's
+  users, API keys, and operators acting for it, under `/api/v1`, instead of
+  to anyone who knows the partner's id; the signed `POST` stays as it is.
+- [ ] **8.9** Keep a delivered event delivered when an overlapping attempt
+  fails after it: read the status under the event's lock and record every
+  attempt without demoting `delivered`.
+- [ ] **8.10** Harden the demo receiver: answer `413` to a body over its
+  limit, and a read error explicitly, instead of crashing, and count
+  arrivals only for a simulated failure with `times`, so its memory stays
+  bounded.
+- [ ] **8.11** Keep Ecto out of the HTTP application, with
+  `Webhooks.put_endpoint` returning field error codes as the ledger's
+  requests do, and answer the documents' common errors, a wrong type and a
+  client-generated id, once in `JsonApi.Response` instead of in each
+  controller.
+- [ ] **8.12** Move the double-entry rules out of `LedgerStore` into the
+  ledger's domain: a movement's signed amounts and a reversal's opposite
+  entries and balance changes, as pure functions with their own tests; the
+  adapter keeps the database transaction and its locks (D27).
+- [ ] **8.13** Remove `latestTransactions` from the partner's activity
+  summary, which no client reads since the web's step 7.15 pages the
+  partner's transactions, with its port call, schema, and tests, and update
+  D50.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
-endpoint and sees and redelivers its failed events.
+endpoint and sees and redelivers its failed events. Only the partner, its keys,
+and its operators read what the demo receiver took, and no read writes.
 
 ### 9. Serve members
 
