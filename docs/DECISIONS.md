@@ -2302,6 +2302,12 @@ exception of D42 a property of the routes, not of each controller.
 - Step 7.9 makes credentials required on the partner's routes, so a key
   becomes the way a partner's systems reach them.
 - The web client manages the keys in its step 5.5.
+- Step 8.17 lets a partner delete a revoked key for good, with
+  `POST /api-keys/:id/archival`, since `DELETE /api-keys/:id` already
+  revokes. The key is archived, not deleted: `transactions.acted_by_api_key_id`
+  references it with `ON DELETE RESTRICT` (D58), so its row stays while no
+  list shows it again. Only a revoked key is archived, so a deletion never
+  stops a system; an active one answers `409` `api_key_active`.
 
 ## D48. Require credentials on every endpoint but health, reference, and sign-in
 

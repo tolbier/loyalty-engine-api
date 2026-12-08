@@ -892,7 +892,7 @@ transaction rolls back.
 | `points_earned`, `points_redeemed` | `POST /wallets/:id/earn`, `/redeem` | the transaction |
 | `transaction_reversed` | `POST /transactions/:id/reversal` | the reversal |
 | `partner_onboarded` | `POST /operator/partners` | the new partner |
-| `api_key_created`, `api_key_revoked` | `POST /api-keys`, `DELETE /api-keys/:id` | the API key |
+| `api_key_created`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `POST /users` | the invited user |
 | `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
@@ -1048,9 +1048,10 @@ requires these credentials or an API key (D48).
 | `GET /api/v1/me/tokens` | `listPersonalTokens` | Cookie or bearer token | `200`, without secrets |
 | `POST /api/v1/me/tokens` | `createPersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `201`, the secret shown once |
 | `DELETE /api/v1/me/tokens/:id` | `revokePersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `204`, or `404` for a token of someone else |
-| `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included, without secrets |
+| `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included and archived ones not, without secrets |
 | `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
 | `DELETE /api/v1/api-keys/:id` | `revokeApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with `revokedAt`, or `404` for a key of another partner |
+| `POST /api/v1/api-keys/:id/archival` | `archiveApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `204`, a revoked key deleted for good, archived; `409` `api_key_active` for a key not yet revoked, `404` for an archived key or another partner's |
 | `GET /api/v1/users` | `listPartnerUsers` | A partner user's cookie or personal token | `200`, the partner's users, oldest first |
 | `POST /api/v1/users` | `inviteUser` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the invited user of the partner, emailed a link to sign in |
 

@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
   @moduledoc """
-  Use case that creates, lists, and revokes the API keys of a partner (D42,
-  D47): its own users and operators, who act for any partner (D52), manage
-  them, and each key records who created and who revoked it. The secret of a
+  Use case that creates, lists, revokes, and archives the API keys of a
+  partner (D42, D47): its own users and operators, who act for any partner
+  (D52), manage them, and each key records who created and who revoked it. The secret of a
   new key is returned only when it is created.
   """
 
@@ -48,6 +48,19 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
     with :ok <- allowed(user, partner_id),
          {:ok, public_id} <- PublicId.cast(public_id) do
       api_key_manager().revoke(partner_id, public_id, DateTime.utc_now(), user.public_id)
+    end
+  end
+
+  @doc """
+  Archives a revoked key of the partner by public id, its deletion for good:
+  no list shows it again, while its transactions still name it.
+  """
+  @spec archive(User.t(), Ecto.UUID.t(), term()) ::
+          {:ok, ApiKey.t()} | {:error, :active | :not_found | not_allowed()}
+  def archive(user, partner_id, public_id) do
+    with :ok <- allowed(user, partner_id),
+         {:ok, public_id} <- PublicId.cast(public_id) do
+      api_key_manager().archive(partner_id, public_id, DateTime.utc_now())
     end
   end
 

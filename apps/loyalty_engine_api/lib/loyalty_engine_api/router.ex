@@ -106,6 +106,7 @@ defmodule LoyaltyEngineApi.Router do
     get "/api-keys", ApiKeys.Controller, :index
     post "/api-keys", ApiKeys.Controller, :create
     delete "/api-keys/:id", ApiKeys.Controller, :revoke
+    post "/api-keys/:id/archival", ApiKeys.Controller, :archive
     get "/users", PartnerUsers.Controller, :index
     post "/users", PartnerUsers.Controller, :create
     get "/webhook-endpoint", WebhookEndpoint.Controller, :show

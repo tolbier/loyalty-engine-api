@@ -6,7 +6,9 @@ defmodule LoyaltyEngine.Identity.ApiKey do
   The secret is shown once, when the key is created.
 
   A key acts as its partner until it is revoked; revoking keeps the key, with
-  its last use, so the partner sees which systems had access.
+  its last use, so the partner sees which systems had access. A revoked key
+  may then be archived, the partner's deletion for good: it leaves every
+  list, while the transactions it moved still name it.
   """
 
   use Ecto.Schema
@@ -22,6 +24,7 @@ defmodule LoyaltyEngine.Identity.ApiKey do
           name: String.t() | nil,
           last_used_at: DateTime.t() | nil,
           revoked_at: DateTime.t() | nil,
+          archived_at: DateTime.t() | nil,
           created_by_user_id: Ecto.UUID.t() | nil,
           revoked_by_user_id: Ecto.UUID.t() | nil,
           inserted_at: DateTime.t() | nil
@@ -46,6 +49,7 @@ defmodule LoyaltyEngine.Identity.ApiKey do
     field :name, :string
     field :last_used_at, :utc_datetime_usec
     field :revoked_at, :utc_datetime_usec
+    field :archived_at, :utc_datetime_usec
     field :created_by_user_id, Ecto.UUID
     field :revoked_by_user_id, Ecto.UUID
 

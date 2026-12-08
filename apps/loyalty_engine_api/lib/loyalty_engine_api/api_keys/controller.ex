@@ -1,7 +1,7 @@
 defmodule LoyaltyEngineApi.ApiKeys.Controller do
   @moduledoc """
   The API keys of the current partner user's partner (D42, D47): list,
-  create, and revoke. Every action runs after `LoyaltyEngineApi.Auth`, which
+  create, revoke, and archive, the deletion for good of a revoked key. Every action runs after `LoyaltyEngineApi.Auth`, which
   admits a user's session or personal token and not an API key. A user of no
   partner answers `403`.
   """
@@ -66,6 +66,23 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
         OpenApiSchema.errors([400, 401, 403, 404, 406])
   )
 
+  operation(:archive,
+    operation_id: "archiveApiKey",
+    summary: "Delete a revoked API key for good",
+    description: """
+    Archives a revoked key: it leaves the list for good, while the transactions
+    it moved still name it. A key not yet revoked answers `409`
+    `api_key_active`; revoke it first.
+    """,
+    parameters: [
+      OpenApiSchema.partner_parameter(),
+      OpenApiSchema.id_parameter(:id, "Public id of the key"),
+      OpenApiSchema.csrf_token_parameter()
+    ],
+    security: OpenApiSchema.security(),
+    responses: [{204, "Archived"}] ++ OpenApiSchema.errors([400, 401, 403, 404, 406, 409])
+  )
+
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do
     with :ok <- Query.none(conn.query_params),
@@ -116,6 +133,29 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     else
       error -> send_error(conn, error)
     end
+  end
+
+  @spec archive(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def archive(conn, %{"id" => id}) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, _api_key} <-
+           AuditTrail.record_with(
+             conn,
+             :api_key_archived,
+             fn ->
+               Identity.archive_api_key(conn.assigns.current_user, conn.assigns.partner_id, id)
+             end,
+             &{{:api_key, &1.public_id}, %{name: &1.name}}
+           ) do
+      send_resp(conn, 204, "")
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  defp send_error(conn, {:error, :active}) do
+    error = Error.new(409, code: "api_key_active", detail: "revoke the key before deleting it")
+    Response.send_errors(conn, 409, [error])
   end
 
   defp send_error(conn, {:error, {:invalid, errors}}) do

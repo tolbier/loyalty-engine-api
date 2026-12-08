@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Audit.Entry do
     :partner_onboarded,
     :api_key_created,
     :api_key_revoked,
+    :api_key_archived,
     :personal_token_created,
     :personal_token_revoked,
     :user_invited,
@@ -35,6 +36,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :partner_onboarded
           | :api_key_created
           | :api_key_revoked
+          | :api_key_archived
           | :personal_token_created
           | :personal_token_revoked
           | :user_invited

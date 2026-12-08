@@ -377,6 +377,10 @@ unauthenticated request is rejected.
   subject `{type, :each_time}` whose id the audit context makes, so the
   controllers no longer make ids to get past its once-per-subject rule;
   `JsonApi.ResourceId` stays only for the demo receiver.
+- [x] **8.17** Let a partner delete a revoked API key for good with
+  `POST /api-keys/:id/archival`, which archives it: it leaves every list,
+  while the transactions it moved still name it, and the audit log records
+  `api_key_archived`.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
