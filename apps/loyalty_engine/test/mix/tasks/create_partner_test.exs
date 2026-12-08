@@ -13,6 +13,8 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
   alias Mix.Tasks.LoyaltyEngine.CreatePartner
 
   setup do
+    # A registered partner gets its webhook endpoint (step 8.7).
+    LoyaltyEngine.DataCase.stub_webhooks()
     stub_with_adapter(PartnerStore)
     stub_with_adapter(ProgramStore)
     stub_with_adapter(UserStore)

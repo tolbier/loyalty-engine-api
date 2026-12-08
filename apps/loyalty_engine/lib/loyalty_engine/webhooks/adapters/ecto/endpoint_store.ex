@@ -16,15 +16,17 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore do
   end
 
   @impl true
-  @spec put_endpoint(Ecto.UUID.t(), Endpoint.attrs(), String.t()) ::
-          {:ok, Endpoint.t(), :created | :updated} | {:error, Ecto.Changeset.t()}
-  def put_endpoint(partner_id, attrs, secret) do
-    case fetch_endpoint(partner_id) do
-      {:ok, endpoint} ->
-        endpoint |> Endpoint.update_changeset(attrs) |> Repo.update() |> tag(:updated)
+  @spec create_endpoint(Ecto.UUID.t(), Endpoint.attrs(), String.t()) ::
+          {:ok, Endpoint.t()} | {:error, Ecto.Changeset.t()}
+  def create_endpoint(partner_id, attrs, secret),
+    do: partner_id |> Endpoint.create_changeset(secret, attrs) |> Repo.insert()
 
-      {:error, :not_found} ->
-        partner_id |> Endpoint.create_changeset(secret, attrs) |> Repo.insert() |> tag(:created)
+  @impl true
+  @spec update_endpoint(Ecto.UUID.t(), Endpoint.attrs()) ::
+          {:ok, Endpoint.t()} | {:error, :not_found | Ecto.Changeset.t()}
+  def update_endpoint(partner_id, attrs) do
+    with {:ok, endpoint} <- fetch_endpoint(partner_id) do
+      endpoint |> Endpoint.update_changeset(attrs) |> Repo.update()
     end
   end
 
@@ -35,7 +37,4 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore do
       {:ok, Repo.update!(Ecto.Changeset.change(endpoint, secret: secret))}
     end
   end
-
-  defp tag({:ok, endpoint}, outcome), do: {:ok, endpoint, outcome}
-  defp tag({:error, changeset}, _outcome), do: {:error, changeset}
 end

@@ -13,9 +13,6 @@ defmodule LoyaltyEngine.DataCase do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias LoyaltyEngine.Infrastructure.Repo
-  alias LoyaltyEngine.Webhooks
-  alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
-  alias LoyaltyEngine.Webhooks.Endpoint
 
   using do
     quote do
@@ -38,32 +35,7 @@ defmodule LoyaltyEngine.DataCase do
   so test bootstraps do not need to know the repository.
   """
   def enable_manual_sandbox do
-    seed_demo_endpoint()
     Sandbox.mode(Repo, :manual)
-  end
-
-  # Every partner gets an endpoint at the demo receiver the first time it is
-  # read (step 8.5). Concurrent tests creating the demo partner's, each in its
-  # own sandbox transaction, would lock each other, so it is committed once
-  # before them and they only read it. Tests that change an endpoint use a
-  # partner of their own.
-  defp seed_demo_endpoint do
-    demo = LoyaltyEngine.Partners.demo_partner_id()
-
-    # Outside any sandbox, so it commits, whatever mode an earlier app's tests
-    # left the sandbox in.
-    Sandbox.unboxed_run(Repo, fn ->
-      with {:error, :not_found} <- EndpointStore.fetch_endpoint(demo) do
-        {:ok, _endpoint, :created} =
-          EndpointStore.put_endpoint(
-            demo,
-            %{url: Webhooks.demo_receiver_url(demo)},
-            Endpoint.generate_secret()
-          )
-      end
-    end)
-
-    :ok
   end
 
   @doc """
@@ -84,11 +56,12 @@ defmodule LoyaltyEngine.DataCase do
 
   @doc """
   Makes every movement notify through the real webhooks adapters (D62), for
-  tests of the API: a partner without an endpoint gets one at the demo
+  tests of the API: a registered partner gets its endpoint at the demo
   receiver, and its movements record events.
   """
   def stub_webhooks do
     LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Bridges.MovementWebhooks)
+    LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Bridges.PartnerWebhooks)
 
     LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore)
 

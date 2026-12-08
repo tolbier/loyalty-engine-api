@@ -41,10 +41,11 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     operation_id: "putWebhookEndpoint",
     summary: "Set the partner's webhook endpoint",
     description: """
-    Creates the endpoint, an `https` URL that receives the partner's events
-    signed with Standard Webhooks, with a new secret that is in this answer
-    only; or updates its URL and whether it is enabled, keeping its secret.
-    `demoReceiver: true` points it at the demo receiver instead of a `url`.
+    Updates the endpoint every partner has from its registration: its URL, an
+    `https` one that receives the partner's events signed with Standard
+    Webhooks, and whether it is enabled, keeping its secret, which only a
+    rotation shows. `demoReceiver: true` points it at the demo receiver
+    instead of a `url`.
     """,
     parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
@@ -52,10 +53,8 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
       {"A webhookEndpoints document", OpenApiSchema.media_type(), OpenApi.EndpointRequest,
        required: true},
     responses:
-      [
-        {201, OpenApiSchema.response("The new endpoint and its secret", OpenApi.SecretDocument)},
-        {200, OpenApiSchema.response("The updated endpoint", OpenApi.EndpointDocument)}
-      ] ++ OpenApiSchema.errors([400, 401, 403, 404, 406, 409, 415, 422])
+      [{200, OpenApiSchema.response("The updated endpoint", OpenApi.EndpointDocument)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406, 409, 415, 422])
   )
 
   operation(:rotate_secret,
@@ -85,19 +84,16 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     with :ok <- Query.none(conn.query_params),
          :ok <- allowed(conn),
          {:ok, attributes} <- Document.attributes(params, "webhookEndpoints"),
-         {:ok, {endpoint, outcome}} <-
+         {:ok, endpoint} <-
            AuditTrail.record_with(
              conn,
              :webhook_endpoint_set,
              fn -> put_endpoint(conn.assigns.partner_id, attributes) end,
-             fn {endpoint, _outcome} ->
+             fn endpoint ->
                {change(:webhook_endpoint), %{url: endpoint.url, enabled: endpoint.enabled}}
              end
            ) do
-      case outcome do
-        :created -> Response.send_document(conn, 201, JSON.with_secret(endpoint))
-        :updated -> Response.send_document(conn, 200, JSON.show(endpoint))
-      end
+      Response.send_document(conn, 200, JSON.show(endpoint))
     else
       error -> send_error(conn, error)
     end
@@ -134,8 +130,8 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
           do: {attribute(key), value}
 
     case Webhooks.put_endpoint(partner_id, attrs) do
-      {:ok, endpoint, outcome} -> {:ok, {endpoint, outcome}}
       {:error, %Ecto.Changeset{} = changeset} -> {:error, {:invalid, changeset}}
+      other -> other
     end
   end
 

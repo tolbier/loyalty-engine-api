@@ -130,7 +130,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
              |> bearer()
              |> demo.()
              |> put_endpoint(%{"url" => @url})
-             |> json_response(201, @media_type)
+             |> json_response(200, @media_type)
 
       key = api_key(token)
 
@@ -153,7 +153,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
   describe "the events" do
     setup %{token: token} = ctx do
-      token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
+      token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(200, @media_type)
       first = earn(ctx, "order-1")
       second = earn(ctx, "order-2")
       %{first: first, second: second}
@@ -249,7 +249,25 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   end
 
   describe "the demo receiver" do
-    test "[RM_8_5] a partner without an endpoint has the demo receiver, enabled, without showing its secret",
+    test "[RM_8_5] rotates the secret, shown once, of the demo receiver's endpoint too",
+         %{token: token, partner: partner} do
+      secrets =
+        for _rotation <- 1..2 do
+          rotated =
+            token
+            |> bearer()
+            |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
+            |> json_response(200, @media_type)
+
+          assert rotated["data"]["attributes"]["demoReceiver"]
+          assert "whsec_" <> _ = rotated["data"]["attributes"]["secret"]
+        end
+
+      assert Enum.uniq(secrets) == secrets
+      assert Enum.count(audit_actions(partner), &(&1 == :webhook_secret_rotated)) == 2
+    end
+
+    test "[RM_8_7] a registered partner has the demo receiver, enabled, without showing its secret",
          %{token: token, partner: partner} do
       shown =
         token |> bearer() |> get(~p"/api/v1/webhook-endpoint") |> json_response(200, @media_type)
@@ -262,15 +280,21 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       refute Map.has_key?(attributes, "secret")
     end
 
-    test "[RM_8_5] a partner user sets its own URL, sees its secret once, and switches back to the demo receiver",
+    test "[RM_8_7] a partner user sets its own URL, which never shows the secret, and switches back to the demo receiver",
          %{token: token, partner: partner} do
-      created =
-        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
+      %{"data" => %{"attributes" => %{"secret" => secret}}} =
+        token
+        |> bearer()
+        |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
+        |> json_response(200, @media_type)
 
-      assert %{"url" => @url, "enabled" => true, "demoReceiver" => false, "secret" => secret} =
-               created["data"]["attributes"]
+      own =
+        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(200, @media_type)
 
-      assert "whsec_" <> _ = secret
+      assert %{"url" => @url, "enabled" => true, "demoReceiver" => false} =
+               own["data"]["attributes"]
+
+      refute Map.has_key?(own["data"]["attributes"], "secret")
 
       updated =
         token
@@ -296,25 +320,8 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
              |> Jason.encode!()
              |> String.contains?(secret)
 
-      assert audit_actions(partner) == List.duplicate(:webhook_endpoint_set, 3)
-    end
-
-    test "[RM_8_5] rotates the secret, shown once, of the demo receiver's endpoint too",
-         %{token: token, partner: partner} do
-      secrets =
-        for _rotation <- 1..2 do
-          rotated =
-            token
-            |> bearer()
-            |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
-            |> json_response(200, @media_type)
-
-          assert rotated["data"]["attributes"]["demoReceiver"]
-          assert "whsec_" <> _ = rotated["data"]["attributes"]["secret"]
-        end
-
-      assert Enum.uniq(secrets) == secrets
-      assert Enum.count(audit_actions(partner), &(&1 == :webhook_secret_rotated)) == 2
+      assert audit_actions(partner) ==
+               List.duplicate(:webhook_endpoint_set, 3) ++ [:webhook_secret_rotated]
     end
   end
 end

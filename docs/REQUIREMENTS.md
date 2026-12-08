@@ -339,7 +339,7 @@ unauthenticated request is rejected.
   a guide to their events and payload, signature, answer, retries,
   duplicates, order, and secret; the internal document, with every
   operation, is served only in development, at `/dev/api/docs`.
-- [ ] **8.7** Create each partner's webhook endpoint, at the demo receiver,
+- [x] **8.7** Create each partner's webhook endpoint, at the demo receiver,
   when the partner is registered, and backfill the existing partners, so no
   read inserts one: no movement or `GET` creates it, a partner's own URL
   cannot be overwritten by a concurrent first read, and only a disabled

@@ -5,5 +5,7 @@ defmodule LoyaltyEngine.Bridges do
   enters a context only through its facade.
   """
 
-  use Boundary, deps: [LoyaltyEngine.Ledger, LoyaltyEngine.Webhooks], exports: []
+  use Boundary,
+    deps: [LoyaltyEngine.Ledger, LoyaltyEngine.Partners, LoyaltyEngine.Webhooks],
+    exports: []
 end

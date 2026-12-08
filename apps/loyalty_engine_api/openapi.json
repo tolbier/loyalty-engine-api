@@ -6160,7 +6160,7 @@
       },
       "put": {
         "callbacks": {},
-        "description": "Creates the endpoint, an `https` URL that receives the partner's events\nsigned with Standard Webhooks, with a new secret that is in this answer\nonly; or updates its URL and whether it is enabled, keeping its secret.\n`demoReceiver: true` points it at the demo receiver instead of a `url`.\n",
+        "description": "Updates the endpoint every partner has from its registration: its URL, an\n`https` one that receives the partner's events signed with Standard\nWebhooks, and whether it is enabled, keeping its secret, which only a\nrotation shows. `demoReceiver: true` points it at the demo receiver\ninstead of a `url`.\n",
         "operationId": "putWebhookEndpoint",
         "parameters": [
           {
@@ -6203,16 +6203,6 @@
               }
             },
             "description": "The updated endpoint"
-          },
-          "201": {
-            "content": {
-              "application/vnd.api+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WebhookEndpointSecretDocument"
-                }
-              }
-            },
-            "description": "The new endpoint and its secret"
           },
           "400": {
             "content": {

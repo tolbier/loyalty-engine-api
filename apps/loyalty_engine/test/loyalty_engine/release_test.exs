@@ -9,6 +9,9 @@ defmodule LoyaltyEngine.ReleaseTest do
   alias LoyaltyEngine.Release
 
   setup do
+    # A registered partner gets its webhook endpoint (step 8.7).
+    LoyaltyEngine.DataCase.stub_webhooks()
+
     for store <- [
           LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
           LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,

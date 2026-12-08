@@ -1,10 +1,10 @@
 defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   @moduledoc """
   Use case that reads, sets, and rotates the secret of a partner's webhook
-  endpoint (D62). A new endpoint and a rotation generate a secret, which the
-  endpoint returned carries, to show once; an update keeps it. A partner
-  without one gets one at the demo receiver, enabled, the first time it is
-  read, so the demo notifies with no setup (step 8.5).
+  endpoint (D62). Every partner gets one at the demo receiver, enabled, when
+  it is registered (step 8.7), so the demo notifies with no setup and no read
+  writes. A new endpoint and a rotation generate a secret, which the endpoint
+  returned by a rotation carries, to show once; an update keeps it.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
@@ -19,33 +19,45 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
           optional(:demo_receiver) => term()
         }
 
-  @doc "The partner's endpoint, with its secret, created at the demo receiver when it has none."
+  @doc """
+  Creates the partner's endpoint at the demo receiver, enabled, with a new
+  secret, when the partner is registered (step 8.7).
+  """
+  @spec create(Ecto.UUID.t()) :: :ok
+  def create(partner_id) do
+    {:ok, _endpoint} =
+      endpoint_registrar().create_endpoint(
+        partner_id,
+        %{url: demo_receiver_url(partner_id)},
+        Endpoint.generate_secret()
+      )
+
+    :ok
+  end
+
+  @doc "The partner's endpoint, which every partner has from its registration."
   @spec fetch(term()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
   def fetch(partner_id) do
     with {:ok, partner_uuid} <- partner(partner_id) do
       case endpoint_registrar().fetch_endpoint(partner_uuid) do
         {:ok, endpoint} -> {:ok, endpoint}
-        {:error, :not_found} -> create_at_demo_receiver(partner_uuid)
+        {:error, :not_found} -> {:error, :partner_not_found}
       end
     end
   end
 
-  # An unknown partner fails the endpoint's foreign key.
-  defp create_at_demo_receiver(partner_id) do
-    case put(partner_id, %{demo_receiver: true}) do
-      {:ok, endpoint, _outcome} -> {:ok, endpoint}
-      {:error, _changeset} -> {:error, :partner_not_found}
-    end
-  end
-
-  @doc "Creates or updates the partner's endpoint."
+  @doc "Updates the partner's endpoint, keeping its secret."
   @spec put(term(), attrs()) ::
-          {:ok, Endpoint.t(), EndpointRegistrar.outcome()}
-          | {:error, :partner_not_found | Ecto.Changeset.t()}
+          {:ok, Endpoint.t()} | {:error, :partner_not_found | Ecto.Changeset.t()}
   def put(partner_id, attrs) do
     with {:ok, partner_uuid} <- partner(partner_id) do
-      attrs = with_demo_receiver(partner_uuid, attrs)
-      endpoint_registrar().put_endpoint(partner_uuid, attrs, Endpoint.generate_secret())
+      case endpoint_registrar().update_endpoint(
+             partner_uuid,
+             with_demo_receiver(partner_uuid, attrs)
+           ) do
+        {:error, :not_found} -> {:error, :partner_not_found}
+        other -> other
+      end
     end
   end
 

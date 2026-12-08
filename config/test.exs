@@ -28,6 +28,7 @@ config :loyalty_engine, LoyaltyEngine.Members,
 
 config :loyalty_engine, LoyaltyEngine.Partners,
   partner_registrar: LoyaltyEngine.Partners.PartnerRegistrarMock,
+  registration_notifier: LoyaltyEngine.Partners.RegistrationNotifierMock,
   partner_fetcher: LoyaltyEngine.Partners.PartnerFetcherMock,
   partner_catalog: LoyaltyEngine.Partners.PartnerCatalogMock
 

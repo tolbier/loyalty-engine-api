@@ -135,11 +135,10 @@ test helpers enable the manual sandbox through it, so they do not name `Repo`.
 `ConnCase` also makes the audit log's doubles use its real store through
 `DataCase.stub_audit_log/0`, since every successful write of the API records
 an entry (D57), and the movements' notifier use the real webhooks adapters
-through `DataCase.stub_webhooks/0`, so every movement of the API notifies as
-in production (D62). Before the sandbox starts, `DataCase` commits the demo partner's
-endpoint at the demo receiver, which every partner gets the first time it is
-read (step 8.5): concurrent tests creating it, each in its own sandbox
-transaction, deadlocked on its unique index. Tests that change an endpoint
+through `DataCase.stub_webhooks/0`, so every partner registered in a test
+gets its endpoint and every movement of the API notifies as in production
+(D62). The demo partner's endpoint comes from the migrations, as every
+existing partner's, so no test creates it; tests that change an endpoint
 register a partner of their own.
 
 ### HTTP behavior
@@ -1144,9 +1143,10 @@ nothing, and a notification that fails rolls the movement back.
 `Bridges.MovementWebhooks` implements the port by calling the facade
 `Webhooks.record_movement/2`, which runs `RecordMovement`. It lives outside
 both contexts, so neither knows the other, and it enters `Webhooks` only
-through its facade. A partner without an endpoint gets one at the demo
-receiver, since step 8.5, and one whose endpoint is disabled records nothing.
-Otherwise it builds the event: an `evt_…` public id, the type of the
+through its facade. Every partner has an endpoint from its registration,
+since step 8.7: one whose endpoint is disabled records nothing, and a
+partner without one raises, rolling the movement back rather than losing its
+event. Otherwise it builds the event: an `evt_…` public id, the type of the
 movement's kind, `transaction.earned`, `transaction.redeemed`, or
 `transaction.reversed`, and the JSON payload, built once with
 `Webhooks.Payload` from the transaction and the member as the partner
@@ -1256,7 +1256,7 @@ Since step 8.3 the API manages them (D62):
 | Method and path | Operation | Credentials | Success |
 | --- | --- | --- | --- |
 | `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL, whether it is enabled, and `demoReceiver`, without the secret |
-| `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `201` with the secret shown once, or `200` for an update, which keeps it |
+| `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `200`, the updated endpoint, which keeps its secret |
 | `POST /api/v1/webhook-endpoint/secret-rotation` | `rotateWebhookSecret` | The same | `200`, the new secret shown once |
 | `GET /api/v1/webhook-events` | `listWebhookEvents` | The partner's API key too | `200`, a page of events, newest first |
 | `GET /api/v1/webhook-events/:id` | `getWebhookEvent` | The partner's API key too | `200`, the event, its payload, and its attempts in order |

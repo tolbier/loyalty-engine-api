@@ -13,7 +13,6 @@ defmodule LoyaltyEngine.Webhooks do
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Event
-  alias LoyaltyEngine.Webhooks.Ports.EndpointRegistrar
   alias LoyaltyEngine.Webhooks.Signature
   alias LoyaltyEngine.Webhooks.UseCases.ManageEndpoint
   alias LoyaltyEngine.Webhooks.UseCases.RecordMovement
@@ -32,23 +31,24 @@ defmodule LoyaltyEngine.Webhooks do
   defdelegate record_movement(partner_id, transaction), to: RecordMovement, as: :call
 
   @doc """
-  The partner's endpoint; its secret is not to be shown. A partner without
-  one gets one at the demo receiver, enabled, the first time.
+  Creates the endpoint of a partner being registered, at the demo receiver,
+  enabled, with a new secret (step 8.7).
   """
+  @spec create_endpoint(Ecto.UUID.t()) :: :ok
+  defdelegate create_endpoint(partner_id), to: ManageEndpoint, as: :create
+
+  @doc "The partner's endpoint, which every partner has; its secret is not to be shown."
   @spec fetch_endpoint(term()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
   defdelegate fetch_endpoint(partner_id), to: ManageEndpoint, as: :fetch
 
   @doc """
-  Creates the partner's endpoint, an `https` URL, enabled unless `enabled`
-  says otherwise, with a new secret to show once; or updates its URL and
-  whether it is enabled, keeping its secret. `demo_receiver: true` sets the
-  demo receiver's URL instead of `url`. Returns `{:error,
-  :partner_not_found}` for a partner id that is not a UUID, and the changeset
-  for an invalid URL or an unknown partner.
+  Updates the partner's endpoint: its URL, an `https` one, and whether it is
+  enabled, keeping its secret. `demo_receiver: true` sets the demo
+  receiver's URL instead of `url`. Returns `{:error, :partner_not_found}` for
+  an unknown partner, and the changeset for an invalid URL.
   """
   @spec put_endpoint(term(), ManageEndpoint.attrs()) ::
-          {:ok, Endpoint.t(), EndpointRegistrar.outcome()}
-          | {:error, :partner_not_found | Ecto.Changeset.t()}
+          {:ok, Endpoint.t()} | {:error, :partner_not_found | Ecto.Changeset.t()}
   defdelegate put_endpoint(partner_id, attrs), to: ManageEndpoint, as: :put
 
   @doc "Gives the partner's endpoint a new secret, to show once."
