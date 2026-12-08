@@ -13,7 +13,6 @@ defmodule LoyaltyEngineApi.WebhookEvents.Controller do
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
-  alias LoyaltyEngineApi.JsonApi.ResourceId
   alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.WebhookEvents.JSON
   alias LoyaltyEngineApi.WebhookEvents.OpenApi
@@ -93,10 +92,8 @@ defmodule LoyaltyEngineApi.WebhookEvents.Controller do
              conn,
              :webhook_event_redelivered,
              fn -> Webhooks.redeliver_event(conn.assigns.partner_id, id) end,
-             # An event may fail and be redelivered again, so each redelivery
-             # is its own subject in the audit log, which records an action
-             # once per subject.
-             &{{:webhook_event, ResourceId.generate()}, %{event_id: &1.public_id}}
+             # An event may fail and be redelivered again, each time recorded.
+             &{{:webhook_event, :each_time}, %{event_id: &1.public_id}}
            ) do
       Response.send_document(conn, 202, JSON.summary(event))
     else

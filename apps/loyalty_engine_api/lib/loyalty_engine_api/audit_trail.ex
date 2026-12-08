@@ -12,8 +12,8 @@ defmodule LoyaltyEngineApi.AuditTrail do
   @typedoc "What was done, as `Audit` names it."
   @type action :: atom()
 
-  @typedoc "What it was done on: a type and a public id."
-  @type subject :: {atom(), ResourceId.t()}
+  @typedoc "What it was done on: a type and a public id, or `:each_time`, as `Audit` takes it."
+  @type subject :: {atom(), ResourceId.t() | :each_time}
 
   @typedoc "What the action changed, such as a movement's member, amount, and program."
   @type details :: %{atom() => term()}

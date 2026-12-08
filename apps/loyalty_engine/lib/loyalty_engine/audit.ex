@@ -16,9 +16,9 @@ defmodule LoyaltyEngine.Audit do
   `{:ok, result}`, it records that an actor, `{:user | :api_key, public_id,
   label}`, did the action for the partner and on the subject,
   `{type, public_id}`, with the details, that `entry_of` takes from the
-  result (D58). A rejected
-  change records nothing. The same action on the same subject for the same
-  partner is recorded once.
+  result (D58). A rejected change records nothing. The same action on the
+  same subject for the same partner is recorded once; a subject
+  `{type, :each_time}` records it each time, under an id of its own.
   """
   @spec record_with(
           Entry.action(),
