@@ -2013,7 +2013,7 @@ session can live in an `HttpOnly` cookie.
   Cloudflare, with its key as a Fly.io secret. Step 7.5 configures it.
 - **Cloudflare Access** keeps protecting the web client while sign-in and
   authorization are built, and is removed only when the public demo opens
-  (section 13 and the web client's step 9.1).
+  (section 13 and the web client's step 11.1).
 
 **Reason.** Magic links avoid storing passwords and need one flow for every
 role, including members enrolled by a partner who never chose a password.
@@ -2823,3 +2823,82 @@ request per row to show its member.
   /api/v1/members` renders, so a client names the member by their customer
   reference and name without a request per row. Only the requesting partner's
   enrolments are read, so another partner's references never leak.
+
+## D62. Notify partners of movements with signed webhooks delivered by Oban
+
+**Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it.
+
+**Context.** Partners learn of earns, redemptions, and reversals only by
+asking the API. A partner's systems, such as a shop or a CRM, need to react
+when a movement happens, even one an operator made for it (D60). A
+notification must never be lost when the movement commits, nor sent for one
+that rolls back, and a partner that is down must receive it later.
+
+**Decision.**
+
+- **Events.** Each movement notifies its partner with one event of a type
+  per kind: `transaction.earned`, `transaction.redeemed`, and
+  `transaction.reversed`. Other changes, such as enrolments, do not notify
+  yet; a new type can be added without changing these.
+- **Payload.** A JSON body with the event's public id (`evt_…`), its `type`,
+  its `timestamp`, and `data`: the transaction as `GET
+  /api/v1/transactions/:id` renders its attributes, with its public id, its
+  member's customer reference, and its entries. The body is built and stored
+  when the event is recorded, so every attempt sends the same bytes.
+- **Duplicates.** Delivery is at least once, so a partner may receive an
+  event twice. The event's id repeats unchanged in every attempt, and the
+  partner discards an id it already processed.
+- **Endpoint and secret.** A partner has at most one endpoint, an `https`
+  URL, with a secret `whsec_…` that the API generates and shows once. Its
+  users manage it, and operators acting for the partner (D60). The API must
+  sign with the secret, so it cannot store a hash, as it does for tokens: it
+  stores the secret encrypted with Cloak, under a key held in a Fly secret.
+  Rotating the secret replaces it; a partner without an endpoint, or with a
+  disabled one, records no events.
+- **Signature.** The [Standard Webhooks](https://www.standardwebhooks.com/)
+  scheme. Each request carries `webhook-id` (the event id),
+  `webhook-timestamp` (Unix seconds of the attempt), and `webhook-signature`,
+  `v1,` followed by the Base64 HMAC-SHA256 of `id.timestamp.body` with the
+  secret. A partner rejects a timestamp more than 5 minutes from its clock,
+  which bounds replays, and compares signatures in constant time.
+- **Enqueued with the movement.** The use case that records a movement also
+  records its event and inserts its Oban job, in the same Ecto transaction
+  as the ledger entries, through `Infrastructure.Transaction.run/1`. A movement
+  that rolls back leaves neither, and a committed one always has both, so no
+  event is lost (transactional outbox). The job carries only the event's id.
+- **Delivery.** A `Webhooks.Deliver` worker in its own Oban queue `POST`s the
+  stored body with a 10-second timeout. Only a `2xx` answer delivers it; any
+  other status, a timeout, or a connection error fails the attempt.
+- **Retries.** Oban retries a failed attempt up to 8 attempts in all, with a
+  growing backoff: 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, and
+  10 hours twice, about 28 hours in all. A partner's outage of a day loses
+  nothing.
+- **Failed events.** After the last attempt the event is marked `failed`,
+  the queue of failed events, which partners and operators can list and
+  redeliver; a redelivery enqueues a new job for the same event and id.
+- **Attempt log.** Every attempt is recorded, append-only: its number, when
+  it ran, its duration, and the response status or the error, without the
+  response body. The event keeps its status: `pending`, `delivered`, or
+  `failed`.
+
+**Reason.** Oban keeps its jobs in PostgreSQL, the same database as the
+ledger, so inserting the job in the movement's transaction is the outbox
+itself, and Oban already owns retries, backoff, concurrency, supervision,
+and pruning, which a hand-written poller would reimplement (AGENTS.md).
+Standard Webhooks is a published scheme with libraries in most languages,
+so partners verify the signature without code of ours. Storing the event
+and its attempts in our own tables, not only in Oban's jobs, keeps the
+history after Oban prunes them, and lets partners see why a delivery failed.
+
+**Consequences.**
+
+- Step 8.2 adds Oban, Cloak, and Req, the tables of the data model, and the
+  worker; step 8.3 the endpoints to manage the endpoint, list events and
+  attempts, and redeliver a failed event; step 8.4 verifies them, and the web
+  client's step 8.1 shows them in the Partner section.
+- A partner's slow or failing endpoint delays only its own deliveries, in a
+  queue apart from the emails' jobs.
+- An endpoint that keeps failing is not disabled automatically yet; that,
+  and more events, can come later.
+- The movement's request waits for no delivery: webhooks never slow down or
+  fail an earn, redemption, or reversal.
