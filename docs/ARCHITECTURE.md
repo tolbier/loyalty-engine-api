@@ -1383,7 +1383,7 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
   Fly[Fly.io env and secrets] -. production .-> Env
-  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY, WEBHOOK_ENCRYPTION_KEY| Runtime[config/runtime.exs]
+  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY, WEBHOOK_ENCRYPTION_KEY, DEMO_LINKS_ENABLED| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
@@ -1422,6 +1422,9 @@ flowchart LR
 - Every environment sets `demo_receiver_url`, the demo receiver's URL for
   each partner, from `PHX_HOST` in production and from `PORT` elsewhere, and
   `allow_local_http`, true outside production (step 8.5).
+- `DEMO_LINKS_ENABLED` sets `demo_links_enabled`, whether the operators'
+  demo links sign in: on with `true` or `1`, off otherwise, and always on in
+  tests (step 8.21, D65).
 - Production requires `WEBHOOK_ENCRYPTION_KEY`, 32 random bytes in Base64,
   the key of `Infrastructure.EncryptedBinary`, and stops startup without it or with
   another length. Development and tests use a fixed key from
@@ -1461,8 +1464,10 @@ flowchart LR
 - `fly.toml` also sets `SIGN_IN_URL` and `MAIL_FROM`, and
   `config/prod.exs` reads the client address of rate limits from
   `Fly-Client-IP`, which Fly.io's proxy sets.
-- Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, and `RESEND_API_KEY`, are set
-  with `fly secrets`, never in the repository.
+- Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, `RESEND_API_KEY`, and
+  `WEBHOOK_ENCRYPTION_KEY`, are set with `fly secrets`, never in the
+  repository. So is `DEMO_LINKS_ENABLED`, though not secret, so that it
+  changes without a deployment (D65).
 - The `requests` job runs `mix requests` on every pull request and push to
   `main`, next to `quality`, and both must pass to merge and to deploy
   ([D41](DECISIONS.md#d41-run-the-request-files-against-a-throwaway-server)).

@@ -395,6 +395,8 @@ unauthenticated request is rejected.
   permanent demo link, which signs in any number of times while
   `DEMO_LINKS_ENABLED` is on, storing only its hash and auditing each
   sign-in (D65).
+- [x] **8.22** Document `DEMO_LINKS_ENABLED` with the other settings, and
+  `WEBHOOK_ENCRYPTION_KEY` with the other secrets in the architecture.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
