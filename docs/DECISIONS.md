@@ -785,7 +785,9 @@ returns `errors` as an object, and D8 left general content negotiation for step
 | Client-generated `id` | `403` | `client_generated_id` |
 
 - Codes are stable; titles and details are English text for developers and may
-  change. No error exposes SQL, constraint names, or exception messages.
+  change without notice, as step 8.11 did. Clients decide on `status`, `code`,
+  and `source.pointer`, never on a `title` or a `detail`. No error exposes SQL,
+  constraint names, or exception messages.
 - `Accept` keeps working without a header, with `*/*`, `application/json`, and
   `application/vnd.api+json`, as D8 defined for the health check.
 
