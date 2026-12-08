@@ -2910,6 +2910,9 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   events with their attempts and redeliver a failed one, so the partner's
   systems recover from an outage on their own. Only a `failed` event is
   redelivered; any other answers `409`.
+- Step 8.4 verifies the guarantees end to end, with Oban running the queue,
+  and adds `Signature.verify/4`, the partner's check, which the tests and
+  the demo receiver of step 8.5 use.
 - The audit log records an action once per subject, so a retried request
   records it once. A partner changes its one endpoint, and may redeliver an
   event, more than once, so each of those changes is recorded under a new

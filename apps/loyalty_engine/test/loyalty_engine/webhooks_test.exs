@@ -368,4 +368,121 @@ defmodule LoyaltyEngine.WebhooksTest do
                {:error, :not_found}
     end
   end
+
+  describe "delivering end to end" do
+    setup :with_endpoint
+
+    defp drain, do: Oban.drain_queue(queue: :webhooks, with_scheduled: true, with_recursion: true)
+
+    # Stubs an endpoint that answers 503 the first `failures` times, then 200,
+    # and returns its function, for a stub that wraps it.
+    defp failing_then_ok(failures) do
+      counter = :counters.new(1, [])
+
+      answer = fn conn ->
+        :counters.add(counter, 1, 1)
+
+        if :counters.get(counter, 1) <= failures,
+          do: Plug.Conn.send_resp(conn, 503, "down"),
+          else: Plug.Conn.send_resp(conn, 200, "ok")
+      end
+
+      Req.Test.stub(WebhookClient, answer)
+      answer
+    end
+
+    test "[RM_8_4] a failing endpoint is retried after the backoff of D62, then delivered", ctx do
+      failing_then_ok(2)
+      {:ok, _transaction} = earn(ctx)
+
+      assert %{failure: 1} = Oban.drain_queue(queue: :webhooks)
+      [job] = Repo.all(Oban.Job)
+      assert job.state == "retryable"
+      assert_in_delta DateTime.diff(job.scheduled_at, job.attempted_at), 5, 1
+
+      assert %{failure: 1, success: 1} = drain()
+
+      assert [
+               %Attempt{number: 1, status_code: 503},
+               %Attempt{number: 2, status_code: 503},
+               %Attempt{number: 3, status_code: 200}
+             ] = attempts()
+
+      assert [%Event{status: :delivered}] = events()
+    end
+
+    test "[RM_8_4] gives up after 8 attempts, marks the event failed, and records each one",
+         ctx do
+      Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
+      {:ok, _transaction} = earn(ctx)
+
+      assert %{failure: 7, discard: 1} = drain()
+
+      assert Enum.map(attempts(), & &1.number) == Enum.to_list(1..8)
+      assert Enum.all?(attempts(), &(&1.status_code == 500))
+      assert [%Event{status: :failed}] = events()
+    end
+
+    test "[RM_8_4] a redelivered failed event keeps its id, continues its attempts, and arrives",
+         ctx do
+      test = self()
+      Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
+      {:ok, _transaction} = earn(ctx)
+      drain()
+      [%Event{status: :failed, public_id: id}] = events()
+
+      Req.Test.stub(WebhookClient, fn conn ->
+        send(test, {:delivered, Plug.Conn.get_req_header(conn, "webhook-id")})
+        Plug.Conn.send_resp(conn, 204, "")
+      end)
+
+      {:ok, _event} = Webhooks.redeliver_event(ctx.partner, id)
+      assert %{success: 1} = drain()
+
+      assert_received {:delivered, [^id]}
+      assert [%Attempt{number: 9, status_code: 204}] = Enum.drop(attempts(), 8)
+      assert [%Event{status: :delivered, public_id: ^id}] = events()
+    end
+
+    test "[RM_8_4] a retried movement is delivered once, and every attempt carries one id", ctx do
+      test = self()
+      failing = failing_then_ok(1)
+
+      Req.Test.stub(WebhookClient, fn conn ->
+        send(test, {:posted, Plug.Conn.get_req_header(conn, "webhook-id")})
+        failing.(conn)
+      end)
+
+      {:ok, first} = earn(ctx)
+      {:ok, retried} = earn(ctx)
+      assert retried.public_id == first.public_id
+
+      assert %{failure: 1, success: 1} = drain()
+
+      assert_received {:posted, [id]}
+      assert_received {:posted, [^id]}
+      refute_received {:posted, _id}
+      assert [%Event{public_id: ^id, status: :delivered}] = events()
+    end
+
+    test "[RM_8_4] the partner verifies each delivery with its secret", ctx do
+      test = self()
+
+      Req.Test.stub(WebhookClient, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:delivered, conn.req_headers, body})
+        Plug.Conn.send_resp(conn, 200, "")
+      end)
+
+      {:ok, _transaction} = earn(ctx)
+      drain()
+
+      assert_received {:delivered, headers, body}
+      now = System.os_time(:second)
+      assert Signature.verify(ctx.endpoint.secret, headers, body, now) == :ok
+
+      assert Signature.verify(ctx.endpoint.secret, headers, body <> " ", now) ==
+               {:error, :invalid_signature}
+    end
+  end
 end

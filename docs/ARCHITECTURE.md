@@ -86,7 +86,8 @@ Oban starts after the repository, which its jobs read (D62): it runs the
 `webhooks` queue, 10 jobs at a time, retries each failed delivery with its
 backoff, and its pruner deletes the finished jobs after a week. In tests Oban
 runs in `:manual` mode: jobs are inserted and the tests run them with
-`Oban.Testing`.
+`Oban.Testing`, one job with `perform_job/3`, or the queue with its retries
+with `Oban.drain_queue/1`.
 
 The endpoint is configured to use the PubSub server started by the domain
 application. No application code publishes or subscribes to events.
@@ -701,7 +702,8 @@ apps/loyalty_engine/lib/loyalty_engine/
     event.ex                  # one movement's notification, its payload
     attempt.ex                # one delivery attempt, append-only
     payload.ex                # the JSON body of a movement's event
-    signature.ex              # Standard Webhooks headers and HMAC-SHA256
+    signature.ex              # Standard Webhooks headers, HMAC-SHA256,
+                              # and the partner's verification
     use_cases/                # manage_endpoint.ex, review_events.ex,
                               # record_movement.ex, deliver_event.ex
     ports/                    # endpoint_registrar, event_history,
@@ -1161,6 +1163,14 @@ error, so Oban retries it after 5 seconds, 5 minutes, 30 minutes, 2 hours,
 `failed`. A delivered event is not posted again, and a job whose event no
 longer exists is cancelled.
 
+Since step 8.4 `Webhooks.Signature.verify/4` checks a delivery as its
+partner does, so the tests verify what was sent, and the demo receiver of
+step 8.5 can check what it receives: the headers must hold the id, a
+timestamp within 5 minutes of the clock, and a `v1` signature of the body
+with the secret, among the space-separated signatures of the header,
+compared in constant time with `:crypto.hash_equals/2`. A changed body or
+id, another secret, or an old timestamp fails.
+
 ```mermaid
 flowchart LR
   Oban[Oban, queue webhooks] --> Worker[DeliveryWorker.perform]
@@ -1458,8 +1468,8 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The webhook signature against the Standard Webhooks example, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

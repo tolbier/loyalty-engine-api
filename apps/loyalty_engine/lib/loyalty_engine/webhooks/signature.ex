@@ -8,6 +8,11 @@ defmodule LoyaltyEngine.Webhooks.Signature do
 
   alias LoyaltyEngine.Webhooks.Endpoint
 
+  @tolerance_seconds 300
+
+  @typedoc "Why a delivery does not verify."
+  @type verify_error :: :missing_headers | :expired | :invalid_signature
+
   @doc "The headers that identify, date, and sign a delivery."
   @spec headers(String.t(), String.t(), integer(), binary()) :: [{String.t(), String.t()}]
   def headers(secret, event_id, timestamp, body) do
@@ -25,4 +30,42 @@ defmodule LoyaltyEngine.Webhooks.Signature do
     mac = :crypto.mac(:hmac, :sha256, Endpoint.signing_key(secret), content)
     "v1," <> Base.encode64(mac)
   end
+
+  @doc """
+  Verifies a delivery as its partner does: its headers, from any list of
+  `{name, value}` pairs with lowercase names, such as a `Plug.Conn`'s, must
+  hold an id, a timestamp within 5 minutes of `now`, in Unix seconds, and a
+  `v1` signature of the body with the secret among the signatures they list,
+  compared in constant time.
+  """
+  @spec verify(String.t(), [{String.t(), String.t()}], binary(), integer()) ::
+          :ok | {:error, verify_error()}
+  def verify(secret, headers, body, now) do
+    with {:ok, id, timestamp, signatures} <- read(headers),
+         :ok <- fresh(timestamp, now) do
+      expected = sign(secret, id, timestamp, body)
+
+      if Enum.any?(signatures, &same?(&1, expected)),
+        do: :ok,
+        else: {:error, :invalid_signature}
+    end
+  end
+
+  defp read(headers) do
+    with {"webhook-id", id} <- List.keyfind(headers, "webhook-id", 0),
+         {"webhook-timestamp", timestamp} <- List.keyfind(headers, "webhook-timestamp", 0),
+         {timestamp, ""} <- Integer.parse(timestamp),
+         {"webhook-signature", signatures} <- List.keyfind(headers, "webhook-signature", 0) do
+      {:ok, id, timestamp, String.split(signatures, " ", trim: true)}
+    else
+      _missing -> {:error, :missing_headers}
+    end
+  end
+
+  # In constant time, so a signature cannot be guessed byte by byte.
+  defp same?(signature, expected),
+    do: byte_size(signature) == byte_size(expected) and :crypto.hash_equals(signature, expected)
+
+  defp fresh(timestamp, now) when abs(now - timestamp) <= @tolerance_seconds, do: :ok
+  defp fresh(_timestamp, _now), do: {:error, :expired}
 end
