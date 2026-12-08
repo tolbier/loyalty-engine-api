@@ -328,6 +328,10 @@ unauthenticated request is rejected.
   endpoint and rotate its secret, list its events with their attempts, and
   redeliver a failed event (D62).
 - [ ] **8.4** Verify retries, failures, duplicates, and signature checks.
+- [ ] **8.5** Add a simple demo receiver, standing in for a partner's
+  server: an endpoint that takes our deliveries, checks their signature,
+  answers 2xx or a chosen failure, and lists what it received, so the demo
+  shows webhooks arrive without a real partner.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
