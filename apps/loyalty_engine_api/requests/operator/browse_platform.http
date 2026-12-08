@@ -6,8 +6,10 @@
 # ReconcileLedger: GET /api/v1/operator/reconciliation (D55), ListAuditEntries:
 # GET /api/v1/operator/audit-entries, filtered with filter[partner] (D57), and
 # SummarizePlatform: GET /api/v1/operator/summary, with the activity of any
-# partner through GET /api/v1/activity and X-Partner-Id (D53). Run with httpyac
-# from top to bottom against the local or requests environment, which
+# partner through GET /api/v1/activity and X-Partner-Id (D53), and
+# ManageOperators: GET and POST /api/v1/operator/operators and DELETE /:id,
+# which lists, invites, and revokes operators, never oneself (D64). Run with
+# httpyac from top to bottom against the local or requests environment, which
 # sign_in.http describes: it signs in as the operator through the development
 # mailbox, once, since at most 5 links per hour go to one email.
 
@@ -40,6 +42,7 @@ GET {{baseUrl}}/dev/mailbox/json
 }}
 
 ### Setup: sign in
+# @name signIn
 # @no-cookie-jar
 POST {{baseUrl}}/api/v1/sessions
 Content-Type: application/vnd.api+json
@@ -251,3 +254,52 @@ Cookie: le_session={{session}}
 
 ?? status == 200
 ?? js response.parsedBody.meta.total == 0
+
+### List the operators
+# Expected: 200 with every operator, each invited or active.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/operator/operators
+Cookie: le_session={{session}}
+
+?? status == 200
+
+{{
+  exports.selfId = response.parsedBody.data.find((u) => u.attributes.email === "requests@example.com").id;
+}}
+
+### Invite an operator
+# Expected: 201 with the operator, invited until they sign in; they are emailed
+# an invitation.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/operator/operators
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "users", "attributes": {"email": "operator-{{$timestamp}}@example.com"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.status == invited
+
+{{
+  exports.invitedId = response.parsedBody.data.id;
+}}
+
+### Revoke oneself
+# Expected: 409 operator_self_revocation.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/operator/operators/{{selfId}}
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 409
+?? js response.parsedBody.errors[0].code == operator_self_revocation
+
+### Revoke the invited operator
+# Expected: 204.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/operator/operators/{{invitedId}}
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 204

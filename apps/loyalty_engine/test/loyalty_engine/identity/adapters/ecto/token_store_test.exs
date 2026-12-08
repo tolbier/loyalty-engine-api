@@ -20,24 +20,6 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   defp hash, do: :crypto.strong_rand_bytes(32)
   defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
 
-  test "[RM_7_5] finds the user of a session until it expires or is deleted", %{user: user} do
-    session = :crypto.strong_rand_bytes(32)
-    :ok = TokenStore.insert_session(user, session)
-
-    assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, user}
-    assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, user}
-
-    Repo.query!(
-      "UPDATE users_tokens SET inserted_at = now() - interval '61 seconds' WHERE token_hash = $1",
-      [session]
-    )
-
-    assert TokenStore.fetch_session_user(session, ago(60)) == {:error, :not_found}
-
-    assert TokenStore.delete_session(session) == :ok
-    assert Repo.aggregate(UserToken, :count) == 0
-  end
-
   test "[RM_7_5] neither finds nor deletes a personal token", %{user: user} do
     personal = :crypto.strong_rand_bytes(32)
     {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
@@ -126,5 +108,27 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     )
 
     assert TokenStore.redeem_invitation(expired, ago(7 * 86_400)) == {:error, :not_found}
+  end
+
+  test "[RM_8_20] records the sign-in of a new session, and finds its user until it expires or is deleted",
+       %{user: user} do
+    session = :crypto.strong_rand_bytes(32)
+    :ok = TokenStore.insert_session(user, session)
+
+    assert {:ok, %User{last_signed_in_at: %DateTime{}} = signed_in} =
+             TokenStore.fetch_session_user(session, ago(60))
+
+    assert signed_in.public_id == user.public_id
+    assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, signed_in}
+
+    Repo.query!(
+      "UPDATE users_tokens SET inserted_at = now() - interval '61 seconds' WHERE token_hash = $1",
+      [session]
+    )
+
+    assert TokenStore.fetch_session_user(session, ago(60)) == {:error, :not_found}
+
+    assert TokenStore.delete_session(session) == :ok
+    assert Repo.aggregate(UserToken, :count) == 0
   end
 end

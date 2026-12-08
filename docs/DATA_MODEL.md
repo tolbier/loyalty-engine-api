@@ -322,6 +322,7 @@ member comes with section 9.
 | `email` | text | Required, trimmed, `local@domain.tld`, unique without regard to case (`users_lower_email_index`) |
 | `operator` | boolean | `false` by default; gives the `operator` role |
 | `partner_id` | UUID | Optional, foreign key to `partners.public_id` with restricted deletion; gives the `partner_user` role (D45) |
+| `last_signed_in_at` | timestamp | Optional; set when a session starts, so an operator is `invited` until then (D64) |
 | `inserted_at`, `updated_at` | timestamp | Microseconds, UTC |
 
 ### User token
@@ -403,7 +404,7 @@ keeps the actor as it was.
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
 | `actor_type` | text | `user` or `api_key` |
 | `actor_id` | UUID | The actor's public id |
 | `actor_label` | text | The user's email or the key's name when it acted |

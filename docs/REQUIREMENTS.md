@@ -387,6 +387,10 @@ unauthenticated request is rejected.
 - [x] **8.19** Gather the project's links in the README: the web app, the
   API, the partner and internal API references and their OpenAPI documents,
   the local server's, and the web client's repository.
+- [x] **8.20** Let any operator list, invite, and revoke operators through
+  the API, never revoking themselves, so the platform always keeps one,
+  ending a revoked operator's sessions and tokens, recording each user's last
+  sign-in, and auditing each change (D64).
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

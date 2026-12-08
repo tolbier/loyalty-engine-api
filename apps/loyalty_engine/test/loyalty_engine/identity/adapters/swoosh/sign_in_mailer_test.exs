@@ -20,4 +20,17 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailerTest do
       assert email.text_body =~ "15 minutes"
     end)
   end
+
+  test "[RM_8_20] emails a new operator their invitation, valid for 7 days" do
+    link = "https://app.test/sign-in#token=abc"
+
+    assert SignInMailer.deliver_operator_invitation("grace@example.com", link) == :ok
+
+    assert_email_sent(fn email ->
+      assert email.to == [{"", "grace@example.com"}]
+      assert email.subject == "You are invited to operate Loyalty Engine"
+      assert email.text_body =~ link
+      assert email.text_body =~ "7 days"
+    end)
+  end
 end

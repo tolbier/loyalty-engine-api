@@ -27,6 +27,68 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
     )
   end
 
+  defmodule Operator do
+    @moduledoc "OpenAPI schema of an operator, a `users` resource (D64)."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %Schema{
+        OpenApiSchema.resource("users",
+          attributes:
+            OpenApiSchema.object(%{
+              email: %Schema{type: :string, format: :email},
+              status: %Schema{
+                type: :string,
+                enum: ["invited", "active"],
+                description: "`invited` until the operator first signs in"
+              },
+              lastSignedInAt: %Schema{type: :string, format: :"date-time", nullable: true},
+              insertedAt: %Schema{type: :string, format: :"date-time"}
+            })
+        )
+        | title: "Operator",
+          description: "An operator, with their status and last sign-in"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule OperatorDocument do
+    @moduledoc "OpenAPI schema of a document with one operator."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Operator.OpenApi.Operator
+
+    OpenApiSpex.schema(
+      %{OpenApiSchema.object(%{data: Operator}) | title: "OperatorDocument"},
+      struct?: false
+    )
+  end
+
+  defmodule OperatorCollection do
+    @moduledoc "OpenAPI schema of a document with the operators."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias LoyaltyEngineApi.Operator.OpenApi.Operator
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.object(%{data: %Schema{type: :array, items: Operator}})
+        | title: "OperatorCollection"
+      },
+      struct?: false
+    )
+  end
+
   defmodule PartnerDocument do
     @moduledoc "OpenAPI schema of a document with one partner and its programs."
 
@@ -307,7 +369,9 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "webhook_endpoint_set",
       "webhook_secret_rotated",
       "webhook_event_redelivered",
-      "api_key_archived"
+      "api_key_archived",
+      "operator_invited",
+      "operator_revoked"
     ]
 
     actor = reference.(["users", "apiKeys"])

@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.LedgerReconciler,
     LoyaltyEngine.Identity.Ports.UserRegistrar,
     LoyaltyEngine.Identity.Ports.UserDirectory,
+    LoyaltyEngine.Identity.Ports.OperatorRoster,
     LoyaltyEngine.Identity.Ports.SignInLinkIssuer,
     LoyaltyEngine.Identity.Ports.InvitationIssuer,
     LoyaltyEngine.Identity.Ports.SessionStarter,

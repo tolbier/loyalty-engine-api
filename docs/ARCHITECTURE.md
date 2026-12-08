@@ -543,6 +543,7 @@ partner-scoped ones.
 | `GET /operator/members`, `/:id` | `Members`, `Ledger`, `Partners` | `members` with every enrolment, wallets and accounts included; `filter[email]` and `filter[partner]` narrow the list |
 | `GET /operator/audit-entries` | `Audit`, `Partners` | `auditEntries`, newest first: `action`, `occurredAt`, `actor` with its `label`, `partner` with its name, and `subject`; `filter[partner]` narrows the list |
 | `GET /operator/reconciliation` | `Ledger` | one `reconciliations` resource, id `ledger`: `reconciled` and each discrepancy's `kind`, `subject`, `currency`, `expected`, and `actual` |
+| `GET /operator/operators`, `POST`, `DELETE /:id` | `Identity` | `users` with `email`, `status`, `invited` or `active`, `lastSignedInAt`, and `insertedAt`; `201` for an invitation, `204` for a revocation, `409` `operator_self_revocation` (D64) |
 | `GET /operator/summary` | `Partners`, `Members`, `Ledger` | one `platformSummaries` resource, id `platform`: `partnerCount`, `memberCount`, and each program's net points with its partner |
 
 ```mermaid
@@ -895,6 +896,7 @@ transaction rolls back.
 | `api_key_created`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `POST /users` | the invited user |
+| `operator_invited`, `operator_revoked` | `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
 | `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
 | `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
 
@@ -1083,6 +1085,37 @@ to the same callers: `Identity.list_partner_users/2` applies the same rule
 and reads them through the `UserDirectory` port, which `UserStore`
 implements. The users are `users` resources with their email and roles,
 without a link, since a partner's user has no endpoint of their own.
+
+Since step 8.20 operators manage the operators at `/api/v1/operator/operators`
+(D64). `Identity.ManageOperators` lets only an operator list, invite, and
+revoke them, through the `OperatorRoster` port, which `UserStore` implements.
+Inviting registers the operator, or gives the role back to a user of no role,
+and emails the invitation after the commit through `InviteUser.operator/1`;
+revoking locks the revoker and the revoked in a fixed order, checks that the
+revoker is still an operator and not the one revoked, then clears the flag
+and deletes every token of the user. A session start sets
+`users.last_signed_in_at`, which makes an operator `active` instead of
+`invited`.
+
+```mermaid
+sequenceDiagram
+  participant Op as Operator
+  participant API as Operators controller
+  participant Id as Identity.ManageOperators
+  participant Store as UserStore
+  Op->>API: DELETE /operator/operators/:id
+  API->>Id: revoke_operator(current_user, id)
+  Id->>Store: lock_operators([revoker, revoked]) FOR UPDATE
+  alt revoker no longer an operator
+    Id-->>API: not_allowed, 403
+  else revoked is the revoker
+    Id-->>API: self, 409
+  else
+    Id->>Store: revoke_operator: operator false, delete tokens
+    API->>API: AuditTrail records operator_revoked
+    API-->>Op: 204
+  end
+```
 
 ```mermaid
 sequenceDiagram

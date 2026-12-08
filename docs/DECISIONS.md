@@ -3030,3 +3030,44 @@ partner should not read the operators' headers.
   still serves only the partner's reference; the page shows the operators'
   surface, which opens no access, since every route still checks its
   credentials and roles.
+
+## D64. Let operators manage the operators
+
+**Status.** Accepted in step 8.20.
+
+**Context.** Operators were created only by a console task on production,
+`mix loyalty_engine.create_user --operator` or its release equivalent, and
+nothing removed one. Each new operator, and each one to remove, needed a
+shell on the server.
+
+**Decision.**
+
+- **Any operator manages the operators.** `GET`, `POST`, and
+  `DELETE /api/v1/operator/operators/:id` list them, invite one by email, and
+  revoke another. There is no admin role above the operator; the console
+  still creates the first one.
+- **Inviting.** It registers an operator, or gives the role back to a user of
+  no role, such as a revoked operator, and emails an invitation valid once for
+  7 days, as a partner's first user gets (D51). An email of a partner user or
+  of an operator answers `422` `taken`, so each user keeps one role.
+- **Revoking.** It clears the `operator` flag and deletes every token of the
+  user, so their sessions and personal tokens stop working at once; the user
+  stays, since the audit log and the API keys they created name them.
+  Revoking oneself answers `409` `operator_self_revocation`. Both users are
+  locked first, in a fixed order, and the revoker must still be an operator:
+  two operators who revoke each other at once leave one, so the platform
+  always keeps an operator.
+- **Status and last sign-in.** `users.last_signed_in_at` is set when a
+  session starts; an operator is `invited` until it is set, then `active`.
+  The migration fills it in from each user's latest session.
+- **Audited each time.** `operator_invited` and `operator_revoked` are
+  recorded with a subject id of their own and the user's id and email in the
+  details, since one user can be invited and revoked more than once, and the
+  log records an action on a subject once.
+
+**Consequences.**
+
+- Adding and removing operators needs no shell, and each change is audited
+  with who made it.
+- Any operator can remove any other: an accepted risk while operators are a
+  few trusted people; an admin role would be the next step.
