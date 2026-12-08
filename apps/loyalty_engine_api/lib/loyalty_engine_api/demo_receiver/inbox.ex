@@ -12,6 +12,7 @@ defmodule LoyaltyEngineApi.DemoReceiver.Inbox do
 
   @typedoc "A delivery as the receiver saw it."
   @type delivery :: %{
+          id: Ecto.UUID.t(),
           webhook_id: String.t() | nil,
           event_type: String.t() | nil,
           verified: boolean(),

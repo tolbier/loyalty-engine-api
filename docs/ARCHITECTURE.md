@@ -1203,10 +1203,9 @@ id, another secret, or an old timestamp fails.
 
 Since step 8.5 a demo receiver stands in for a partner's server, so the demo
 shows the webhooks arriving without one, and every partner's endpoint points
-at it until the partner sets its own URL. `Webhooks.fetch_endpoint/1`, which
-`RecordMovement` and the endpoint's routes call, creates a partner's missing
-endpoint at the demo receiver, enabled, with a secret, so existing partners
-need no setup. `demoReceiver: true` in `PUT /api/v1/webhook-endpoint` points
+at it until the partner sets its own URL. Each partner gets its endpoint
+there, enabled, with a secret, when it is registered, since step 8.7, so it
+needs no setup. `demoReceiver: true` in `PUT /api/v1/webhook-endpoint` points
 it back there, which the web client's switch uses, and the resource tells
 whether it does. Its URL is the `demo_receiver_url` configured by
 `config/runtime.exs`: `https://` and `PHX_HOST` in production, and
@@ -1215,12 +1214,14 @@ accepts only where `allow_local_http` is set, outside production.
 
 The receiver is `LoyaltyEngineApi.DemoReceiver`, a plug of the endpoint ahead
 of `JsonApi.ContentType` and the body parser, since it takes plain JSON and
-needs the body's exact bytes. It is not part of the API's description.
+needs the body's exact bytes. It is not part of the API's description. What
+it received is read through the API instead, since step 8.8: its payloads
+name the partner's members, so only the partner reads them.
 
 | Method and path | Answer |
 | --- | --- |
 | `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner; `?fail=503` answers that status instead, and `&times=2` only to the first 2 arrivals of each event |
-| `GET /api/demo/webhook-receiver/:partner_id` | `200`, the partner's last 50 deliveries, newest first: `webhookId`, `eventType`, `verified`, `answeredWith`, `receivedAt`, and `payload` |
+| `GET /api/v1/demo-receiver/deliveries` | `listDemoDeliveries`, for the partner's users, API keys, and operators acting for it: `200`, the partner's last 50 deliveries, newest first, as `demoDeliveries` resources with `webhookId`, `eventType`, `verified`, `answeredWith`, `receivedAt`, and `payload`; `401` without credentials |
 
 `DemoReceiver.Inbox`, a GenServer of the API's supervisor, keeps the
 deliveries and counts each event's arrivals, in memory: a restart empties it,

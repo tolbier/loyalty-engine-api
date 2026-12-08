@@ -2925,8 +2925,10 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   a partner had just set. A `PUT` only updates, so only a rotation shows the
   secret. A partner without an endpoint no longer records nothing; a disabled
   endpoint does. The receiver keeps what it received in memory only, as a
-  demo needs no more, and plain http to `localhost` is accepted outside
-  production, for the local server.
+  demo needs no more, and since step 8.8 only the partner reads it, under
+  `/api/v1` with its credentials: step 8.5 listed it to anyone who knew the
+  partner's id, though the payloads name its members. Plain http to
+  `localhost` is accepted outside production, for the local server.
 - The audit log records an action once per subject, so a retried request
   records it once. A partner changes its one endpoint, and may redeliver an
   event, more than once, so each of those changes is recorded under a new

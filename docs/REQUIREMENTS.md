@@ -345,7 +345,7 @@ unauthenticated request is rejected.
   cannot be overwritten by a concurrent first read, and only a disabled
   endpoint skips an event; the tests' demo endpoint seed and the `PUT`'s
   `201` go away.
-- [ ] **8.8** Serve the demo receiver's deliveries only to the partner's
+- [x] **8.8** Serve the demo receiver's deliveries only to the partner's
   users, API keys, and operators acting for it, under `/api/v1`, instead of
   to anyone who knows the partner's id; the signed `POST` stays as it is.
 - [ ] **8.9** Keep a delivered event delivered when an overlapping attempt

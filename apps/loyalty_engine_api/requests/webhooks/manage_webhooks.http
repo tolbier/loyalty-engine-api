@@ -193,11 +193,21 @@ Idempotency-Key: webhook-demo-{{createMember.data.id}}
 }}
 
 ### List what the demo receiver received
-# Expected: 200 with the earn's event first, its signature verified, answered 204.
+# Expected: 200 with the earn's event first, its signature verified, answered
+# 204, to the partner's API key only.
 # @no-cookie-jar
-GET {{baseUrl}}/api/demo/webhook-receiver/{{useDemo.data.id}}
+GET {{baseUrl}}/api/v1/demo-receiver/deliveries
+Authorization: Bearer {{apiKey}}
 
 ?? status == 200
-?? js response.parsedBody.data[0].payload.data.id == {{earnForDemo.data.id}}
-?? js response.parsedBody.data[0].verified == true
-?? js response.parsedBody.data[0].answeredWith == 204
+?? js response.parsedBody.data[0].type == demoDeliveries
+?? js response.parsedBody.data[0].attributes.payload.data.id == {{earnForDemo.data.id}}
+?? js response.parsedBody.data[0].attributes.verified == true
+?? js response.parsedBody.data[0].attributes.answeredWith == 204
+
+### List what the demo receiver received, without credentials
+# Expected: 401.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/demo-receiver/deliveries
+
+?? status == 401
