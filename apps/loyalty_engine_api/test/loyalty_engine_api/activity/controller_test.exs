@@ -79,7 +79,12 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
   end
 
   describe "GET /api/v1/activity" do
-    test "[RM_7_11] summarizes the partner's members, net points per program, and latest transactions",
+    test "[RM_7_11] rejects query parameters and requests without credentials", %{conn: conn} do
+      assert conn |> get(~p"/api/v1/activity?page[size]=5") |> response(400)
+      assert build_conn() |> get(~p"/api/v1/activity") |> response(401)
+    end
+
+    test "[RM_8_13] summarizes the partner's members and net points per program, without transactions",
          %{conn: conn, acme: acme} do
       body = conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
       acme_id = acme.public_id
@@ -100,47 +105,9 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
                  ]
                }
              } = body["data"]
-    end
 
-    test "[RM_7_11] shows only the partner's own activity, newest transaction first", %{
-      conn: conn
-    } do
-      body = conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
-
-      kinds = for %{"type" => "transactions"} = t <- body["included"], do: t["attributes"]["kind"]
-      assert kinds == ["reversal", "redeem", "earn", "earn"]
-
-      assert body["data"]["relationships"]["latestTransactions"]["data"] |> length() == 4
-
-      currencies =
-        for %{"type" => "accounts", "attributes" => %{"currency" => currency}} <- body["included"],
-            do: currency
-
-      assert Enum.uniq(currencies) == ["ACME"]
-    end
-
-    test "[RM_7_11] rejects query parameters and requests without credentials", %{conn: conn} do
-      assert conn |> get(~p"/api/v1/activity?page[size]=5") |> response(400)
-      assert build_conn() |> get(~p"/api/v1/activity") |> response(401)
-    end
-
-    test "[RM_7_16] includes each touched wallet once, leading to its member", %{
-      conn: conn,
-      member_id: member_id,
-      wallet_id: wallet_id
-    } do
-      body = conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
-
-      assert [wallet] = for(%{"type" => "wallets"} = w <- body["included"], do: w)
-      assert %{"id" => ^wallet_id} = wallet
-
-      assert wallet["relationships"]["member"]["data"] == %{
-               "type" => "members",
-               "id" => member_id
-             }
-
-      account_ids = for %{"type" => "accounts", "id" => id} <- body["included"], do: id
-      assert Enum.map(wallet["relationships"]["accounts"]["data"], & &1["id"]) == account_ids
+      refute Map.has_key?(body["data"], "relationships")
+      refute Map.has_key?(body, "included")
     end
   end
 

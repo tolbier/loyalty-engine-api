@@ -364,7 +364,7 @@ unauthenticated request is rejected.
   ledger's domain: a movement's signed amounts and a reversal's opposite
   entries and balance changes, as pure functions with their own tests; the
   adapter keeps the database transaction and its locks (D27).
-- [ ] **8.13** Remove `latestTransactions` from the partner's activity
+- [x] **8.13** Remove `latestTransactions` from the partner's activity
   summary, which no client reads since the web's step 7.15 pages the
   partner's transactions, with its port call, schema, and tests, and update
   D50.

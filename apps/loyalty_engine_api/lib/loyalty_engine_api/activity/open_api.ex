@@ -28,29 +28,13 @@ defmodule LoyaltyEngineApi.Activity.OpenApi do
               memberCount: points,
               programs: %Schema{type: :array, items: program}
             }),
-          relationships: %{latestTransactions: OpenApiSchema.to_many("transactions")},
           self_link?: true
         )
         | title: "Activity",
           description:
-            "A partner's members, net points per program, and latest transactions; " <>
+            "A partner's members and net points per program; " <>
               "earned and redeemed are net of reversals"
       },
-      struct?: false
-    )
-  end
-
-  defmodule Included do
-    @moduledoc "OpenAPI schema of a resource included in the activity document."
-
-    require OpenApiSpex
-
-    alias LoyaltyEngineApi.Accounts.OpenApi.Account
-    alias LoyaltyEngineApi.Transactions.OpenApi.Transaction
-    alias LoyaltyEngineApi.Wallets.OpenApi.Wallet
-    alias OpenApiSpex.Schema
-
-    OpenApiSpex.schema(%Schema{title: "ActivityIncluded", oneOf: [Transaction, Account, Wallet]},
       struct?: false
     )
   end
@@ -61,10 +45,9 @@ defmodule LoyaltyEngineApi.Activity.OpenApi do
     require OpenApiSpex
 
     alias LoyaltyEngineApi.Activity.OpenApi.Activity
-    alias LoyaltyEngineApi.Activity.OpenApi.Included
     alias LoyaltyEngineApi.JsonApi.OpenApiSchema
 
-    OpenApiSpex.schema(%{OpenApiSchema.document(Activity, Included) | title: "ActivityDocument"},
+    OpenApiSpex.schema(%{OpenApiSchema.object(%{data: Activity}) | title: "ActivityDocument"},
       struct?: false
     )
   end

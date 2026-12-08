@@ -493,31 +493,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                |> Enum.filter(&(&1.program.currency == "ACME"))
     end
 
-    test "[RM_7_11] lists the partner's latest transactions, newest first, up to a limit", ctx do
-      {:ok, first} = LedgerStore.earn(@partner, request(ctx))
-
-      {:ok, second} =
-        LedgerStore.earn(@partner, request(ctx, %{amount: 5, idempotency_key: "o-2"}))
-
-      {:ok, third} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
-
-      assert Enum.map(LedgerStore.latest_transactions(@partner, 2), & &1.id) == [
-               third.id,
-               second.id
-             ]
-
-      assert first.id in Enum.map(LedgerStore.latest_transactions(@partner, 10), & &1.id)
-
-      assert [%{entries: [%{account: %{program: %{}}} | _]} | _] =
-               LedgerStore.latest_transactions(@partner, 1)
-    end
-
     test "[RM_7_11] leaves out the activity of other partners", ctx do
       other = insert_partner!("Activity Globex")
       {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
 
       assert LedgerStore.totals_by_program(other) == []
-      assert LedgerStore.latest_transactions(other, 10) == []
     end
   end
 

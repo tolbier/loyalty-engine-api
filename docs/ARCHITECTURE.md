@@ -395,14 +395,14 @@ summarizes the partner's activity in one `activities` resource whose id is the
 partner's (D50). The controller composes
 `Members.count_enrolments_by_partners/1` for `memberCount` and
 `Ledger.summarize_activity/1`, whose `ActivitySummarizer` port `LedgerStore`
-implements with two queries.
+implements with one aggregate query. It has no transactions since step 8.13:
+`GET /api/v1/transactions` pages them.
 
 ```mermaid
 flowchart LR
   C[Activity.Controller] -->|memberCount| M[Members.count_enrolments_by_partners]
-  C -->|programs, latest_transactions| L[Ledger.summarize_activity]
+  C -->|programs| L[Ledger.summarize_activity]
   L --> T[totals_by_program: one aggregate over programs, accounts, and entries]
-  L --> X[latest_transactions: the 10 newest of the partner's programs]
 ```
 
 - **Net totals.** Per program, `earned` is minus the sum of the entries of
