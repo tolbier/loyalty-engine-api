@@ -17,7 +17,9 @@ defmodule LoyaltyEngine.Webhooks.Ports.DeliveryLog do
 
   @doc """
   Appends the attempt, numbered after the event's previous ones, and sets the
-  event's status, together.
+  event's status, together, under the event's lock; a `delivered` event stays
+  delivered, since an attempt that overlapped the one that delivered it may
+  end after it.
   """
   @callback record_attempt(Event.t(), Attempt.t(), Event.status()) :: :ok
 end

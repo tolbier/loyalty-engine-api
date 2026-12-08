@@ -264,6 +264,30 @@ defmodule LoyaltyEngine.WebhooksTest do
         Repo.update_all(Attempt, set: [status_code: 500])
       end
     end
+
+    # Two overlapping attempts of the event, both started while it was
+    # pending, end in either order.
+    for {order, label} <- [
+          {[:delivered, :failed], "the success first"},
+          {[:failed, :delivered], "the failure first"}
+        ] do
+      test "[RM_8_9] overlapping attempts are both recorded, and the event stays delivered, #{label}",
+           %{event: event} do
+        for status <- unquote(order) do
+          code = if status == :delivered, do: 204, else: 503
+          attempt = %Attempt{url: @url, status_code: code, duration_ms: 5}
+          :ok = EventStore.record_attempt(event, attempt, status)
+        end
+
+        assert Enum.map(attempts(), &{&1.number, &1.status_code}) ==
+                 Enum.with_index(unquote(order), 1)
+                 |> Enum.map(fn {status, number} ->
+                   {number, if(status == :delivered, do: 204, else: 503)}
+                 end)
+
+        assert [%Event{status: :delivered}] = events()
+      end
+    end
   end
 
   test "[RM_8_2] retries 8 attempts in all, over about 28 hours" do
