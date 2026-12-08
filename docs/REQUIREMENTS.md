@@ -391,6 +391,10 @@ unauthenticated request is rejected.
   the API, never revoking themselves, so the platform always keeps one,
   ending a revoked operator's sessions and tokens, recording each user's last
   sign-in, and auditing each change (D64).
+- [x] **8.21** Let the release console make and delete an operator's
+  permanent demo link, which signs in any number of times while
+  `DEMO_LINKS_ENABLED` is on, storing only its hash and auditing each
+  sign-in (D65).
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

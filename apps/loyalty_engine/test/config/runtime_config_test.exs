@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY WEBHOOK_ENCRYPTION_KEY)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY WEBHOOK_ENCRYPTION_KEY DEMO_LINKS_ENABLED)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -202,27 +202,6 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     refute config[:loyalty_engine][LoyaltyEngine.Infrastructure.Mailer]
   end
 
-  test "[RM_7_5] sends the sign-in emails with Resend in production" do
-    put_production_env()
-    System.put_env("MAIL_FROM", "sign-in@mail.example.com")
-    config = Config.Reader.read!(@runtime_config, env: :prod)
-
-    assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
-             sign_in_url: "https://app.example.com/sign-in"
-           ]
-
-    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure] == [
-             mail_from: "sign-in@mail.example.com"
-           ]
-
-    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure.Mailer] == [
-             adapter: Swoosh.Adapters.Resend,
-             api_key: "re_test"
-           ]
-
-    assert config[:swoosh][:local] == false
-  end
-
   for variable <- ~w(SIGN_IN_URL RESEND_API_KEY) do
     test "[RM_7_5] requires #{variable} in production" do
       put_production_env()
@@ -256,6 +235,38 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
         Config.Reader.read!(@runtime_config, env: :prod)
       end
     end
+  end
+
+  test "[RM_8_21] sends the sign-in emails with Resend in production, with the demo links off" do
+    put_production_env()
+    System.put_env("MAIL_FROM", "sign-in@mail.example.com")
+    config = Config.Reader.read!(@runtime_config, env: :prod)
+
+    assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
+             sign_in_url: "https://app.example.com/sign-in",
+             demo_links_enabled: false
+           ]
+
+    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure] == [
+             mail_from: "sign-in@mail.example.com"
+           ]
+
+    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure.Mailer] == [
+             adapter: Swoosh.Adapters.Resend,
+             api_key: "re_test"
+           ]
+
+    assert config[:swoosh][:local] == false
+  end
+
+  test "[RM_8_21] turns the demo links on with DEMO_LINKS_ENABLED, and on in tests" do
+    put_production_env()
+    System.put_env("DEMO_LINKS_ENABLED", "true")
+    prod_config = Config.Reader.read!(@runtime_config, env: :prod)
+    test_config = Config.Reader.read!(@runtime_config, env: :test)
+
+    assert prod_config[:loyalty_engine][LoyaltyEngine.Identity][:demo_links_enabled]
+    assert test_config[:loyalty_engine][LoyaltyEngine.Identity][:demo_links_enabled]
   end
 
   defp page_config(env) do

@@ -332,7 +332,7 @@ member comes with section 9.
 | `id` | bigint | Internal |
 | `public_id` | UUID | Unique; the `id` of a `personalTokens` resource |
 | `user_id` | bigint | The user; deleting the user deletes their tokens |
-| `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, or `personal` (`users_tokens_context`) |
+| `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, `personal`, or `demo_link` (since step 8.21, D65) (`users_tokens_context`); at most one `demo_link` per user (`users_tokens_one_demo_link`) |
 | `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
 | `inserted_at` | timestamp | When it was issued, which decides its validity |
@@ -404,7 +404,7 @@ keeps the actor as it was.
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `signed_in_with_demo_link`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
 | `actor_type` | text | `user` or `api_key` |
 | `actor_id` | UUID | The actor's public id |
 | `actor_label` | text | The user's email or the key's name when it acted |

@@ -897,6 +897,7 @@ transaction rolls back.
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `POST /users` | the invited user |
 | `operator_invited`, `operator_revoked` | `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
+| `signed_in_with_demo_link` | `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
 | `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
 | `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
 
@@ -1116,6 +1117,18 @@ sequenceDiagram
     API-->>Op: 204
   end
 ```
+
+Since step 8.21 the release console makes an operator a permanent demo link
+(D65): `Release.create_demo_link/1` calls `Identity.create_demo_link/1`, which
+registers the operator, or gives the role to a user of no role, stores the
+hash of a new `demo_link` token in place of theirs through the
+`DemoLinkManager` port, which `TokenStore` implements, and returns its URL, an
+emailed link's with the token in its fragment, so the web client's sign-in
+page uses it unchanged. `SignIn` tries the token as a sign-in link, then as
+an invitation, then, while `demo_links_enabled` is on, as an operator's demo
+link, which it does not use up, and says which it was in `via`. The sessions
+controller records `signed_in_with_demo_link` for the last. Revoking the
+operator deletes the link with their other tokens.
 
 ```mermaid
 sequenceDiagram

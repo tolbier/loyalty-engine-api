@@ -89,6 +89,29 @@ credentials answer `401` (D48). Operators see every partner and member in
 their own views (D49), and act on the partner routes for the partner named by
 the `X-Partner-Id` header, or the demo partner without it (D52).
 
+## Demo links
+
+A demo link signs in as an operator any number of times and never expires
+(D65), to hand the demo to someone without emails. Whoever holds it is a full
+operator, so give each person their own. Turn the links on, which restarts
+the machine without a deployment, and make one for an email, which becomes an
+operator if needed; it prints the URL once, and making another replaces it:
+
+```bash
+fly secrets set DEMO_LINKS_ENABLED=true
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_demo_link(\"visitor@example.com\")'"
+```
+
+Delete one link, or turn every link off at once:
+
+```bash
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.delete_demo_link(\"visitor@example.com\")'"
+fly secrets set DEMO_LINKS_ENABLED=false
+```
+
+Revoking the operator from the Operator section deletes their link too, and
+the audit log records each sign-in as *Signed in with a demo link*.
+
 ## Fake members
 
 The database starts without members. To fill it with fake customers of the
