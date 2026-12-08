@@ -23,8 +23,13 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.PartnerScope
   end
 
+  # The partner's document is the public one (D63).
+  pipeline :partner_api_spec do
+    plug OpenApiSpex.Plug.PutApiSpec, module: LoyaltyEngineApi.PartnerApiSpec
+  end
+
   scope "/api" do
-    pipe_through :api
+    pipe_through [:api, :partner_api_spec]
 
     get "/openapi", OpenApiSpex.Plug.RenderSpec, []
   end
@@ -111,6 +116,15 @@ defmodule LoyaltyEngineApi.Router do
   if Application.compile_env(:loyalty_engine_api, :dev_routes, false) do
     scope "/dev" do
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+
+    # The internal document, with every operation, for the web client's
+    # developers; it is not published (D63).
+    scope "/dev/api" do
+      pipe_through :api
+
+      get "/openapi", OpenApiSpex.Plug.RenderSpec, []
+      get "/docs", LoyaltyEngineApi.ApiDocs.Controller, :internal
     end
   end
 end

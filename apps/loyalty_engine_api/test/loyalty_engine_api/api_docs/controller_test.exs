@@ -11,12 +11,10 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
     refute page =~ ~s(id="api-reference")
   end
 
-  test "[RM_7_3] GET /api/openapi serves the OpenAPI document of every documented route", %{
+  test "[RM_8_6] the internal document describes every documented route, and is not public", %{
     conn: conn
   } do
-    document = conn |> get(~p"/api/openapi") |> json_response(200)
-
-    assert document["info"]["title"] == "Loyalty Engine API"
+    document = OpenApiSpex.OpenApi.to_map(LoyaltyEngineApi.ApiSpec.spec())
 
     documented =
       for {path, operations} <- document["paths"], verb <- Map.keys(operations), do: {verb, path}
@@ -27,5 +25,78 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
           do: {Atom.to_string(verb), String.replace(path, ~r/:(\w+)/, "{\\1}")}
 
     assert Enum.sort(documented) == Enum.sort(routes)
+
+    for path <- ["/dev/api/openapi", "/dev/api/docs"],
+        do: assert(conn |> get(path) |> Map.fetch!(:status) == 404)
+  end
+
+  describe "the partner's document" do
+    setup %{conn: conn} do
+      %{document: conn |> get(~p"/api/openapi") |> json_response(200)}
+    end
+
+    test "[RM_8_6] holds exactly the operations a partner's API key reaches", %{
+      document: document
+    } do
+      documented =
+        for {path, operations} <- document["paths"],
+            verb <- Map.keys(operations),
+            do: {verb, path}
+
+      reached =
+        for %{verb: verb, path: path} = route <- LoyaltyEngineApi.Router.__routes__(),
+            LoyaltyEngineApi.PartnerApiSpec.partner_route?(route),
+            do: {Atom.to_string(verb), String.replace(path, ~r/:(\w+)/, "{\\1}")}
+
+      assert Enum.sort(documented) == Enum.sort(reached)
+      assert {"post", "/api/v1/wallets/{wallet_id}/earn"} in documented
+      assert {"get", "/api/v1/webhook-events"} in documented
+      assert {"get", "/api/health"} in documented
+
+      for {_verb, path} <- documented do
+        refute path =~ ~r{/(operator|me|api-keys|users|sessions|sign-in-links|webhook-endpoint)\b}
+      end
+    end
+
+    test "[RM_8_6] authenticates with the API key only, without the operators' header", %{
+      document: document
+    } do
+      assert Map.keys(document["components"]["securitySchemes"]) == ["apiKey"]
+
+      for {path, operations} <- document["paths"],
+          path != "/api/health",
+          {_verb, operation} <- operations do
+        assert operation["security"] == [%{"apiKey" => []}]
+        names = for parameter <- operation["parameters"] || [], do: parameter["name"]
+        refute "X-Partner-Id" in names
+        refute "X-CSRF-Token" in names
+      end
+
+      schemas = Map.keys(document["components"]["schemas"])
+      refute Enum.any?(schemas, &(&1 =~ ~r/AuditEntry|Reconciliation|ApiKey|Token|Session/))
+    end
+
+    test "[RM_8_6] describes the webhooks a partner receives, and a guide to them", %{
+      document: document
+    } do
+      assert document["openapi"] == "3.1.0"
+
+      assert Map.keys(document["webhooks"]) ==
+               ["transaction.earned", "transaction.redeemed", "transaction.reversed"]
+
+      delivery = document["webhooks"]["transaction.earned"]["post"]
+      headers = for parameter <- delivery["parameters"], do: parameter["name"]
+      assert headers == ["webhook-id", "webhook-timestamp", "webhook-signature"]
+
+      body = delivery["requestBody"]["content"]["application/json"]["schema"]
+      assert body["properties"]["type"]["enum"] == ["transaction.earned"]
+      assert Map.has_key?(body["properties"]["data"]["properties"], "entries")
+      assert Map.has_key?(delivery["responses"], "2XX")
+
+      guide = document["info"]["description"]
+
+      for topic <- ["Verifying", "Answering", "Retries", "Duplicates", "secret", "demo receiver"],
+          do: assert(guide =~ topic)
+    end
   end
 end

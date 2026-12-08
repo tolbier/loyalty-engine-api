@@ -46,10 +46,15 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
   @openapi_export "openapi.spec.json --spec LoyaltyEngineApi.ApiSpec --pretty=true " <>
                     "--start-app=false --vendor-extensions=false apps/loyalty_engine_api/openapi.json"
 
+  # The partner's document, public, apart from the internal one (D63).
+  @partner_openapi_export "openapi.spec.json --spec LoyaltyEngineApi.PartnerApiSpec " <>
+                            "--pretty=true --start-app=false --vendor-extensions=false " <>
+                            "apps/loyalty_engine_api/openapi.partner.json"
+
   defp aliases do
     [
       setup: ["cmd mix setup"],
-      "openapi.export": [@openapi_export],
+      "openapi.export": &export_openapi(&1, []),
       # Runs every request file against a throwaway server and database (D41).
       requests: &run_requests/1,
       # The single quality command of D6, used locally and in CI. Forcing the
@@ -59,11 +64,22 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
         "format --check-formatted",
         "deps.unlock --check-unused",
         "credo --strict",
-        @openapi_export <> " --check=true",
+        &export_openapi(&1, ["--check=true"]),
         "dialyzer",
         "test --cover"
       ]
     ]
+  end
+
+  # Both documents, through the same task, which Mix runs once per alias
+  # unless rerun.
+  defp export_openapi(_args, options) do
+    for export <- [@openapi_export, @partner_openapi_export] do
+      Mix.Task.rerun(
+        "openapi.spec.json",
+        OptionParser.split(export) |> tl() |> Kernel.++(options)
+      )
+    end
   end
 
   defp run_requests(args) do

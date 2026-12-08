@@ -182,15 +182,28 @@ from the code, as decided in
   of `JsonApi.OpenApiSchema`, and their objects reject undocumented members.
   `json_api/open_api.ex` holds the shared ones, such as
   `JsonApi.OpenApi.ErrorDocument`, which describes every error.
-- `LoyaltyEngineApi.ApiSpec` collects the operations from the routes it
-  documents, `/api/v1` and `/api/health`; `documented_route?/1` leaves out
-  the document and its reference page. The
-  `api` pipeline puts it in the connection, `GET /api/openapi` renders it as
-  JSON, and `GET /api/docs`, outside the pipeline, serves a Scalar page that
-  loads it in the browser.
-- `mix openapi.export` writes it to `apps/loyalty_engine_api/openapi.json`,
-  which is committed, and `mix quality` fails when that file differs from the
-  code.
+- `LoyaltyEngineApi.ApiSpec` is the internal document: it collects the
+  operations from the routes it documents, `/api/v1` and `/api/health`;
+  `documented_route?/1` leaves out the documents and their reference pages.
+  The `api` pipeline puts it in the connection, so the HTTP tests check every
+  response against it. It is served only in development, at
+  `GET /dev/api/openapi` and its Scalar page `GET /dev/api/docs`, under the
+  development routes, as decided in
+  [D63](DECISIONS.md#d63-publish-a-partner-api-reference-apart-from-the-internal-one).
+- `LoyaltyEngineApi.PartnerApiSpec` is the public document, derived from the
+  internal one: the health check and the operations a partner's API key
+  reaches, the routes of the `partner_scoped` pipeline as `partner_route?/1`
+  finds them, without the operators' `X-Partner-Id` header nor the session's
+  `X-CSRF-Token`, authenticated by the API key alone, and with only the
+  schemas they refer to. It is OpenAPI 3.1, the first version with
+  `webhooks`: it adds the three events a partner receives, with their
+  signature headers and payload, and its description is the partner's guide
+  to them. `GET /api/openapi` renders it, through its own pipeline, and
+  `GET /api/docs`, outside the pipelines, serves the Scalar page that loads
+  it.
+- `mix openapi.export` writes both, to `apps/loyalty_engine_api/openapi.json`
+  and `openapi.partner.json`, which are committed, and `mix quality` fails
+  when either file differs from the code.
 - The specification documents; it does not validate requests. `Params` and
   the domain's requests keep validating them, with their own error codes.
 
@@ -199,9 +212,12 @@ flowchart LR
   Controllers[Controllers: operations] --> ApiSpec[LoyaltyEngineApi.ApiSpec]
   Schemas[Capability open_api.ex and JsonApi.OpenApiSchema] --> Controllers
   Router[Router] --> ApiSpec
-  ApiSpec -->|GET /api/openapi| Json[OpenAPI JSON]
+  ApiSpec -->|partner routes, webhooks, guide| PartnerApiSpec[LoyaltyEngineApi.PartnerApiSpec]
+  PartnerApiSpec -->|GET /api/openapi| Json[Partner OpenAPI JSON]
   Json -->|loaded by| Scalar[GET /api/docs: Scalar page]
-  ApiSpec -->|mix openapi.export| File[openapi.json, checked by mix quality]
+  ApiSpec -->|development only| Internal[GET /dev/api/openapi and /dev/api/docs]
+  ApiSpec -->|mix openapi.export| File[openapi.json]
+  PartnerApiSpec -->|mix openapi.export| PartnerFile[openapi.partner.json]
   ApiSpec -->|assert_documented| Tests[HTTP tests]
 ```
 
@@ -211,7 +227,8 @@ The HTTP application follows the same layout rules as the domain:
 apps/loyalty_engine_api/lib/loyalty_engine_api/
   application.ex, endpoint.ex, router.ex   OTP and Phoenix entry points
   cors.ex                                  CORS policy of the endpoint
-  api_spec.ex                              OpenAPI document of the API (D40)
+  api_spec.ex                              internal OpenAPI document (D40)
+  partner_api_spec.ex                      partner's OpenAPI document (D63)
   api_docs/controller.ex                   Scalar page of the API reference
   health/controller.ex, open_api.ex        one folder per capability
   members/
@@ -243,7 +260,8 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     error.ex, error_json.ex                error objects and raised errors
     pagination.ex                          collection links and meta
     open_api.ex, open_api_schema.ex        error schema and OpenAPI helpers
-apps/loyalty_engine_api/openapi.json       exported OpenAPI document
+apps/loyalty_engine_api/openapi.json       exported internal OpenAPI document
+apps/loyalty_engine_api/openapi.partner.json  exported partner document
 apps/loyalty_engine_api/requests/          manual requests, one file per use case
   api_docs/, health/, members/, ledger/{wallets,movements,transactions}/,
   webhooks/

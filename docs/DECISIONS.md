@@ -2937,3 +2937,51 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   and `Webhooks` is entered only through its facade. No context's adapter
   implements another context's port. A redelivery's attempts continue the
   event's numbering, so the attempt log stays one sequence per event.
+
+## D63. Publish a partner API reference apart from the internal one
+
+**Status.** Accepted in step 8.6.
+
+**Context.** The API reference of D40, public at `/api/docs`, described every
+operation: the operators', the users' sessions, the API keys, and the audit
+log, which only the web client calls. A partner needs only what its systems
+call with an API key, and how to receive its webhooks (D62), which OpenAPI
+3.0 cannot describe. The internal operations should not be published, and a
+partner should not read the operators' headers.
+
+**Decision.**
+
+- **Two documents.** `ApiSpec` stays the internal document, of every
+  operation, which the HTTP tests check responses against.
+  `PartnerApiSpec` derives the public one from it: the health check and the
+  routes of the `partner_scoped` pipeline, the only ones an API key reaches,
+  found from the router, so a new partner route is published with no list to
+  keep. It drops the `X-Partner-Id` and `X-CSRF-Token` headers, declares the
+  API key as the only security scheme, and keeps only the schemas its
+  operations and webhooks refer to.
+- **Webhooks in the document.** The partner's document is OpenAPI 3.1, the
+  first version with `webhooks`, so the three events, their signature
+  headers, and their payload sit beside the operations. `open_api_spex`
+  builds 3.0 documents: the webhooks are written as a plain map, added as an
+  extension of the document, and the version is set to `3.1.0`.
+- **The guide in the document.** The document's description is the guide to
+  the webhooks: verifying a delivery, with a Standard Webhooks library;
+  answering; retries; duplicates and order; and the endpoint and its secret.
+  Scalar renders it with the reference, so the partner has one page.
+- **Where each is served.** `/api/openapi` and `/api/docs` serve the
+  partner's document. The internal one is served only in development, at
+  `/dev/api/openapi` and `/dev/api/docs`, and both are exported and checked
+  by `mix quality`, so the internal one is still reviewed in the repository.
+
+**Consequences.**
+
+- A partner reads only what it can call, with no operator or session
+  concepts, and learns to receive its webhooks on the same page.
+- A route added to `partner_scoped` is published, and one added elsewhere is
+  not, without changing the partner's document; a test compares it with the
+  router.
+- The webhooks' payload is described by hand, beside `Webhooks.Payload`,
+  since the domain's payload has no OpenAPI schema; the description must
+  follow when the payload changes.
+- The web client's developers read the internal reference locally, or in
+  `openapi.json`; production no longer serves it.
