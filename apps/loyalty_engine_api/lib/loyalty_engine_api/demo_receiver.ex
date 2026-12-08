@@ -8,7 +8,8 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   its signature with the partner's secret, as a partner does, and answers
   `204`, or `401` when it does not verify. `?fail=503` answers that status
   instead, and `&times=2` only for the first 2 arrivals of each event, so the
-  demo shows retries and failed events. It keeps what it received in
+  demo shows retries and failed events. A body over 1 MB answers `413`, and
+  one that cannot be read `400`, without entering the inbox. It keeps what it received in
   `DemoReceiver.Inbox`, which only the partner reads, through
   `GET /api/v1/demo-receiver/deliveries` (step 8.8).
 
@@ -40,7 +41,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
 
   defp handle(%Plug.Conn{method: "POST"} = conn, partner_id) do
     case Webhooks.fetch_endpoint(partner_id) do
-      {:ok, endpoint} -> receive_delivery(conn, endpoint)
+      {:ok, endpoint} -> read_delivery(conn, endpoint)
       {:error, :partner_not_found} -> send_json(conn, 404, %{error: "unknown partner"})
     end
   end
@@ -48,9 +49,17 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   defp handle(conn, _partner_id),
     do: conn |> put_resp_header("allow", "POST") |> send_resp(405, "")
 
-  defp receive_delivery(conn, endpoint) do
-    {:ok, body, conn} = read_body(conn, length: @max_body)
+  # A body over the limit, or one that cannot be read, is answered without
+  # entering the inbox (step 8.10).
+  defp read_delivery(conn, endpoint) do
+    case read_body(conn, length: @max_body) do
+      {:ok, body, conn} -> receive_delivery(conn, endpoint, body)
+      {:more, _partial, conn} -> send_json(conn, 413, %{error: "body over #{@max_body} bytes"})
+      {:error, reason} -> send_json(conn, 400, %{error: "unreadable body: #{inspect(reason)}"})
+    end
+  end
 
+  defp receive_delivery(conn, endpoint, body) do
     verified? =
       Webhooks.verify_delivery(endpoint.secret, conn.req_headers, body, System.os_time(:second)) ==
         :ok
@@ -74,26 +83,26 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   end
 
   # A verified delivery answers 204, unless the query chose a failure, for
-  # its first `times` arrivals or for every one.
+  # its first `times` arrivals or for every one. Only a failure with `times`
+  # counts the event's arrivals, so ordinary deliveries keep no counter.
   defp status(false, _conn, _partner_id, _webhook_id), do: 401
 
   defp status(true, conn, partner_id, webhook_id) do
     query = fetch_query_params(conn).query_params
-    arrival = Inbox.arrive(partner_id, webhook_id)
 
     with {fail, ""} when fail in 400..599 <- Integer.parse(Map.get(query, "fail", "")),
-         true <- failing?(Map.get(query, "times"), arrival) do
+         true <- failing?(Map.get(query, "times"), partner_id, webhook_id) do
       fail
     else
       _accepted -> 204
     end
   end
 
-  defp failing?(nil, _arrival), do: true
+  defp failing?(nil, _partner_id, _webhook_id), do: true
 
-  defp failing?(times, arrival) do
+  defp failing?(times, partner_id, webhook_id) do
     case Integer.parse(times) do
-      {times, ""} -> arrival <= times
+      {times, ""} -> Inbox.arrive(partner_id, webhook_id) <= times
       _invalid -> true
     end
   end

@@ -351,7 +351,7 @@ unauthenticated request is rejected.
 - [x] **8.9** Keep a delivered event delivered when an overlapping attempt
   fails after it: read the status under the event's lock and record every
   attempt without demoting `delivered`.
-- [ ] **8.10** Harden the demo receiver: answer `413` to a body over its
+- [x] **8.10** Harden the demo receiver: answer `413` to a body over its
   limit, and a read error explicitly, instead of crashing, and count
   arrivals only for a simulated failure with `times`, so its memory stays
   bounded.

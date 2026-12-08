@@ -1222,12 +1222,14 @@ name the partner's members, so only the partner reads them.
 
 | Method and path | Answer |
 | --- | --- |
-| `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner; `?fail=503` answers that status instead, and `&times=2` only to the first 2 arrivals of each event |
+| `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner, and `413` for a body over 1 MB or `400` for one it cannot read, neither kept; `?fail=503` answers that status instead, and `&times=2` only to the first 2 arrivals of each event |
 | `GET /api/v1/demo-receiver/deliveries` | `listDemoDeliveries`, for the partner's users, API keys, and operators acting for it: `200`, the partner's last 50 deliveries, newest first, as `demoDeliveries` resources with `webhookId`, `eventType`, `verified`, `answeredWith`, `receivedAt`, and `payload`; `401` without credentials |
 
 `DemoReceiver.Inbox`, a GenServer of the API's supervisor, keeps the
-deliveries and counts each event's arrivals, in memory: a restart empties it,
-while the events and attempts stay in the database.
+partner's last 50 deliveries and counts an event's arrivals only while a
+failure is chosen with `times`, so its memory stays bounded (step 8.10). It
+lives in memory: a restart empties it, while the events and attempts stay in
+the database.
 
 ```mermaid
 flowchart LR

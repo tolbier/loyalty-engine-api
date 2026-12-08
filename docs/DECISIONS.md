@@ -2927,7 +2927,10 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   endpoint does. The receiver keeps what it received in memory only, as a
   demo needs no more, and since step 8.8 only the partner reads it, under
   `/api/v1` with its credentials: step 8.5 listed it to anyone who knew the
-  partner's id, though the payloads name its members. Plain http to
+  partner's id, though the payloads name its members. Since step 8.10 it
+  answers `413` to a body over 1 MB and `400` to one it cannot read, keeping
+  neither, and counts an event's arrivals only for a failure chosen with
+  `times`, so its memory stays bounded. Plain http to
   `localhost` is accepted outside production, for the local server.
 - The audit log records an action once per subject, so a retried request
   records it once. A partner changes its one endpoint, and may redeliver an

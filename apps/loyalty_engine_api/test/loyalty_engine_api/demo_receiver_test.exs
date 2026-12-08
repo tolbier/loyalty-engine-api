@@ -13,6 +13,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
   alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Signature
+  alias LoyaltyEngineApi.DemoReceiver.Inbox
 
   @media_type "application/vnd.api+json"
 
@@ -136,5 +137,36 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
 
     assert get(build_conn(), ~p"/api/v1/demo-receiver/deliveries").status == 401
     assert get(build_conn(), "/api/demo/webhook-receiver/#{ctx.partner}").status == 405
+  end
+
+  test "[RM_8_10] answers 413 to a body over its limit, without keeping it", ctx do
+    body =
+      Jason.encode!(%{
+        id: "evt_big",
+        type: "transaction.earned",
+        pad: String.duplicate("x", 1_000_001)
+      })
+
+    headers = Signature.headers(ctx.secret, "evt_big", System.os_time(:second), body)
+
+    conn =
+      headers
+      |> Enum.reduce(build_conn(), fn {name, value}, conn -> put_req_header(conn, name, value) end)
+      |> put_req_header("content-type", "application/json")
+      |> post("/api/demo/webhook-receiver/#{ctx.partner}", body)
+
+    assert conn.status == 413
+    assert received(bearer(ctx.token)) == []
+  end
+
+  test "[RM_8_10] counts the arrivals of an event only for a failure chosen with times", ctx do
+    assert deliver(ctx, "evt_1").status == 204
+    assert deliver(ctx, "evt_2", query: "?fail=503").status == 503
+    assert deliver(ctx, "evt_3", query: "?fail=503&times=1").status == 503
+
+    arrivals = :sys.get_state(Inbox).arrivals
+    refute Map.has_key?(arrivals, {ctx.partner, "evt_1"})
+    refute Map.has_key?(arrivals, {ctx.partner, "evt_2"})
+    assert Map.has_key?(arrivals, {ctx.partner, "evt_3"})
   end
 end

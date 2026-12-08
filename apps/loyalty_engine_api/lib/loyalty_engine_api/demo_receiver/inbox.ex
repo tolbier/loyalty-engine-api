@@ -1,8 +1,9 @@
 defmodule LoyaltyEngineApi.DemoReceiver.Inbox do
   @moduledoc """
   The demo receiver's memory (step 8.5): the last deliveries each partner
-  received, newest first, and how many times each event arrived, so a chosen
-  failure can stop after a number of tries. It lives in this process only and
+  received, newest first, and how many times each event arrived while a
+  failure was chosen with `times`, so it can stop after that many tries;
+  ordinary deliveries are not counted, which keeps it bounded (step 8.10). It lives in this process only and
   is lost when the server restarts.
   """
 
