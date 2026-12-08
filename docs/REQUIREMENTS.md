@@ -328,10 +328,16 @@ unauthenticated request is rejected.
   endpoint and rotate its secret, and let them and its API keys list its
   events with their attempts and redeliver a failed event (D62).
 - [x] **8.4** Verify retries, failures, duplicates, and signature checks.
-- [ ] **8.5** Add a simple demo receiver, standing in for a partner's
-  server: an endpoint that takes our deliveries, checks their signature,
-  answers 2xx or a chosen failure, and lists what it received, so the demo
-  shows webhooks arrive without a real partner.
+- [x] **8.5** Add a simple demo receiver, standing in for a partner's
+  server, at every partner's endpoint until it sets its own: it takes our
+  deliveries, checks their signature, answers 2xx or a chosen failure, and
+  lists what it received, so the demo shows webhooks arrive without a real
+  partner; the endpoint's `demoReceiver` attribute switches it on and off.
+- [ ] **8.6** Publish a partner API reference apart from the internal one:
+  an OpenAPI document with only the operations a partner's API key reaches
+  and the webhooks it receives, with a guide to their events and payload,
+  signature, answer, retries, duplicates, order, and secret; the internal
+  document, with every operation, is no longer public.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

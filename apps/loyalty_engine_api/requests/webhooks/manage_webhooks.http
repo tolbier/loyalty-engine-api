@@ -6,8 +6,9 @@
 # environment, which sign_in.http describes: it signs in through the
 # development mailbox as partner@example.com, a user of the partner that
 # `mix requests` creates with its REQ program, whose API key `apiKey` is.
-# The endpoint points at an https URL that does not answer, so its events
-# stay pending; they are not delivered here.
+# The endpoint first points at an https URL that does not answer, so its
+# events stay pending; the last requests point it back at the demo receiver
+# (step 8.5), which receives and lists the next event.
 
 ### Setup: request a link for the partner user
 # @no-cookie-jar
@@ -159,3 +160,43 @@ GET {{baseUrl}}/api/v1/webhook-events/evt_unknown
 Authorization: Bearer {{apiKey}}
 
 ?? status == 404
+
+### Point the endpoint back at the demo receiver
+# Expected: 200 with demoReceiver true.
+# @name useDemo
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"demoReceiver": true}}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.demoReceiver == true
+
+### Setup: earn points again, which the demo receiver gets
+# @name earnForDemo
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/wallets/{{createMember.data.relationships.wallets.data[0].id}}/earn
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+Idempotency-Key: webhook-demo-{{createMember.data.id}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 50}}}
+
+?? status == 201
+
+{{
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+}}
+
+### List what the demo receiver received
+# Expected: 200 with the earn's event first, its signature verified, answered 204.
+# @no-cookie-jar
+GET {{baseUrl}}/api/demo/webhook-receiver/{{useDemo.data.id}}
+
+?? status == 200
+?? js response.parsedBody.data[0].payload.data.id == {{earnForDemo.data.id}}
+?? js response.parsedBody.data[0].verified == true
+?? js response.parsedBody.data[0].answeredWith == 204

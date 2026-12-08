@@ -17,6 +17,10 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.OpenApi do
           %{
             url: %Schema{type: :string, format: :uri, description: "An https URL"},
             enabled: %Schema{type: :boolean, description: "Whether movements notify it"},
+            demoReceiver: %Schema{
+              type: :boolean,
+              description: "Whether it is the demo receiver, every partner's default"
+            },
             insertedAt: timestamp,
             updatedAt: timestamp
           },
@@ -119,9 +123,13 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.OpenApi do
                 maxLength: 2048,
                 example: "https://shop.example.com/webhooks"
               },
-              enabled: %Schema{type: :boolean, default: true}
+              enabled: %Schema{type: :boolean, default: true},
+              demoReceiver: %Schema{
+                type: :boolean,
+                description: "true points the endpoint at the demo receiver, without a url"
+              }
             },
-            [:enabled]
+            [:url, :enabled, :demoReceiver]
           )
         )
         | title: "WebhookEndpointRequest"

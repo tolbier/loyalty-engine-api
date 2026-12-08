@@ -35,7 +35,9 @@ records (D57, D58). Every earn, redemption, and reversal also queues a signed
 webhook to the partner's endpoint, when it has one, which Oban delivers and
 retries; its users set the endpoint and rotate its secret, and its users and
 systems list the events with their attempts and redeliver a failed one
-(D62). Every
+(D62). Until a partner sets its own URL, its webhooks go to a demo receiver
+of the API, which checks their signature and lists them at `GET
+/api/demo/webhook-receiver/:partner_id`. Every
 endpoint except the
 health check, the API reference, and sign-in requires credentials (D48).
 

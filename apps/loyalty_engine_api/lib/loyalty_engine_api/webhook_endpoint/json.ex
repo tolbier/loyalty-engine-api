@@ -2,9 +2,11 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.JSON do
   @moduledoc """
   Renders a partner's webhook endpoint as a JSON:API `webhookEndpoints`
   resource (D62), whose id is the partner's, since a partner has one. Its
-  secret is rendered only when it is created or rotated.
+  secret is rendered only when it is created or rotated. `demoReceiver`
+  tells whether it is the demo receiver, every partner's default (step 8.5).
   """
 
+  alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Endpoint
 
   @doc "A document with the endpoint, without its secret."
@@ -23,6 +25,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.JSON do
       attributes: %{
         url: endpoint.url,
         enabled: endpoint.enabled,
+        demoReceiver: Webhooks.demo_receiver?(endpoint),
         insertedAt: endpoint.inserted_at,
         updatedAt: endpoint.updated_at
       }

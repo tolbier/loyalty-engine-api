@@ -19,7 +19,20 @@ read_port = fn variable, default ->
   read_integer.(variable, default, &(&1 in 1..65_535), "an integer between 1 and 65535")
 end
 
-config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: read_port.("PORT", "4000")]
+port = read_port.("PORT", "4000")
+config :loyalty_engine_api, LoyaltyEngineApi.Endpoint, http: [port: port]
+
+# The demo receiver (D62), every partner's endpoint until it sets its own: the
+# public host in production, and the local server elsewhere, whose plain http
+# only development and tests accept.
+demo_receiver_base =
+  if config_env() == :prod,
+    do: "https://" <> System.get_env("PHX_HOST", "example.com"),
+    else: "http://localhost:#{port}"
+
+config :loyalty_engine, LoyaltyEngine.Webhooks,
+  demo_receiver_url: demo_receiver_base <> "/api/demo/webhook-receiver/{partner_id}",
+  allow_local_http: config_env() != :prod
 
 # An allowed CORS origin is exact: http or https, a host, and an optional port,
 # without a path. Wildcards are not allowed.

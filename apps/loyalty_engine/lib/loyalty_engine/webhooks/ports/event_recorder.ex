@@ -9,9 +9,6 @@ defmodule LoyaltyEngine.Webhooks.Ports.EventRecorder do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @doc "Whether the partner has an enabled endpoint, so its movements notify."
-  @callback enabled_endpoint?(Ecto.UUID.t()) :: boolean()
-
   @doc """
   Records the event and enqueues its delivery, both or neither. A movement
   already notified, such as a retried request, records nothing new.

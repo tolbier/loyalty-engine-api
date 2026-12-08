@@ -159,16 +159,6 @@ defmodule LoyaltyEngine.WebhooksTest do
     end
   end
 
-  test "[RM_8_2] a partner without an enabled endpoint records nothing", ctx do
-    {:ok, _transaction} = earn(ctx)
-
-    {:ok, _endpoint, :created} = Webhooks.put_endpoint(ctx.partner, %{url: @url, enabled: false})
-    {:ok, _transaction} = earn(ctx, "order-2")
-
-    assert events() == []
-    refute_enqueued(worker: DeliveryWorker)
-  end
-
   describe "delivering an event" do
     setup :with_endpoint
 
@@ -270,37 +260,6 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   describe "managing the endpoint" do
-    test "[RM_8_3] creates the endpoint with a secret, stored encrypted, and updates it keeping it",
-         %{partner: partner} do
-      assert Webhooks.fetch_endpoint(partner) == {:error, :not_found}
-
-      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
-
-      {:ok, updated, :updated} =
-        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
-
-      assert "whsec_" <> _key = created.secret
-      assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
-      assert updated.secret == created.secret
-      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
-      assert id == created.id
-
-      %{rows: [[stored]]} = Repo.query!("SELECT secret FROM webhook_endpoints")
-      refute stored =~ created.secret
-    end
-
-    test "[RM_8_3] rotates the secret of an existing endpoint only", %{partner: partner} do
-      assert Webhooks.rotate_secret(partner) == {:error, :not_found}
-
-      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
-      {:ok, rotated} = Webhooks.rotate_secret(partner)
-
-      assert "whsec_" <> _key = rotated.secret
-      assert rotated.secret != created.secret
-      assert {:ok, %Endpoint{secret: secret}} = Webhooks.fetch_endpoint(partner)
-      assert secret == rotated.secret
-    end
-
     test "[RM_8_3] accepts only an https URL of a known partner", %{partner: partner} do
       assert {:error, changeset} =
                Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
@@ -483,6 +442,89 @@ defmodule LoyaltyEngine.WebhooksTest do
 
       assert Signature.verify(ctx.endpoint.secret, headers, body <> " ", now) ==
                {:error, :invalid_signature}
+    end
+  end
+
+  describe "the demo receiver" do
+    test "[RM_8_5] a partner without an endpoint gets one at the demo receiver, enabled, with a secret",
+         %{partner: partner} do
+      assert {:ok, %Endpoint{enabled: true, secret: "whsec_" <> _key} = endpoint} =
+               Webhooks.fetch_endpoint(partner)
+
+      assert endpoint.url == Webhooks.demo_receiver_url(partner)
+      assert endpoint.url =~ ~r{^http://localhost:\d+/api/demo/webhook-receiver/#{partner}$}
+      assert Webhooks.demo_receiver?(endpoint)
+      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
+      assert id == endpoint.id
+      assert Webhooks.fetch_endpoint("42") == {:error, :partner_not_found}
+    end
+
+    test "[RM_8_5] a partner without an endpoint notifies the demo receiver; a disabled one records nothing",
+         ctx do
+      {:ok, _transaction} = earn(ctx)
+      assert [%Event{}] = events()
+
+      {:ok, _endpoint, :updated} =
+        Webhooks.put_endpoint(ctx.partner, %{enabled: false, demo_receiver: true})
+
+      {:ok, _transaction} = earn(ctx, "order-2")
+
+      assert length(events()) == 1
+    end
+
+    test "[RM_8_5] switches between the demo receiver and the partner's URL, keeping the secret",
+         %{partner: partner} do
+      {:ok, own, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+      refute Webhooks.demo_receiver?(own)
+
+      {:ok, demo, :updated} = Webhooks.put_endpoint(partner, %{demo_receiver: true})
+      assert Webhooks.demo_receiver?(demo)
+      assert demo.secret == own.secret
+
+      {:ok, back, :updated} = Webhooks.put_endpoint(partner, %{demo_receiver: false, url: @url})
+      assert back.url == @url
+    end
+
+    test "[RM_8_5] creates the endpoint with a secret, stored encrypted, and updates it keeping it",
+         %{partner: partner} do
+      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+
+      {:ok, updated, :updated} =
+        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
+
+      assert "whsec_" <> _key = created.secret
+      assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
+      assert updated.secret == created.secret
+      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
+      assert id == created.id
+
+      %{rows: [[stored]]} = Repo.query!("SELECT secret FROM webhook_endpoints")
+      refute stored =~ created.secret
+    end
+
+    test "[RM_8_5] rotates the secret, of the demo receiver's endpoint too", %{partner: partner} do
+      {:ok, first} = Webhooks.rotate_secret(partner)
+      {:ok, rotated} = Webhooks.rotate_secret(partner)
+
+      assert "whsec_" <> _key = rotated.secret
+      assert rotated.secret != first.secret
+      assert Webhooks.demo_receiver?(rotated)
+      assert {:ok, %Endpoint{secret: secret}} = Webhooks.fetch_endpoint(partner)
+      assert secret == rotated.secret
+    end
+
+    test "[RM_8_5] accepts plain http to the local server where it is allowed", %{
+      partner: partner
+    } do
+      assert {:ok, endpoint, :created} =
+               Webhooks.put_endpoint(partner, %{url: "http://localhost:4000/hooks"})
+
+      assert endpoint.url == "http://localhost:4000/hooks"
+
+      assert {:error, changeset} =
+               Webhooks.put_endpoint(partner, %{url: "http://localhost.evil.example/x"})
+
+      assert errors_on(changeset) == %{url: ["must be an https URL"]}
     end
   end
 end

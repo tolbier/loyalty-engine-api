@@ -108,57 +108,6 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   end
 
   describe "the endpoint" do
-    test "[RM_8_3] a partner user sets the endpoint, sees its secret once, and updates it",
-         %{token: token, partner: partner} do
-      conn = token |> bearer() |> get(~p"/api/v1/webhook-endpoint")
-      assert %{"errors" => [%{"code" => "not_found"}]} = json_response(conn, 404, @media_type)
-
-      created =
-        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
-
-      assert %{"type" => "webhookEndpoints", "id" => ^partner, "attributes" => attributes} =
-               created["data"]
-
-      assert %{"url" => @url, "enabled" => true, "secret" => "whsec_" <> _} = attributes
-
-      updated =
-        token
-        |> bearer()
-        |> put_endpoint(%{"url" => @url <> "/v2", "enabled" => false})
-        |> json_response(200, @media_type)
-
-      assert %{"url" => @url <> "/v2", "enabled" => false} = updated["data"]["attributes"]
-      refute Map.has_key?(updated["data"]["attributes"], "secret")
-
-      shown = token |> bearer() |> get(~p"/api/v1/webhook-endpoint")
-      shown = json_response(shown, 200, @media_type)
-      assert %{"url" => @url <> "/v2", "enabled" => false} = shown["data"]["attributes"]
-      refute shown |> Jason.encode!() |> String.contains?(attributes["secret"])
-
-      assert Enum.sort(audit_actions(partner)) == [:webhook_endpoint_set, :webhook_endpoint_set]
-    end
-
-    test "[RM_8_3] rotates the secret, shown once", %{token: token, partner: partner} do
-      conn = token |> bearer() |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
-      assert %{"errors" => [%{"code" => "not_found"}]} = json_response(conn, 404, @media_type)
-
-      %{"data" => %{"attributes" => %{"secret" => first}}} =
-        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
-
-      for _rotation <- 1..2 do
-        rotated =
-          token
-          |> bearer()
-          |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
-          |> json_response(200, @media_type)
-
-        assert "whsec_" <> _ = secret = rotated["data"]["attributes"]["secret"]
-        assert secret != first
-      end
-
-      assert Enum.count(audit_actions(partner), &(&1 == :webhook_secret_rotated)) == 2
-    end
-
     test "[RM_8_3] rejects a URL that is not https", %{token: token} do
       conn = token |> bearer() |> put_endpoint(%{"url" => "http://partner.example.com"})
 
@@ -289,6 +238,76 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
                |> bearer()
                |> get(~p"/api/v1/webhook-events")
                |> json_response(200, @media_type)
+    end
+  end
+
+  describe "the demo receiver" do
+    test "[RM_8_5] a partner without an endpoint has the demo receiver, enabled, without showing its secret",
+         %{token: token, partner: partner} do
+      shown =
+        token |> bearer() |> get(~p"/api/v1/webhook-endpoint") |> json_response(200, @media_type)
+
+      assert %{"type" => "webhookEndpoints", "id" => ^partner, "attributes" => attributes} =
+               shown["data"]
+
+      assert %{"enabled" => true, "demoReceiver" => true, "url" => url} = attributes
+      assert url =~ "/api/demo/webhook-receiver/#{partner}"
+      refute Map.has_key?(attributes, "secret")
+    end
+
+    test "[RM_8_5] a partner user sets its own URL, sees its secret once, and switches back to the demo receiver",
+         %{token: token, partner: partner} do
+      created =
+        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
+
+      assert %{"url" => @url, "enabled" => true, "demoReceiver" => false, "secret" => secret} =
+               created["data"]["attributes"]
+
+      assert "whsec_" <> _ = secret
+
+      updated =
+        token
+        |> bearer()
+        |> put_endpoint(%{"url" => @url <> "/v2", "enabled" => false})
+        |> json_response(200, @media_type)
+
+      assert %{"url" => @url <> "/v2", "enabled" => false} = updated["data"]["attributes"]
+      refute Map.has_key?(updated["data"]["attributes"], "secret")
+
+      demo =
+        token
+        |> bearer()
+        |> put_endpoint(%{"demoReceiver" => true, "enabled" => true})
+        |> json_response(200, @media_type)
+
+      assert %{"demoReceiver" => true, "enabled" => true} = demo["data"]["attributes"]
+
+      shown = token |> bearer() |> get(~p"/api/v1/webhook-endpoint")
+
+      refute shown
+             |> json_response(200, @media_type)
+             |> Jason.encode!()
+             |> String.contains?(secret)
+
+      assert audit_actions(partner) == List.duplicate(:webhook_endpoint_set, 3)
+    end
+
+    test "[RM_8_5] rotates the secret, shown once, of the demo receiver's endpoint too",
+         %{token: token, partner: partner} do
+      secrets =
+        for _rotation <- 1..2 do
+          rotated =
+            token
+            |> bearer()
+            |> post(~p"/api/v1/webhook-endpoint/secret-rotation")
+            |> json_response(200, @media_type)
+
+          assert rotated["data"]["attributes"]["demoReceiver"]
+          assert "whsec_" <> _ = rotated["data"]["attributes"]["secret"]
+        end
+
+      assert Enum.uniq(secrets) == secrets
+      assert Enum.count(audit_actions(partner), &(&1 == :webhook_secret_rotated)) == 2
     end
   end
 end
