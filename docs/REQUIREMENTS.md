@@ -360,7 +360,7 @@ unauthenticated request is rejected.
   requests do, and answer the documents' common errors, a wrong type and a
   client-generated id, once in `JsonApi.Response` instead of in each
   controller.
-- [ ] **8.12** Move the double-entry rules out of `LedgerStore` into the
+- [x] **8.12** Move the double-entry rules out of `LedgerStore` into the
   ledger's domain: a movement's signed amounts and a reversal's opposite
   entries and balance changes, as pure functions with their own tests; the
   adapter keeps the database transaction and its locks (D27).

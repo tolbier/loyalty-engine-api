@@ -1293,6 +1293,10 @@ which needs exact sums anyway.
   entries.
 - Step 6.11 verifies concurrent redemptions, and step 6.12 reconciles member
   balances with their entries.
+- Since step 8.12 the rules of which entries a movement or a reversal
+  records, and which member balances it changes, are pure functions of the
+  domain, `Ledger.DoubleEntry`, tested without a database; `LedgerStore`
+  keeps the database transaction, the conditional debit, and the locks.
 
 ## D28. Require an idempotency key on every points movement and keep it forever
 
