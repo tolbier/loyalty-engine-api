@@ -6,7 +6,7 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 ## Current state
 
-The domain has four contexts, and each owns its tables:
+The domain has six contexts, and each owns its tables:
 
 | Context | Tables | Since |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ The domain has four contexts, and each owns its tables:
 | `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
 | `Identity` | `users`, `users_tokens`, `api_keys` | Step 7.5; step 7.8 for `api_keys` |
 | `Partners` | `partners` | Step 7.6 |
+| `Audit` | `audit_entries` | Step 7.21 |
+| `Webhooks` | `webhook_endpoints`, `webhook_events`, `webhook_attempts`, and Oban's `oban_jobs` | Step 8.2 |
 
 The domain enrols, lists, and fetches a partner's members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
@@ -414,19 +416,21 @@ keeps the actor as it was.
 | An action on a subject for a partner is recorded once | `insert_entry/1` uses `ON CONFLICT DO NOTHING` | `audit_entries_once_index` on `(action, subject_id, partner_id)` with `NULLS NOT DISTINCT` |
 | A partner's entries list quickly | `list_entries/2` filters by partner, newest first | Index on `(partner_id, id)` |
 
-## Webhooks context (planned)
+## Webhooks context
 
-Planned by
+Decided by
 [D62](DECISIONS.md#d62-notify-partners-of-movements-with-signed-webhooks-delivered-by-oban)
-for steps 8.2 to 8.4; none of these tables exists yet.
+and stored since step 8.2. Oban's own `oban_jobs` table holds the pending
+deliveries; its rows are pruned a week after they finish, while events and
+attempts stay.
 
 ### Webhook endpoint
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `partner_id` | reference | Unique: at most one endpoint per partner |
-| `url` | string | An `https` URL |
-| `secret` | encrypted binary | `whsec_…`, encrypted with Cloak, shown once |
+| `url` | string | An `https` URL, at most 2,048 characters, checked by a constraint too |
+| `secret` | encrypted binary | `whsec_` and 32 random bytes in Base64, encrypted with AES-256-GCM, shown once |
 | `enabled` | boolean | A disabled endpoint records no events |
 | `inserted_at`, `updated_at` | timestamps | |
 
@@ -434,7 +438,7 @@ for steps 8.2 to 8.4; none of these tables exists yet.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `public_id` | string | `evt_…`, sent as `webhook-id` in every attempt |
+| `public_id` | string | `evt_` and a UUID, sent as `webhook-id` in every attempt |
 | `partner_id` | reference | The partner notified |
 | `transaction_id` | reference | Unique: one event per movement |
 | `type` | string | `transaction.earned`, `transaction.redeemed`, or `transaction.reversed` |
@@ -447,10 +451,10 @@ for steps 8.2 to 8.4; none of these tables exists yet.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `event_id` | reference | The event attempted |
-| `number` | integer | From 1; unique with the event |
+| `number` | integer | From 1, after the event's previous attempts; unique with the event |
 | `url` | string | The endpoint's URL at the attempt |
 | `status_code` | integer or null | The response's status, null without a response |
-| `error` | string or null | The timeout or connection error |
+| `error` | string or null | The timeout or connection error; exactly one of the status and the error is set |
 | `duration_ms` | integer | |
 | `inserted_at` | timestamp | Append-only: never updated or deleted |
 
@@ -462,6 +466,10 @@ for steps 8.2 to 8.4; none of these tables exists yet.
 - An event is `delivered` once an attempt got a `2xx`, and `failed` after its
   last attempt failed; a redelivery sets it back to `pending`.
 - Every attempt of an event signs the same payload with its own timestamp.
+- A statement trigger rejects any update, delete, or truncate of
+  `webhook_attempts`.
+- Endpoints and events reference their partner, and events their
+  transaction, by public id, with `ON DELETE RESTRICT`.
 
 ## Across contexts
 

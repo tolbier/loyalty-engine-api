@@ -160,9 +160,18 @@ fly secrets set DATABASE_URL='postgresql://...'
 ```
 
 Without `--stage`, setting a secret restarts the machine with it. The secrets
-are `DATABASE_URL`, `SECRET_KEY_BASE`, and `RESEND_API_KEY`. Public settings,
-such as the CORS origins and the sign-in URL, live in the `[env]` section of
-`fly.toml` and change with a pull request.
+are `DATABASE_URL`, `SECRET_KEY_BASE`, `RESEND_API_KEY`, and
+`WEBHOOK_ENCRYPTION_KEY`, the key that encrypts the partners' webhook secrets
+(D62). Generate it in your terminal and never change it afterwards: the
+secrets already stored could no longer be read, and each partner would have
+to set its endpoint again for a new one.
+
+```bash
+fly secrets set --stage WEBHOOK_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+```
+
+Public settings, such as the CORS origins and the sign-in URL, live in the
+`[env]` section of `fly.toml` and change with a pull request.
 
 ## Restart
 

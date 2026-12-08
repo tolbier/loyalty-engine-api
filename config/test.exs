@@ -35,12 +35,23 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   wallet_opener: LoyaltyEngine.Ledger.WalletOpenerMock,
   wallet_directory: LoyaltyEngine.Ledger.WalletDirectoryMock,
   points_mover: LoyaltyEngine.Ledger.PointsMoverMock,
+  movement_notifier: LoyaltyEngine.Ledger.MovementNotifierMock,
   transaction_history: LoyaltyEngine.Ledger.TransactionHistoryMock,
   program_creator: LoyaltyEngine.Ledger.ProgramCreatorMock,
   program_directory: LoyaltyEngine.Ledger.ProgramDirectoryMock,
   activity_summarizer: LoyaltyEngine.Ledger.ActivitySummarizerMock,
   ledger_overview: LoyaltyEngine.Ledger.LedgerOverviewMock,
   ledger_reconciler: LoyaltyEngine.Ledger.LedgerReconcilerMock
+
+config :loyalty_engine, LoyaltyEngine.Webhooks,
+  endpoint_registrar: LoyaltyEngine.Webhooks.EndpointRegistrarMock,
+  event_recorder: LoyaltyEngine.Webhooks.EventRecorderMock,
+  delivery_log: LoyaltyEngine.Webhooks.DeliveryLogMock,
+  webhook_sender: LoyaltyEngine.Webhooks.WebhookSenderMock,
+  req_options: [plug: {Req.Test, LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient}, retry: false]
+
+# Jobs are inserted but not run; tests run them with Oban.Testing.
+config :loyalty_engine, Oban, testing: :manual
 
 config :loyalty_engine, LoyaltyEngine.Audit,
   entry_recorder: LoyaltyEngine.Audit.EntryRecorderMock,

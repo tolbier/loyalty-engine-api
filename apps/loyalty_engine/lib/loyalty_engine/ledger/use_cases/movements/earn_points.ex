@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
   alias LoyaltyEngine.Ledger.Ports.PointsMover
   alias LoyaltyEngine.Ledger.RequestFields
   alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Ledger.UseCases.Movements.NotifiedMovement
 
   @typedoc "Why an earn fails."
   @type error :: {:invalid, MovementRequest.errors()} | PointsMover.earn_error()
@@ -19,7 +20,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
           {:ok, Transaction.t()} | {:error, error()}
   def call(partner_id, attrs, actor \\ nil) do
     with {:ok, request} <- RequestFields.put_actor(MovementRequest.parse(:earn, attrs), actor) do
-      points_mover().earn(partner_id, request)
+      NotifiedMovement.run(partner_id, fn -> points_mover().earn(partner_id, request) end)
     end
   end
 

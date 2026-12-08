@@ -55,6 +55,16 @@ defmodule LoyaltyEngine.DataCase do
   end
 
   @doc """
+  Makes every movement notify through the real webhooks adapters (D62), for
+  tests of the API: a partner without an endpoint records no event.
+  """
+  def stub_webhooks do
+    LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Bridges.MovementWebhooks)
+
+    LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore)
+  end
+
+  @doc """
   Turns changeset errors into a map of field names to messages, with their
   `%{key}` placeholders replaced by the error values.
   """

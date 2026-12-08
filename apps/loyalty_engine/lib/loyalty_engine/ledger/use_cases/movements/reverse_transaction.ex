@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
   alias LoyaltyEngine.Ledger.RequestFields
   alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Ledger.UseCases.Movements.NotifiedMovement
 
   @typedoc "Why a reversal fails."
   @type error :: {:invalid, ReversalRequest.errors()} | PointsMover.reverse_error()
@@ -19,7 +20,7 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction do
           {:ok, Transaction.t()} | {:error, error()}
   def call(partner_id, attrs, actor \\ nil) do
     with {:ok, request} <- RequestFields.put_actor(ReversalRequest.parse(attrs), actor) do
-      points_mover().reverse(partner_id, request)
+      NotifiedMovement.run(partner_id, fn -> points_mover().reverse(partner_id, request) end)
     end
   end
 

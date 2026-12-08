@@ -160,6 +160,20 @@ if config_env() == :prod do
 
   config :swoosh, local: false
 
+  # The key that encrypts the partners' webhook secrets (D62), a Fly.io secret:
+  # 32 random bytes in Base64, such as `openssl rand -base64 32` prints.
+  webhook_encryption_key =
+    with value when is_binary(value) <- System.get_env("WEBHOOK_ENCRYPTION_KEY"),
+         {:ok, key} when byte_size(key) == 32 <- Base.decode64(value) do
+      key
+    else
+      _missing_or_invalid ->
+        raise "environment variable WEBHOOK_ENCRYPTION_KEY must hold 32 bytes in Base64"
+    end
+
+  config :loyalty_engine, LoyaltyEngine.Infrastructure.EncryptedBinary,
+    key: webhook_encryption_key
+
   # The public host behind the platform's HTTPS proxy, used in generated URLs.
   host = System.get_env("PHX_HOST", "example.com")
 

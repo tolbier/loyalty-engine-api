@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.WalletOpener,
     LoyaltyEngine.Ledger.Ports.WalletDirectory,
     LoyaltyEngine.Ledger.Ports.PointsMover,
+    LoyaltyEngine.Ledger.Ports.MovementNotifier,
     LoyaltyEngine.Ledger.Ports.TransactionHistory,
     LoyaltyEngine.Ledger.Ports.ProgramCreator,
     LoyaltyEngine.Ledger.Ports.ProgramDirectory,
@@ -35,7 +36,11 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Identity.Ports.ApiKeyVerifier,
     LoyaltyEngine.Identity.Ports.SignInLinkSender,
     LoyaltyEngine.Audit.Ports.EntryRecorder,
-    LoyaltyEngine.Audit.Ports.EntryCatalog
+    LoyaltyEngine.Audit.Ports.EntryCatalog,
+    LoyaltyEngine.Webhooks.Ports.EndpointRegistrar,
+    LoyaltyEngine.Webhooks.Ports.EventRecorder,
+    LoyaltyEngine.Webhooks.Ports.DeliveryLog,
+    LoyaltyEngine.Webhooks.Ports.WebhookSender
   ]
 
   @doc "The ports that have a double."
