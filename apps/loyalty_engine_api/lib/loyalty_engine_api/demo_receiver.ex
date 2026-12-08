@@ -8,8 +8,9 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   its signature with the partner's secret, as a partner does, and answers
   `204`, or `401` when it does not verify. `?fail=503` answers that status
   instead, and `&times=2` only for the first 2 arrivals of each event, so the
-  demo shows retries and failed events. `GET` lists what it received, newest
-  first, from `DemoReceiver.Inbox`.
+  demo shows retries and failed events. It keeps what it received in
+  `DemoReceiver.Inbox`, which only the partner reads, through
+  `GET /api/v1/demo-receiver/deliveries` (step 8.8).
 
   It is a plug of the endpoint, before the JSON:API content type check and
   the body parser, since it takes plain JSON and needs the body's exact bytes
@@ -44,18 +45,8 @@ defmodule LoyaltyEngineApi.DemoReceiver do
     end
   end
 
-  defp handle(%Plug.Conn{method: "GET"} = conn, partner_id) do
-    case Ecto.UUID.cast(partner_id) do
-      {:ok, partner_id} ->
-        send_json(conn, 200, %{data: Enum.map(Inbox.list(partner_id), &render/1)})
-
-      :error ->
-        send_json(conn, 404, %{error: "unknown partner"})
-    end
-  end
-
   defp handle(conn, _partner_id),
-    do: conn |> put_resp_header("allow", "GET, POST") |> send_resp(405, "")
+    do: conn |> put_resp_header("allow", "POST") |> send_resp(405, "")
 
   defp receive_delivery(conn, endpoint) do
     {:ok, body, conn} = read_body(conn, length: @max_body)
@@ -70,6 +61,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
 
     :ok =
       Inbox.record(endpoint.partner_id, %{
+        id: Ecto.UUID.generate(),
         webhook_id: webhook_id,
         event_type: (is_map(payload) && payload["type"]) || nil,
         verified: verified?,
@@ -111,17 +103,6 @@ defmodule LoyaltyEngineApi.DemoReceiver do
       {:ok, payload} -> payload
       {:error, _reason} -> body
     end
-  end
-
-  defp render(delivery) do
-    %{
-      webhookId: delivery.webhook_id,
-      eventType: delivery.event_type,
-      verified: delivery.verified,
-      answeredWith: delivery.answered_with,
-      receivedAt: delivery.received_at,
-      payload: delivery.payload
-    }
   end
 
   defp send_json(conn, status, document) do

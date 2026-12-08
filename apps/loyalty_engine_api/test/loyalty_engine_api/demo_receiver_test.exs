@@ -5,17 +5,34 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
+  alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
   alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Signature
 
+  @media_type "application/vnd.api+json"
+
   setup do
-    stub_with_adapter(PartnerStore)
+    for adapter <- [PartnerStore, UserStore, TokenStore, ApiKeyStore],
+        do: stub_with_adapter(adapter)
+
     {:ok, partner} = Partners.register(%{name: "Receiver Inc"})
     {:ok, endpoint} = Webhooks.fetch_endpoint(partner.public_id)
-    %{partner: partner.public_id, secret: endpoint.secret}
+    token = token!("ada@receiver.example", partner_id: partner.public_id)
+    %{partner: partner.public_id, secret: endpoint.secret, token: token}
   end
+
+  defp token!(email, attrs) do
+    {:ok, user} = Identity.register_user(Map.new([{:email, email} | attrs]))
+    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    secret
+  end
+
+  defp bearer(secret), do: put_req_header(build_conn(), "authorization", "Bearer " <> secret)
 
   defp body(id), do: Jason.encode!(%{id: id, type: "transaction.earned", data: %{}})
 
@@ -30,13 +47,30 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     |> post("/api/demo/webhook-receiver/#{ctx.partner}#{opts[:query]}", body)
   end
 
-  defp received(partner) do
-    conn = get(build_conn(), "/api/demo/webhook-receiver/#{partner}")
+  # The deliveries the partner of the caller reads, as their attributes.
+  defp received(conn) do
+    conn = get(conn, ~p"/api/v1/demo-receiver/deliveries")
     assert conn.status == 200
-    Jason.decode!(conn.resp_body)["data"]
+    assert_documented(conn)
+    assert get_resp_header(conn, "content-type") == [@media_type]
+
+    for %{"type" => "demoDeliveries", "attributes" => attributes} <-
+          Jason.decode!(conn.resp_body)["data"],
+        do: attributes
   end
 
-  test "[RM_8_5] accepts a delivery signed with the partner's secret and lists it", ctx do
+  test "[RM_8_5] fails every time without a number of times", ctx do
+    assert Enum.map(1..2, fn _try -> deliver(ctx, "evt_1", query: "?fail=500").status end) ==
+             [500, 500]
+  end
+
+  test "[RM_8_5] rejects a delivery for an unknown partner", ctx do
+    assert deliver(%{ctx | partner: Ecto.UUID.generate()}, "evt_1").status == 404
+    assert deliver(%{ctx | partner: "42"}, "evt_1").status == 404
+  end
+
+  test "[RM_8_8] accepts a delivery signed with the partner's secret and lists it to the partner",
+       ctx do
     assert deliver(ctx, "evt_1").status == 204
 
     assert [
@@ -48,18 +82,18 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
                "receivedAt" => _at,
                "payload" => %{"id" => "evt_1"}
              }
-           ] = received(ctx.partner)
+           ] = received(bearer(ctx.token))
   end
 
-  test "[RM_8_5] rejects a delivery signed with another secret, and lists it as unverified",
+  test "[RM_8_8] rejects a delivery signed with another secret, and lists it as unverified",
        ctx do
     other = "whsec_" <> Base.encode64(:binary.copy(<<7>>, 32))
     assert deliver(ctx, "evt_1", secret: other).status == 401
 
-    assert [%{"verified" => false, "answeredWith" => 401}] = received(ctx.partner)
+    assert [%{"verified" => false, "answeredWith" => 401}] = received(bearer(ctx.token))
   end
 
-  test "[RM_8_5] fails a chosen number of times per event, then accepts it", ctx do
+  test "[RM_8_8] fails a chosen number of times per event, then accepts it", ctx do
     query = "?fail=503&times=2"
 
     assert Enum.map(1..3, fn _try -> deliver(ctx, "evt_1", query: query).status end) ==
@@ -67,7 +101,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
 
     assert deliver(ctx, "evt_2", query: query).status == 503
 
-    assert Enum.map(received(ctx.partner), &{&1["webhookId"], &1["answeredWith"]}) == [
+    assert Enum.map(received(bearer(ctx.token)), &{&1["webhookId"], &1["answeredWith"]}) == [
              {"evt_2", 503},
              {"evt_1", 204},
              {"evt_1", 503},
@@ -75,19 +109,32 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
            ]
   end
 
-  test "[RM_8_5] fails every time without a number of times", ctx do
-    assert Enum.map(1..2, fn _try -> deliver(ctx, "evt_1", query: "?fail=500").status end) ==
-             [500, 500]
-  end
-
-  test "[RM_8_5] keeps each partner's deliveries apart, and rejects an unknown partner", ctx do
-    {:ok, other} = Partners.register(%{name: "Other Receiver Inc"})
+  test "[RM_8_8] lists the deliveries only to the partner's users, API keys, and operators",
+       ctx do
     assert deliver(ctx, "evt_1").status == 204
 
-    assert received(other.public_id) == []
+    %{"data" => %{"attributes" => %{"key" => key}}} =
+      ctx.token
+      |> bearer()
+      |> put_req_header("content-type", @media_type)
+      |> post(
+        ~p"/api/v1/api-keys",
+        Jason.encode!(%{"data" => %{"type" => "apiKeys", "attributes" => %{"name" => "Shop"}}})
+      )
+      |> then(&Jason.decode!(&1.resp_body))
 
-    unknown = Ecto.UUID.generate()
-    assert deliver(%{ctx | partner: unknown}, "evt_1").status == 404
-    assert get(build_conn(), "/api/demo/webhook-receiver/42").status == 404
+    operator = token!("op@receiver.example", operator: true)
+
+    assert [%{"webhookId" => "evt_1"}] = received(bearer(key))
+
+    assert [%{"webhookId" => "evt_1"}] =
+             operator |> bearer() |> put_req_header("x-partner-id", ctx.partner) |> received()
+
+    {:ok, other} = Partners.register(%{name: "Other Receiver Inc"})
+    other_token = token!("bob@other.example", partner_id: other.public_id)
+    assert received(bearer(other_token)) == []
+
+    assert get(build_conn(), ~p"/api/v1/demo-receiver/deliveries").status == 401
+    assert get(build_conn(), "/api/demo/webhook-receiver/#{ctx.partner}").status == 405
   end
 end

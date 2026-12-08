@@ -241,6 +241,82 @@
         ],
         "title": "ActivityIncluded"
       },
+      "DemoDelivery": {
+        "additionalProperties": false,
+        "description": "A delivery of an event of the partner that the demo receiver took",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "answeredWith": {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "eventType": {
+                "nullable": true,
+                "type": "string"
+              },
+              "payload": {
+                "description": "The body received: its JSON, or its text when it is not JSON"
+              },
+              "receivedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "webhookId": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "answeredWith",
+              "eventType",
+              "payload",
+              "receivedAt",
+              "verified",
+              "webhookId"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "demoDeliveries"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "DemoDelivery",
+        "type": "object"
+      },
+      "DemoDeliveryList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DemoDelivery"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "DemoDeliveryList",
+        "type": "object"
+      },
       "DetailedWebhookEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1703,6 +1779,85 @@
         "summary": "Summarize the partner's activity",
         "tags": [
           "Activity"
+        ]
+      }
+    },
+    "/api/v1/demo-receiver/deliveries": {
+      "get": {
+        "callbacks": {},
+        "description": "The last deliveries of the partner's events that the demo receiver took,\nnewest first: whether each one's signature verified, the status it\nanswered, and its payload. The receiver keeps them in memory only.\n",
+        "operationId": "listDemoDeliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoDeliveryList"
+                }
+              }
+            },
+            "description": "The deliveries, newest first"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List what the demo receiver received for the partner",
+        "tags": [
+          "Webhooks"
         ]
       }
     },

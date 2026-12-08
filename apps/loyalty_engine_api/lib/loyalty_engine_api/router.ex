@@ -62,6 +62,7 @@ defmodule LoyaltyEngineApi.Router do
     get "/webhook-events", WebhookEvents.Controller, :index
     get "/webhook-events/:id", WebhookEvents.Controller, :show
     post "/webhook-events/:id/redelivery", WebhookEvents.Controller, :redeliver
+    get "/demo-receiver/deliveries", DemoDeliveries.Controller, :index
   end
 
   # The operator's views of every partner and member (D49), the onboarding of
