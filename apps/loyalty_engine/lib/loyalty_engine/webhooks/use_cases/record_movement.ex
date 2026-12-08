@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Webhooks.UseCases.RecordMovement do
   @moduledoc """
   Use case that records the event of a partner's movement and enqueues its
   delivery, in the movement's database transaction (D62). A partner without
-  an enabled endpoint records nothing.
+  an endpoint gets one at the demo receiver (step 8.5), and a partner whose
+  endpoint is disabled records nothing.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
@@ -11,14 +12,17 @@ defmodule LoyaltyEngine.Webhooks.UseCases.RecordMovement do
   alias LoyaltyEngine.Webhooks.Event
   alias LoyaltyEngine.Webhooks.Payload
   alias LoyaltyEngine.Webhooks.Ports.EventRecorder
+  alias LoyaltyEngine.Webhooks.UseCases.ManageEndpoint
 
   @doc "Records the event of the transaction, with its entries loaded, for the partner."
   @spec call(Ecto.UUID.t(), Transaction.t()) :: :ok
   def call(partner_id, %Transaction{} = transaction) do
-    if event_recorder().enabled_endpoint?(partner_id) do
-      partner_id |> event(transaction) |> event_recorder().insert_event()
-    else
-      :ok
+    case ManageEndpoint.fetch(partner_id) do
+      {:ok, %{enabled: true}} ->
+        partner_id |> event(transaction) |> event_recorder().insert_event()
+
+      _disabled ->
+        :ok
     end
   end
 

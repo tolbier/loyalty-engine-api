@@ -22,11 +22,6 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   alias LoyaltyEngine.Webhooks.Event
 
   @impl true
-  @spec enabled_endpoint?(Ecto.UUID.t()) :: boolean()
-  def enabled_endpoint?(partner_id),
-    do: Repo.exists?(from e in Endpoint, where: e.partner_id == ^partner_id and e.enabled)
-
-  @impl true
   @spec insert_event(Event.t()) :: :ok
   def insert_event(%Event{} = event) do
     {:ok, :ok} =

@@ -8,6 +8,7 @@ defmodule LoyaltyEngineApi.Application do
   def start(_type, _args) do
     children = [
       {LoyaltyEngineApi.RateLimit, clean_period: :timer.minutes(10)},
+      LoyaltyEngineApi.DemoReceiver.Inbox,
       LoyaltyEngineApi.Endpoint
     ]
 

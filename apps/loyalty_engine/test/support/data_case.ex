@@ -56,12 +56,17 @@ defmodule LoyaltyEngine.DataCase do
 
   @doc """
   Makes every movement notify through the real webhooks adapters (D62), for
-  tests of the API: a partner without an endpoint records no event.
+  tests of the API: a partner without an endpoint gets one at the demo
+  receiver, and its movements record events.
   """
   def stub_webhooks do
     LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Bridges.MovementWebhooks)
 
     LoyaltyEngine.PortDoubles.stub_with_adapter(LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore)
+
+    LoyaltyEngine.PortDoubles.stub_with_adapter(
+      LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
+    )
   end
 
   @doc """

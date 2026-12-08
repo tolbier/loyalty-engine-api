@@ -428,8 +428,8 @@ attempts stay.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `partner_id` | reference | Unique: at most one endpoint per partner |
-| `url` | string | An `https` URL, at most 2,048 characters, checked by a constraint too |
+| `partner_id` | reference | Unique: at most one endpoint per partner; created at the demo receiver when first read (step 8.5) |
+| `url` | string | An `https` URL, at most 2,048 characters, or plain http to `localhost` outside production; the constraint `url_is_https_or_local` checks the scheme too |
 | `secret` | encrypted binary | `whsec_` and 32 random bytes in Base64, encrypted with AES-256-GCM, shown once |
 | `enabled` | boolean | A disabled endpoint records no events |
 | `inserted_at`, `updated_at` | timestamps | |

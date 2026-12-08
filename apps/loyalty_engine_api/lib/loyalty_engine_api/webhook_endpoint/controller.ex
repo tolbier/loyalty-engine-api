@@ -25,7 +25,11 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   operation(:show,
     operation_id: "getWebhookEndpoint",
     summary: "Show the partner's webhook endpoint",
-    description: "Its URL and whether it is enabled, without its secret.",
+    description: """
+    Its URL, whether it is enabled, and whether it is the demo receiver,
+    without its secret. A partner without an endpoint gets one at the demo
+    receiver the first time.
+    """,
     parameters: [OpenApiSchema.partner_parameter()],
     security: OpenApiSchema.security(),
     responses:
@@ -40,6 +44,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     Creates the endpoint, an `https` URL that receives the partner's events
     signed with Standard Webhooks, with a new secret that is in this answer
     only; or updates its URL and whether it is enabled, keeping its secret.
+    `demoReceiver: true` points it at the demo receiver instead of a `url`.
     """,
     parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
@@ -124,15 +129,19 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp put_endpoint(partner_id, attributes) do
     attrs =
       for {key, value} <- attributes,
-          key in ["url", "enabled"],
+          key in ["url", "enabled", "demoReceiver"],
           into: %{},
-          do: {String.to_existing_atom(key), value}
+          do: {attribute(key), value}
 
     case Webhooks.put_endpoint(partner_id, attrs) do
       {:ok, endpoint, outcome} -> {:ok, {endpoint, outcome}}
       {:error, %Ecto.Changeset{} = changeset} -> {:error, {:invalid, changeset}}
     end
   end
+
+  defp attribute("url"), do: :url
+  defp attribute("enabled"), do: :enabled
+  defp attribute("demoReceiver"), do: :demo_receiver
 
   # A partner changes its one endpoint again and again, so each change is its
   # own subject in the audit log, which records an action once per subject.
@@ -166,8 +175,11 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp send_error(conn, {:error, :client_generated_id}),
     do: Response.send_errors(conn, 400, [Error.new(400)])
 
-  defp send_error(conn, {:error, reason}) when reason in [:bad_request, :not_found],
-    do: Response.send_common_error(conn, reason)
+  defp send_error(conn, {:error, :partner_not_found}),
+    do: Response.send_common_error(conn, :not_found)
+
+  defp send_error(conn, {:error, :bad_request}),
+    do: Response.send_common_error(conn, :bad_request)
 
   defp error_code(opts) do
     case opts[:validation] do

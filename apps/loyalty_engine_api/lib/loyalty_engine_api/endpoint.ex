@@ -13,6 +13,9 @@ defmodule LoyaltyEngineApi.Endpoint do
   plug Corsica, LoyaltyEngineApi.Cors.corsica_options()
 
   # Before the parsers, so a body that is not JSON:API is rejected undecoded.
+  # A stand-in for a partner's server, outside the API (step 8.5).
+  plug LoyaltyEngineApi.DemoReceiver
+
   plug LoyaltyEngineApi.JsonApi.ContentType
 
   plug Plug.Parsers,

@@ -9,6 +9,7 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
 
   import Ecto.Changeset
 
+  alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.EncryptedBinary
 
   @type t :: %__MODULE__{
@@ -23,6 +24,8 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
 
   @typedoc "The attributes a partner sets: its URL and whether it is enabled."
   @type attrs :: %{optional(:url) => term(), optional(:enabled) => term()}
+
+  @local_hosts ["localhost", "127.0.0.1"]
 
   @secret_prefix "whsec_"
 
@@ -60,13 +63,22 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
     |> validate_required([:url, :enabled])
     |> validate_length(:url, max: 2048)
     |> validate_change(:url, &validate_https/2)
-    |> check_constraint(:url, name: :url_is_https, message: "must be an https URL")
+    |> check_constraint(:url, name: :url_is_https_or_local, message: "must be an https URL")
   end
 
   defp validate_https(:url, url) do
     case URI.parse(url) do
       %URI{scheme: "https", host: host} when is_binary(host) and host != "" -> []
+      %URI{scheme: "http", host: host} when host in @local_hosts -> local_http()
       _other -> [url: "must be an https URL"]
     end
+  end
+
+  # Plain http to the local server, for the demo receiver in development and
+  # tests only.
+  defp local_http do
+    if Config.fetch!(LoyaltyEngine.Webhooks, :allow_local_http),
+      do: [],
+      else: [url: "must be an https URL"]
   end
 end

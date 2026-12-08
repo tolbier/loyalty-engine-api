@@ -73,12 +73,15 @@ flowchart TB
   DomainSup --> Oban[Oban, queue webhooks]
   Oban --> Worker[DeliveryWorker jobs]
   ApiSup[LoyaltyEngineApi.Supervisor] --> RateLimit[LoyaltyEngineApi.RateLimit, ETS]
+  ApiSup --> Inbox[DemoReceiver.Inbox]
   ApiSup --> Endpoint[LoyaltyEngineApi.Endpoint]
   SwooshSup[Swoosh.Supervisor] --> Mailbox[local mailbox storage, development]
 ```
 
 `LoyaltyEngineApi.RateLimit` is a Hammer counter in ETS, cleaned every ten
-minutes; it starts before the endpoint that uses it. Swoosh, a dependency of
+minutes; it starts before the endpoint that uses it. Since step 8.5
+`DemoReceiver.Inbox` keeps in memory what the demo receiver got, before the
+endpoint too. Swoosh, a dependency of
 the domain, starts its own application, which keeps the local mailbox in
 development and nothing in test and production.
 
@@ -137,7 +140,9 @@ in production (D62).
 
 ### HTTP behavior
 
-The endpoint parses only JSON request bodies. Before parsing,
+The endpoint parses only JSON request bodies. First, since step 8.5, the
+`DemoReceiver` plug answers its own path, which takes plain JSON outside the
+API (see Webhooks). Before parsing,
 `JsonApi.ContentType` answers `415` to any request with a body whose
 `Content-Type` is not exactly `application/vnd.api+json`, so such a body is
 never decoded. It keeps no server-side session state of Plug: sign-in sessions
@@ -224,6 +229,8 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     controller.ex, json.ex, open_api.ex    show, set, rotate its secret
   webhook_events/                          the partner's events (D62)
     controller.ex, json.ex, open_api.ex    list, show, redeliver
+  demo_receiver.ex                         endpoint plug: a partner's stand-in
+  demo_receiver/inbox.ex                   what it received, in memory
   json_api/                                shared JSON:API code (D18)
     document.ex                            reads a request document's data
     response.ex                            media type, documents, and errors
@@ -1115,7 +1122,8 @@ nothing, and a notification that fails rolls the movement back.
 `Bridges.MovementWebhooks` implements the port by calling the facade
 `Webhooks.record_movement/2`, which runs `RecordMovement`. It lives outside
 both contexts, so neither knows the other, and it enters `Webhooks` only
-through its facade. A partner without an enabled endpoint records nothing.
+through its facade. A partner without an endpoint gets one at the demo
+receiver, since step 8.5, and one whose endpoint is disabled records nothing.
 Otherwise it builds the event: an `evt_…` public id, the type of the
 movement's kind, `transaction.earned`, `transaction.redeemed`, or
 `transaction.reversed`, and the JSON payload, built once with
@@ -1171,6 +1179,31 @@ with the secret, among the space-separated signatures of the header,
 compared in constant time with `:crypto.hash_equals/2`. A changed body or
 id, another secret, or an old timestamp fails.
 
+Since step 8.5 a demo receiver stands in for a partner's server, so the demo
+shows the webhooks arriving without one, and every partner's endpoint points
+at it until the partner sets its own URL. `Webhooks.fetch_endpoint/1`, which
+`RecordMovement` and the endpoint's routes call, creates a partner's missing
+endpoint at the demo receiver, enabled, with a secret, so existing partners
+need no setup. `demoReceiver: true` in `PUT /api/v1/webhook-endpoint` points
+it back there, which the web client's switch uses, and the resource tells
+whether it does. Its URL is the `demo_receiver_url` configured by
+`config/runtime.exs`: `https://` and `PHX_HOST` in production, and
+`http://localhost` and the `PORT` elsewhere, whose plain http the endpoint
+accepts only where `allow_local_http` is set, outside production.
+
+The receiver is `LoyaltyEngineApi.DemoReceiver`, a plug of the endpoint ahead
+of `JsonApi.ContentType` and the body parser, since it takes plain JSON and
+needs the body's exact bytes. It is not part of the API's description.
+
+| Method and path | Answer |
+| --- | --- |
+| `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner; `?fail=503` answers that status instead, and `&times=2` only to the first 2 arrivals of each event |
+| `GET /api/demo/webhook-receiver/:partner_id` | `200`, the partner's last 50 deliveries, newest first: `webhookId`, `eventType`, `verified`, `answeredWith`, `receivedAt`, and `payload` |
+
+`DemoReceiver.Inbox`, a GenServer of the API's supervisor, keeps the
+deliveries and counts each event's arrivals, in memory: a restart empties it,
+while the events and attempts stay in the database.
+
 ```mermaid
 flowchart LR
   Oban[Oban, queue webhooks] --> Worker[DeliveryWorker.perform]
@@ -1200,9 +1233,9 @@ Since step 8.3 the API manages them (D62):
 
 | Method and path | Operation | Credentials | Success |
 | --- | --- | --- | --- |
-| `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL and whether it is enabled, without the secret, or `404` |
+| `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL, whether it is enabled, and `demoReceiver`, without the secret |
 | `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `201` with the secret shown once, or `200` for an update, which keeps it |
-| `POST /api/v1/webhook-endpoint/secret-rotation` | `rotateWebhookSecret` | The same | `200`, the new secret shown once, or `404` without an endpoint |
+| `POST /api/v1/webhook-endpoint/secret-rotation` | `rotateWebhookSecret` | The same | `200`, the new secret shown once |
 | `GET /api/v1/webhook-events` | `listWebhookEvents` | The partner's API key too | `200`, a page of events, newest first |
 | `GET /api/v1/webhook-events/:id` | `getWebhookEvent` | The partner's API key too | `200`, the event, its payload, and its attempts in order |
 | `POST /api/v1/webhook-events/:id/redelivery` | `redeliverWebhookEvent` | The partner's API key too | `202`, the event `pending` again, or `409` `not_failed` |
@@ -1296,6 +1329,9 @@ flowchart LR
   `http://localhost:5173/sign-in` and `sign-in@localhost`; production
   requires `SIGN_IN_URL` and `RESEND_API_KEY` and sends with Resend. Tests use
   `https://app.test/sign-in` and `sign-in@mail.test`.
+- Every environment sets `demo_receiver_url`, the demo receiver's URL for
+  each partner, from `PHX_HOST` in production and from `PORT` elsewhere, and
+  `allow_local_http`, true outside production (step 8.5).
 - Production requires `WEBHOOK_ENCRYPTION_KEY`, 32 random bytes in Base64,
   the key of `Infrastructure.EncryptedBinary`, and stops startup without it or with
   another length. Development and tests use a fixed key from
@@ -1470,7 +1506,7 @@ its operation declares for that status (D40).
 | --- | --- |
 | `:unit` | The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit

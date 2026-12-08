@@ -1064,6 +1064,10 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "demoReceiver": {
+                "description": "Whether it is the demo receiver, every partner's default",
+                "type": "boolean"
+              },
               "enabled": {
                 "description": "Whether movements notify it",
                 "type": "boolean"
@@ -1083,6 +1087,7 @@
               }
             },
             "required": [
+              "demoReceiver",
               "enabled",
               "insertedAt",
               "updatedAt",
@@ -1116,6 +1121,10 @@
               "attributes": {
                 "additionalProperties": false,
                 "properties": {
+                  "demoReceiver": {
+                    "description": "true points the endpoint at the demo receiver, without a url",
+                    "type": "boolean"
+                  },
                   "enabled": {
                     "default": true,
                     "type": "boolean"
@@ -1126,9 +1135,6 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "url"
-                ],
                 "type": "object"
               },
               "type": {
@@ -2992,6 +2998,10 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "demoReceiver": {
+                "description": "Whether it is the demo receiver, every partner's default",
+                "type": "boolean"
+              },
               "enabled": {
                 "description": "Whether movements notify it",
                 "type": "boolean"
@@ -3015,6 +3025,7 @@
               }
             },
             "required": [
+              "demoReceiver",
               "enabled",
               "insertedAt",
               "secret",
@@ -6059,7 +6070,7 @@
     "/api/v1/webhook-endpoint": {
       "get": {
         "callbacks": {},
-        "description": "Its URL and whether it is enabled, without its secret.",
+        "description": "Its URL, whether it is enabled, and whether it is the demo receiver,\nwithout its secret. A partner without an endpoint gets one at the demo\nreceiver the first time.\n",
         "operationId": "getWebhookEndpoint",
         "parameters": [
           {
@@ -6149,7 +6160,7 @@
       },
       "put": {
         "callbacks": {},
-        "description": "Creates the endpoint, an `https` URL that receives the partner's events\nsigned with Standard Webhooks, with a new secret that is in this answer\nonly; or updates its URL and whether it is enabled, keeping its secret.\n",
+        "description": "Creates the endpoint, an `https` URL that receives the partner's events\nsigned with Standard Webhooks, with a new secret that is in this answer\nonly; or updates its URL and whether it is enabled, keeping its secret.\n`demoReceiver: true` points it at the demo receiver instead of a `url`.\n",
         "operationId": "putWebhookEndpoint",
         "parameters": [
           {

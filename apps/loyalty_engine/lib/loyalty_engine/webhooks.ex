@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.Webhooks do
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Event
   alias LoyaltyEngine.Webhooks.Ports.EndpointRegistrar
+  alias LoyaltyEngine.Webhooks.Signature
   alias LoyaltyEngine.Webhooks.UseCases.ManageEndpoint
   alias LoyaltyEngine.Webhooks.UseCases.RecordMovement
   alias LoyaltyEngine.Webhooks.UseCases.ReviewEvents
@@ -30,25 +31,46 @@ defmodule LoyaltyEngine.Webhooks do
   @spec record_movement(Ecto.UUID.t(), Transaction.t()) :: :ok
   defdelegate record_movement(partner_id, transaction), to: RecordMovement, as: :call
 
-  @doc "The partner's endpoint, or `{:error, :not_found}`; its secret is not to be shown."
-  @spec fetch_endpoint(Ecto.UUID.t()) :: {:ok, Endpoint.t()} | {:error, :not_found}
+  @doc """
+  The partner's endpoint; its secret is not to be shown. A partner without
+  one gets one at the demo receiver, enabled, the first time.
+  """
+  @spec fetch_endpoint(term()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
   defdelegate fetch_endpoint(partner_id), to: ManageEndpoint, as: :fetch
 
   @doc """
   Creates the partner's endpoint, an `https` URL, enabled unless `enabled`
   says otherwise, with a new secret to show once; or updates its URL and
-  whether it is enabled, keeping its secret. Returns `{:error,
+  whether it is enabled, keeping its secret. `demo_receiver: true` sets the
+  demo receiver's URL instead of `url`. Returns `{:error,
   :partner_not_found}` for a partner id that is not a UUID, and the changeset
   for an invalid URL or an unknown partner.
   """
-  @spec put_endpoint(term(), Endpoint.attrs()) ::
+  @spec put_endpoint(term(), ManageEndpoint.attrs()) ::
           {:ok, Endpoint.t(), EndpointRegistrar.outcome()}
           | {:error, :partner_not_found | Ecto.Changeset.t()}
   defdelegate put_endpoint(partner_id, attrs), to: ManageEndpoint, as: :put
 
-  @doc "Gives the partner's endpoint a new secret, to show once, or `{:error, :not_found}`."
-  @spec rotate_secret(Ecto.UUID.t()) :: {:ok, Endpoint.t()} | {:error, :not_found}
+  @doc "Gives the partner's endpoint a new secret, to show once."
+  @spec rotate_secret(term()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
   defdelegate rotate_secret(partner_id), to: ManageEndpoint
+
+  @doc "The URL of the demo receiver for the partner, its default endpoint (step 8.5)."
+  @spec demo_receiver_url(Ecto.UUID.t()) :: String.t()
+  defdelegate demo_receiver_url(partner_id), to: ManageEndpoint
+
+  @doc "Whether the endpoint is the demo receiver."
+  @spec demo_receiver?(Endpoint.t()) :: boolean()
+  defdelegate demo_receiver?(endpoint), to: ManageEndpoint
+
+  @doc """
+  Verifies a delivery as its partner does, with the endpoint's secret: the
+  `webhook-*` headers, among any `{name, value}` pairs, and the body, at
+  `now` in Unix seconds.
+  """
+  @spec verify_delivery(String.t(), [{String.t(), String.t()}], binary(), integer()) ::
+          :ok | {:error, Signature.verify_error()}
+  defdelegate verify_delivery(secret, headers, body, now), to: Signature, as: :verify
 
   @doc "Lists a page of the partner's events, newest first, as `Page.new/1` validates it."
   @spec list_events(Ecto.UUID.t(), term()) :: {:ok, event_listing()} | {:error, :invalid_page}
