@@ -384,6 +384,9 @@ unauthenticated request is rejected.
 - [x] **8.18** Publish the internal API reference, read only, on GitHub
   Pages: a Scalar page over the exported `openapi.json`, which a workflow
   publishes after each merge that changes it, and update D63.
+- [x] **8.19** Gather the project's links in the README: the web app, the
+  API, the partner and internal API references and their OpenAPI documents,
+  the local server's, and the web client's repository.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
