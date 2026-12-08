@@ -47,6 +47,7 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
   endpoint_registrar: LoyaltyEngine.Webhooks.EndpointRegistrarMock,
   event_recorder: LoyaltyEngine.Webhooks.EventRecorderMock,
   delivery_log: LoyaltyEngine.Webhooks.DeliveryLogMock,
+  event_history: LoyaltyEngine.Webhooks.EventHistoryMock,
   webhook_sender: LoyaltyEngine.Webhooks.WebhookSenderMock,
   req_options: [plug: {Req.Test, LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient}, retry: false]
 

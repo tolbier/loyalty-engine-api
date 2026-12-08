@@ -77,6 +77,16 @@ defmodule LoyaltyEngine.Identity.User do
     for {role, true} <- [operator: operator, partner_user: partner_id != nil], do: role
   end
 
+  @doc """
+  Whether the user manages the partner's settings, such as its API keys and
+  its webhook endpoint: its own users, and operators, who act for any
+  partner (D52).
+  """
+  @spec manages_partner?(t(), Ecto.UUID.t()) :: boolean()
+  def manages_partner?(%__MODULE__{operator: true}, _partner_id), do: true
+  def manages_partner?(%__MODULE__{partner_id: partner_id}, partner_id), do: is_binary(partner_id)
+  def manages_partner?(%__MODULE__{}, _partner_id), do: false
+
   defp error_code(:required), do: :required
   defp error_code(validation) when validation in [:format, :cast], do: :invalid_format
 end

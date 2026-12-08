@@ -81,4 +81,6 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
   defp resource_type(:transaction), do: "transactions"
   defp resource_type(:partner), do: "partners"
   defp resource_type(:personal_token), do: "personalTokens"
+  defp resource_type(:webhook_endpoint), do: "webhookEndpoints"
+  defp resource_type(:webhook_event), do: "webhookEvents"
 end

@@ -40,6 +40,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Webhooks.Ports.EndpointRegistrar,
     LoyaltyEngine.Webhooks.Ports.EventRecorder,
     LoyaltyEngine.Webhooks.Ports.DeliveryLog,
+    LoyaltyEngine.Webhooks.Ports.EventHistory,
     LoyaltyEngine.Webhooks.Ports.WebhookSender
   ]
 

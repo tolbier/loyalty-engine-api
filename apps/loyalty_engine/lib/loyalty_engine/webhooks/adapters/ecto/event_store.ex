@@ -3,14 +3,17 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   Ecto adapter of the webhook events and their attempts (D62). It records an
   event with its Oban job in one transaction, which joins the movement's, so
   the jobs table is the outbox. An attempt locks its event, so two jobs of
-  one event number their attempts one after the other.
+  one event number their attempts one after the other. It also lists a
+  partner's events and redelivers a failed one.
   """
 
   @behaviour LoyaltyEngine.Webhooks.Ports.DeliveryLog
+  @behaviour LoyaltyEngine.Webhooks.Ports.EventHistory
   @behaviour LoyaltyEngine.Webhooks.Ports.EventRecorder
 
   import Ecto.Query, only: [from: 2]
 
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Webhooks.Adapters.Oban.DeliveryWorker
@@ -80,4 +83,62 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
 
     :ok
   end
+
+  @impl true
+  @spec list_events(Ecto.UUID.t(), Page.t()) :: Page.result(Event.t())
+  def list_events(partner_id, page) do
+    query = of_partner(partner_id)
+
+    # The id breaks ties between events of the same instant, so pages are stable.
+    entries =
+      Repo.all(
+        from e in query,
+          order_by: [desc: e.inserted_at, desc: e.id],
+          limit: ^page.size,
+          offset: ^Page.offset(page)
+      )
+
+    %{entries: entries, total: Repo.aggregate(query, :count)}
+  end
+
+  @impl true
+  @spec fetch_event(Ecto.UUID.t(), String.t()) :: {:ok, Event.t()} | {:error, :not_found}
+  def fetch_event(partner_id, public_id) do
+    attempts = from a in Attempt, order_by: a.number
+
+    query =
+      from e in of_partner(partner_id),
+        where: e.public_id == ^public_id,
+        preload: [attempts: ^attempts]
+
+    case Repo.one(query) do
+      nil -> {:error, :not_found}
+      event -> {:ok, event}
+    end
+  end
+
+  @impl true
+  @spec redeliver_event(Ecto.UUID.t(), String.t()) ::
+          {:ok, Event.t()} | {:error, :not_found | :not_failed}
+  def redeliver_event(partner_id, public_id) do
+    Transaction.run(fn ->
+      query =
+        from e in of_partner(partner_id), where: e.public_id == ^public_id, lock: "FOR UPDATE"
+
+      case Repo.one(query) do
+        %Event{status: :failed} = event ->
+          event = Repo.update!(Ecto.Changeset.change(event, status: :pending))
+          :ok = enqueue(event.id)
+          {:ok, event}
+
+        %Event{} ->
+          {:error, :not_failed}
+
+        nil ->
+          {:error, :not_found}
+      end
+    end)
+  end
+
+  defp of_partner(partner_id), do: from(e in Event, where: e.partner_id == ^partner_id)
 end

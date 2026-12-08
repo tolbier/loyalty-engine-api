@@ -51,10 +51,8 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
     end
   end
 
-  # The partner's own users and operators, who act for any partner (D52).
-  defp allowed(%User{operator: true}, _partner_id), do: :ok
-  defp allowed(%User{partner_id: partner_id}, partner_id) when is_binary(partner_id), do: :ok
-  defp allowed(_user, _partner_id), do: {:error, :not_allowed}
+  defp allowed(user, partner_id),
+    do: if(User.manages_partner?(user, partner_id), do: :ok, else: {:error, :not_allowed})
 
   @spec api_key_manager() :: ApiKeyManager.t()
   defp api_key_manager, do: Config.fetch!(LoyaltyEngine.Identity, :api_key_manager)

@@ -9,6 +9,8 @@ defmodule LoyaltyEngine.Webhooks.Event do
 
   use Ecto.Schema
 
+  alias LoyaltyEngine.Webhooks.Attempt
+
   @type type :: :"transaction.earned" | :"transaction.redeemed" | :"transaction.reversed"
   @type status :: :pending | :delivered | :failed
 
@@ -20,6 +22,7 @@ defmodule LoyaltyEngine.Webhooks.Event do
           type: type() | nil,
           payload: binary() | nil,
           status: status(),
+          attempts: [Attempt.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -34,6 +37,8 @@ defmodule LoyaltyEngine.Webhooks.Event do
 
     field :payload, :binary
     field :status, Ecto.Enum, values: [:pending, :delivered, :failed], default: :pending
+
+    has_many :attempts, Attempt, foreign_key: :event_id
 
     timestamps(type: :utc_datetime_usec)
   end

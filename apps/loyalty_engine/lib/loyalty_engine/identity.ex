@@ -44,6 +44,13 @@ defmodule LoyaltyEngine.Identity do
   defdelegate roles(user), to: User
 
   @doc """
+  Whether the user manages the partner's settings, such as its webhook
+  endpoint: its own users and operators (D52).
+  """
+  @spec manages_partner?(User.t(), Ecto.UUID.t()) :: boolean()
+  defdelegate manages_partner?(user, partner_id), to: User
+
+  @doc """
   Emails a sign-in link to the user with this email, without regard to case.
   It returns `:ok` whether the user exists or not, and when the email cannot
   be sent, so the answer never reveals who has an account.

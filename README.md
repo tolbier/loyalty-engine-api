@@ -33,7 +33,9 @@ program (D53), reconcile the ledger (D55), and read the audit log of who did
 what, for which partner, when, and with which details, which every write
 records (D57, D58). Every earn, redemption, and reversal also queues a signed
 webhook to the partner's endpoint, when it has one, which Oban delivers and
-retries (D62). Every
+retries; its users set the endpoint and rotate its secret, and its users and
+systems list the events with their attempts and redeliver a failed one
+(D62). Every
 endpoint except the
 health check, the API reference, and sign-in requires credentials (D48).
 
@@ -207,6 +209,16 @@ curl -i http://localhost:4000/api/v1/members \
   -d '{"data":{"type":"members","attributes":{"customerReference":"C-1","name":"Ada","email":"ada@example.com"}}}'
 curl -i http://localhost:4000/api/v1/members -H "Authorization: Bearer $KEY"
 curl -i http://localhost:4000/api/v1/members/<id>/wallets -H "Authorization: Bearer $KEY"
+```
+
+A partner user sets the partner's webhook endpoint with `PUT
+/api/v1/webhook-endpoint`, whose answer shows its `whsec_` secret once, and
+the partner's systems see each event's attempts and redeliver a failed one:
+
+```bash
+curl -i http://localhost:4000/api/v1/webhook-events -H "Authorization: Bearer $KEY"
+curl -i -X POST http://localhost:4000/api/v1/webhook-events/evt_.../redelivery \
+  -H "Authorization: Bearer $KEY"
 ```
 
 The files in `apps/loyalty_engine_api/requests/` have a request for every
