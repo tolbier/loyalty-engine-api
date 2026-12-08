@@ -33,6 +33,10 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   that move points require an `Idempotency-Key` header, and a retry with the
   same key and request returns the same transaction.
 
+  An error answers with a JSON:API `errors` array. Decide on each error's
+  `status`, `code`, and `source.pointer`, which are stable; its `title` and
+  `detail` are text for developers and may change.
+
   ## Webhooks
 
   Every earn, redemption, and reversal of the partner's members is sent to
