@@ -16,6 +16,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
+  alias LoyaltyEngineApi.JsonApi.ResourceId
   alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.WebhookEndpoint.JSON
   alias LoyaltyEngineApi.WebhookEndpoint.OpenApi
@@ -138,7 +139,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
 
   # A partner changes its one endpoint again and again, so each change is its
   # own subject in the audit log, which records an action once per subject.
-  defp change(type), do: {type, Ecto.UUID.generate()}
+  defp change(type), do: {type, ResourceId.generate()}
 
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =

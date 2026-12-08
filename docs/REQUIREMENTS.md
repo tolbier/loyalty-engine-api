@@ -368,6 +368,11 @@ unauthenticated request is rejected.
   summary, which no client reads since the web's step 7.15 pages the
   partner's transactions, with its port call, schema, and tests, and update
   D50.
+- [x] **8.14** Remove the last `Ecto.UUID` from the HTTP application: its
+  specs name its own id types, and the ids it makes, for a demo delivery and
+  for an audit subject recorded each time, come from one helper of its own.
+- [ ] **8.15** Remove the unused `LoyaltyEngine.SqlConstraints` import that
+  makes the core's tests warn.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

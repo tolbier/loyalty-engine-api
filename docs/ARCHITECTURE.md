@@ -269,9 +269,12 @@ apps/loyalty_engine_api/requests/          manual requests, one file per use cas
 - Each capability of the domain has a folder with its HTTP code.
 - `json_api/` holds what all capabilities share, as `infrastructure/` does in
   the domain. There is no folder by technical category, such as `controllers/`.
-- Controllers answer the domain's reasons and field error codes; none knows
-  Ecto's changesets. `JsonApi.Response.send_common_error/2` answers once the
-  reasons every capability shares, since step 8.11: `400` for a bad request,
+- Controllers answer the domain's reasons and field error codes, and no module
+  of the HTTP application names Ecto: since step 8.14 the ids it makes, a
+  demo delivery's and an audit subject's for a change recorded each time,
+  come from `JsonApi.ResourceId`, a UUID version 4.
+  `JsonApi.Response.send_common_error/2` answers once the reasons every
+  capability shares, since step 8.11: `400` for a bad request,
   an invalid page, or a client-generated id, `404` for a resource not found,
   and `409` for a request document of another type, naming the endpoint's.
   A creation whose ids the server generates, of members, transactions, and

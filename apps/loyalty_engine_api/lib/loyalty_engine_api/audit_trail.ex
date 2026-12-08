@@ -7,12 +7,13 @@ defmodule LoyaltyEngineApi.AuditTrail do
   """
 
   alias LoyaltyEngine.Audit
+  alias LoyaltyEngineApi.JsonApi.ResourceId
 
   @typedoc "What was done, as `Audit` names it."
   @type action :: atom()
 
   @typedoc "What it was done on: a type and a public id."
-  @type subject :: {atom(), Ecto.UUID.t()}
+  @type subject :: {atom(), ResourceId.t()}
 
   @typedoc "What the action changed, such as a movement's member, amount, and program."
   @type details :: %{atom() => term()}
@@ -28,7 +29,7 @@ defmodule LoyaltyEngineApi.AuditTrail do
           action(),
           (-> {:ok, result} | {:error, reason}),
           (result -> {subject(), details()}),
-          (result -> Ecto.UUID.t()) | nil
+          (result -> ResourceId.t()) | nil
         ) :: {:ok, result} | {:error, reason}
         when result: term(), reason: term()
   def record_with(conn, action, change, describe, partner_of \\ nil) do

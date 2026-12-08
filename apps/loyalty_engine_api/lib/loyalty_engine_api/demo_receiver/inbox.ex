@@ -9,11 +9,13 @@ defmodule LoyaltyEngineApi.DemoReceiver.Inbox do
 
   use GenServer
 
+  alias LoyaltyEngineApi.JsonApi.ResourceId
+
   @keep 50
 
   @typedoc "A delivery as the receiver saw it."
   @type delivery :: %{
-          id: Ecto.UUID.t(),
+          id: ResourceId.t(),
           webhook_id: String.t() | nil,
           event_type: String.t() | nil,
           verified: boolean(),
@@ -28,17 +30,17 @@ defmodule LoyaltyEngineApi.DemoReceiver.Inbox do
     do: GenServer.start_link(__MODULE__, :ok, Keyword.put_new(opts, :name, __MODULE__))
 
   @doc "Counts one more arrival of the partner's event and returns how many there were."
-  @spec arrive(Ecto.UUID.t(), String.t()) :: pos_integer()
+  @spec arrive(ResourceId.t(), String.t()) :: pos_integer()
   def arrive(partner_id, webhook_id),
     do: GenServer.call(__MODULE__, {:arrive, partner_id, webhook_id})
 
   @doc "Keeps a delivery of the partner, dropping the oldest past #{@keep}."
-  @spec record(Ecto.UUID.t(), delivery()) :: :ok
+  @spec record(ResourceId.t(), delivery()) :: :ok
   def record(partner_id, delivery),
     do: GenServer.call(__MODULE__, {:record, partner_id, delivery})
 
   @doc "The partner's deliveries, newest first."
-  @spec list(Ecto.UUID.t()) :: [delivery()]
+  @spec list(ResourceId.t()) :: [delivery()]
   def list(partner_id), do: GenServer.call(__MODULE__, {:list, partner_id})
 
   @impl true
