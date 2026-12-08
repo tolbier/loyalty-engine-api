@@ -170,6 +170,7 @@ is set:
 | `PAGE_MAX_SIZE` | Largest page size a client can request | `100` |
 | `SIGN_IN_URL` | Web client page that receives sign-in links | `http://localhost:5173/sign-in` |
 | `MAIL_FROM` | Address that sends the sign-in emails | `sign-in@localhost` |
+| `DEMO_LINKS_ENABLED` | Whether the operators' permanent demo links sign in, with `true` or `1` (D65) | Off; on in tests |
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker

@@ -187,7 +187,10 @@ are `DATABASE_URL`, `SECRET_KEY_BASE`, `RESEND_API_KEY`, and
 `WEBHOOK_ENCRYPTION_KEY`, the key that encrypts the partners' webhook secrets
 (D62). Generate it in your terminal and never change it afterwards: the
 secrets already stored could no longer be read, and each partner would have
-to set its endpoint again for a new one.
+to set its endpoint again for a new one. `DEMO_LINKS_ENABLED`, not a secret
+but set as one so it changes without a deployment, turns the operators' demo
+links on with `true`; anything else, or leaving it unset, keeps them off
+(D65).
 
 ```bash
 fly secrets set --stage WEBHOOK_ENCRYPTION_KEY="$(openssl rand -base64 32)"
