@@ -1187,7 +1187,9 @@ HMAC-SHA256 of `id.timestamp.body`), and posts it through the
 follows no redirect, and does not retry. Only a `2xx` answer delivers the
 event. Every attempt is recorded in `webhook_attempts` with the next number,
 the URL, the duration, and the status or the error, and the event's status
-changes with it, under a lock on the event. A failed attempt returns an
+changes with it, under a lock on the event, where its status is read too: a
+`delivered` event stays delivered, since an attempt that overlapped the one
+that delivered it may end after it (step 8.9). A failed attempt returns an
 error, so Oban retries it after 5 seconds, 5 minutes, 30 minutes, 2 hours,
 5 hours, and 10 hours twice, 8 attempts in all; the last one marks the event
 `failed`. A delivered event is not posted again, and a job whose event no

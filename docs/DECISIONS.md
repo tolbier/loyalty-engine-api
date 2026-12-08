@@ -2945,6 +2945,11 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   and `Webhooks` is entered only through its facade. No context's adapter
   implements another context's port. A redelivery's attempts continue the
   event's numbering, so the attempt log stays one sequence per event.
+- Two attempts of one event may overlap, both reading it `pending`. Since
+  step 8.9 the store reads the event's status under the lock that numbers
+  its attempts and never demotes `delivered`, so a failure that ends after
+  the success is recorded and cannot make an acknowledged event be delivered
+  again.
 
 ## D63. Publish a partner API reference apart from the internal one
 

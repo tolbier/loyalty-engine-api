@@ -348,7 +348,7 @@ unauthenticated request is rejected.
 - [x] **8.8** Serve the demo receiver's deliveries only to the partner's
   users, API keys, and operators acting for it, under `/api/v1`, instead of
   to anyone who knows the partner's id; the signed `POST` stays as it is.
-- [ ] **8.9** Keep a delivered event delivered when an overlapping attempt
+- [x] **8.9** Keep a delivered event delivered when an overlapping attempt
   fails after it: read the status under the event's lock and record every
   attempt without demoting `delivered`.
 - [ ] **8.10** Harden the demo receiver: answer `413` to a body over its

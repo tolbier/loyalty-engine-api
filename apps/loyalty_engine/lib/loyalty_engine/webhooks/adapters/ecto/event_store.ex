@@ -3,7 +3,8 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   Ecto adapter of the webhook events and their attempts (D62). It records an
   event with its Oban job in one transaction, which joins the movement's, so
   the jobs table is the outbox. An attempt locks its event, so two jobs of
-  one event number their attempts one after the other. It also lists a
+  one event number their attempts one after the other, and a `delivered`
+  event stays delivered whichever ends first. It also lists a
   partner's events and redelivers a failed one.
   """
 
@@ -62,7 +63,13 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   def record_attempt(%Event{id: event_id}, %Attempt{} = attempt, status) do
     {:ok, :ok} =
       Transaction.run(fn ->
-        Repo.one!(from e in Event, where: e.id == ^event_id, lock: "FOR UPDATE", select: e.id)
+        # The status is read under the lock that numbers the attempts, so an
+        # attempt that overlapped one that delivered the event never demotes
+        # it, whichever ends first.
+        current =
+          Repo.one!(
+            from e in Event, where: e.id == ^event_id, lock: "FOR UPDATE", select: e.status
+          )
 
         number =
           Repo.one(from a in Attempt, where: a.event_id == ^event_id, select: max(a.number)) || 0
@@ -70,7 +77,7 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
         Repo.insert!(%{attempt | event_id: event_id, number: number + 1})
 
         Repo.update_all(from(e in Event, where: e.id == ^event_id),
-          set: [status: status, updated_at: DateTime.utc_now()]
+          set: [status: kept_status(current, status), updated_at: DateTime.utc_now()]
         )
 
         {:ok, :ok}
@@ -78,6 +85,9 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
 
     :ok
   end
+
+  defp kept_status(:delivered, _status), do: :delivered
+  defp kept_status(_current, status), do: status
 
   @impl true
   @spec list_events(Ecto.UUID.t(), Page.t()) :: Page.result(Event.t())
