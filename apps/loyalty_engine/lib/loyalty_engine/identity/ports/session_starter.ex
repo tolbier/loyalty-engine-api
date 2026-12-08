@@ -22,7 +22,9 @@ defmodule LoyaltyEngine.Identity.Ports.SessionStarter do
   @callback redeem_invitation(hash :: binary(), valid_since :: DateTime.t()) ::
               {:ok, User.t()} | {:error, :not_found}
 
-  @doc "Stores a new session of a user."
+  @doc """
+  Stores a new session of a user and records it as their last sign-in (D64).
+  """
   @callback insert_session(User.t(), hash :: binary()) :: :ok
 
   @doc "Deletes a session, if it exists."

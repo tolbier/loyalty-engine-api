@@ -16,6 +16,7 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.UseCases.InviteUser
   alias LoyaltyEngine.Identity.UseCases.ListPartnerUsers
   alias LoyaltyEngine.Identity.UseCases.ManageApiKeys
+  alias LoyaltyEngine.Identity.UseCases.ManageOperators
   alias LoyaltyEngine.Identity.UseCases.ManagePersonalTokens
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
   alias LoyaltyEngine.Identity.UseCases.RequestSignInLink
@@ -95,6 +96,29 @@ defmodule LoyaltyEngine.Identity do
   """
   @spec list_partner_users(User.t(), Ecto.UUID.t()) :: {:ok, [User.t()]} | {:error, :not_allowed}
   defdelegate list_partner_users(viewer, partner_id), to: ListPartnerUsers, as: :call
+
+  @doc "The operators, oldest first, to an operator; `:not_allowed` to anyone else (D64)."
+  @spec list_operators(User.t()) :: {:ok, [User.t()]} | {:error, :not_allowed}
+  defdelegate list_operators(viewer), to: ManageOperators, as: :list
+
+  @doc """
+  Invites an operator with an `:email`, on behalf of an operator (D64): it
+  registers them, or makes a user of no role, such as a revoked operator, one
+  again, and emails them an invitation valid once for 7 days. An email of
+  another user answers `{:error, :email_taken}`.
+  """
+  @spec invite_operator(User.t(), term()) ::
+          {:ok, User.t()} | {:error, ManageOperators.invite_error()}
+  defdelegate invite_operator(inviter, attrs), to: ManageOperators, as: :invite
+
+  @doc """
+  Revokes another operator by public id, on behalf of an operator who still
+  is one (D64): it takes the role away and ends every session and token of
+  the user. Revoking oneself answers `{:error, :self}`.
+  """
+  @spec revoke_operator(User.t(), term()) ::
+          {:ok, User.t()} | {:error, ManageOperators.revoke_error()}
+  defdelegate revoke_operator(revoker, public_id), to: ManageOperators, as: :revoke
 
   @doc "Revokes one of a user's personal tokens by public id."
   @spec revoke_personal_token(User.t(), term()) :: :ok | {:error, :not_found}

@@ -49,7 +49,16 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
 
   @impl true
   @spec insert_session(User.t(), binary()) :: :ok
-  def insert_session(user, hash), do: insert!(user, :session, hash)
+  def insert_session(%User{id: id} = user, hash) do
+    :ok = insert!(user, :session, hash)
+
+    {1, _users} =
+      Repo.update_all(from(u in User, where: u.id == ^id),
+        set: [last_signed_in_at: DateTime.utc_now()]
+      )
+
+    :ok
+  end
 
   @impl true
   @spec delete_session(binary()) :: :ok

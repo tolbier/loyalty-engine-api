@@ -49,6 +49,25 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
     |> send_message()
   end
 
+  @impl true
+  @spec deliver_operator_invitation(String.t(), String.t()) :: :ok | {:error, term()}
+  def deliver_operator_invitation(email, link) do
+    new()
+    |> to(email)
+    |> from(Mailer.sender())
+    |> subject("You are invited to operate Loyalty Engine")
+    |> text_body("""
+    You have been invited to operate Loyalty Engine, with access to every
+    partner. Open this link to sign in:
+
+    #{link}
+
+    The link works once, within 7 days. After that, ask for a new sign-in link
+    on the sign-in page with this email.
+    """)
+    |> send_message()
+  end
+
   defp send_message(message) do
     case Mailer.deliver(message) do
       {:ok, _metadata} -> :ok

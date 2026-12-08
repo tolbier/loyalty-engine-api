@@ -1670,7 +1670,9 @@
                   "webhook_endpoint_set",
                   "webhook_secret_rotated",
                   "webhook_event_redelivered",
-                  "api_key_archived"
+                  "api_key_archived",
+                  "operator_invited",
+                  "operator_revoked"
                 ],
                 "type": "string"
               },
@@ -1784,6 +1786,22 @@
           "type"
         ],
         "title": "AuditEntry",
+        "type": "object"
+      },
+      "OperatorCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Operator"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "OperatorCollection",
         "type": "object"
       },
       "PartnerTransactionCollection": {
@@ -2487,6 +2505,19 @@
         "title": "PersonalTokenCollection",
         "type": "object"
       },
+      "OperatorDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Operator"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "OperatorDocument",
+        "type": "object"
+      },
       "CreatedPersonalToken": {
         "additionalProperties": false,
         "properties": {
@@ -2701,6 +2732,62 @@
           "included"
         ],
         "title": "TransactionDocument",
+        "type": "object"
+      },
+      "Operator": {
+        "additionalProperties": false,
+        "description": "An operator, with their status and last sign-in",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "lastSignedInAt": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "status": {
+                "description": "`invited` until the operator first signs in",
+                "enum": [
+                  "invited",
+                  "active"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "insertedAt",
+              "lastSignedInAt",
+              "status"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "users"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "Operator",
         "type": "object"
       },
       "ReconciliationDocument": {
@@ -7426,6 +7513,189 @@
         ]
       }
     },
+    "/api/v1/operator/operators": {
+      "get": {
+        "callbacks": {},
+        "description": "Every operator, oldest first, with their status: `invited` until they first sign in, then `active`. Operators only.",
+        "operationId": "listOperators",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCollection"
+                }
+              }
+            },
+            "description": "The operators"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the operators",
+        "tags": [
+          "Operator"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "description": "Makes the user with the email an operator, registering them, or giving the\nrole back to a revoked operator, and emails them a link to sign in, valid\nfor 7 days. An email of a partner user or an operator answers `422`\n`taken`. Recorded in the audit log. Operators only.\n",
+        "operationId": "inviteOperator",
+        "parameters": [
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInvitation"
+              }
+            }
+          },
+          "description": "A users document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorDocument"
+                }
+              }
+            },
+            "description": "The invited operator"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Invite an operator",
+        "tags": [
+          "Operator"
+        ]
+      }
+    },
     "/api/v1/webhook-events/{id}": {
       "get": {
         "callbacks": {},
@@ -7828,6 +8098,110 @@
         "summary": "List a member's wallets",
         "tags": [
           "Wallets"
+        ]
+      }
+    },
+    "/api/v1/operator/operators/{id}": {
+      "delete": {
+        "callbacks": {},
+        "description": "Takes the operator role from another operator and ends every session and\ntoken of theirs. Revoking oneself answers `409` `operator_self_revocation`,\nso the platform always keeps an operator. Recorded in the audit log.\nOperators only.\n",
+        "operationId": "revokeOperator",
+        "parameters": [
+          {
+            "description": "The operator's public id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Revoke an operator",
+        "tags": [
+          "Operator"
         ]
       }
     }

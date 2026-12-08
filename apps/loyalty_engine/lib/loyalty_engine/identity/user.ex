@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Identity.User do
   @moduledoc """
   A person who signs in, identified by their email (D42). It is the context's
   entity and its Ecto schema. `public_id` identifies the user outside this
-  context; `id` never leaves it.
+  context; `id` never leaves it. `last_signed_in_at` is `nil` until the user
+  first signs in, as for an invited operator (D64).
 
   Roles come from the user and their links: `operator` is a flag of the user,
   `partner_user` comes from `partner_id`, the public id of the partner in the
@@ -20,6 +21,7 @@ defmodule LoyaltyEngine.Identity.User do
           email: String.t() | nil,
           operator: boolean(),
           partner_id: Ecto.UUID.t() | nil,
+          last_signed_in_at: DateTime.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -42,6 +44,7 @@ defmodule LoyaltyEngine.Identity.User do
     field :email, :string
     field :operator, :boolean, default: false
     field :partner_id, Ecto.UUID
+    field :last_signed_in_at, :utc_datetime_usec
 
     timestamps()
   end

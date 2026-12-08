@@ -79,18 +79,6 @@ defmodule LoyaltyEngine.IdentityTest do
     end
   end
 
-  test "[RM_7_5] signs in once with the emailed token and authenticates the session" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
-    token = emailed_token("ada@example.com")
-
-    assert {:ok, %{user: ^user, session_token: session}} = Identity.sign_in(token)
-    assert Identity.sign_in(token) == {:error, :invalid_link}
-    assert Identity.authenticate(:session, session) == {:ok, user}
-
-    assert Identity.sign_out(session) == :ok
-    assert Identity.authenticate(:session, session) == {:error, :unauthenticated}
-  end
-
   test "[RM_7_5] does not sign in with an unknown token, nor authenticate a link token" do
     {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
     token = emailed_token("ada@example.com")
@@ -259,6 +247,115 @@ defmodule LoyaltyEngine.IdentityTest do
 
     for viewer <- [kim, nobody] do
       assert Identity.list_partner_users(viewer, partner) == {:error, :not_allowed}
+    end
+  end
+
+  test "[RM_8_20] signs in once with the emailed token, recording when, and authenticates the session" do
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    token = emailed_token("ada@example.com")
+
+    assert {:ok, %{user: ^user, session_token: session}} = Identity.sign_in(token)
+    assert Identity.sign_in(token) == {:error, :invalid_link}
+    assert {:ok, signed_in} = Identity.authenticate(:session, session)
+    assert {signed_in.public_id, user.last_signed_in_at} == {user.public_id, nil}
+    assert %DateTime{} = signed_in.last_signed_in_at
+
+    assert Identity.sign_out(session) == :ok
+    assert Identity.authenticate(:session, session) == {:error, :unauthenticated}
+  end
+
+  describe "operators" do
+    setup do
+      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+      %{operator: operator}
+    end
+
+    defp expect_operator_invitation do
+      test = self()
+
+      expect(SignInLinkSenderMock, :deliver_operator_invitation, fn to, link ->
+        send(test, {:invitation, to, link})
+        :ok
+      end)
+    end
+
+    defp invited_token(email) do
+      assert_received {:invitation, ^email, "https://app.test/sign-in#token=" <> token}
+      token
+    end
+
+    test "[RM_8_20] an operator invites an operator, who is listed as invited until signing in",
+         %{operator: operator} do
+      expect_operator_invitation()
+
+      assert {:ok, grace} = Identity.invite_operator(operator, %{email: " grace@example.com "})
+
+      assert {grace.email, Identity.roles(grace), grace.last_signed_in_at} ==
+               {"grace@example.com", [:operator], nil}
+
+      assert {:ok, [^operator, ^grace]} = Identity.list_operators(operator)
+
+      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace@example.com"))
+
+      assert {:ok, [_operator, %{last_signed_in_at: %DateTime{}}]} =
+               Identity.list_operators(operator)
+    end
+
+    test "[RM_8_20] rejects an invalid email, a partner user's or an operator's, and a non-operator",
+         %{operator: operator} do
+      partner = LoyaltyEngine.SqlConstraints.insert_partner!("Operators Inc")
+      {:ok, ada} = Identity.register_user(%{email: "ada@ops.example", partner_id: partner})
+
+      assert Identity.invite_operator(operator, %{email: "nope"}) ==
+               {:error, {:invalid, %{email: :invalid_format}}}
+
+      assert Identity.invite_operator(operator, %{email: "ADA@ops.example"}) ==
+               {:error, :email_taken}
+
+      assert Identity.invite_operator(operator, %{email: "op@example.com"}) ==
+               {:error, :email_taken}
+
+      assert Identity.invite_operator(ada, %{email: "kim@example.com"}) == {:error, :not_allowed}
+      assert Identity.list_operators(ada) == {:error, :not_allowed}
+      assert Identity.revoke_operator(ada, operator.public_id) == {:error, :not_allowed}
+    end
+
+    test "[RM_8_20] revokes another operator, ending their sessions and tokens, never oneself",
+         %{operator: operator} do
+      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+      {:ok, %{secret: personal}} = Identity.create_personal_token(grace, %{name: "cli"})
+      {:ok, %{session_token: session}} = Identity.sign_in(emailed_token("grace@example.com"))
+
+      assert Identity.revoke_operator(operator, operator.public_id) == {:error, :self}
+      assert {:ok, revoked} = Identity.revoke_operator(operator, grace.public_id)
+      assert Identity.roles(revoked) == []
+
+      assert Identity.authenticate(:session, session) == {:error, :unauthenticated}
+      assert Identity.authenticate(:personal, personal) == {:error, :unauthenticated}
+      assert Identity.list_operators(operator) == {:ok, [operator]}
+      assert Identity.revoke_operator(operator, grace.public_id) == {:error, :not_found}
+      assert Identity.revoke_operator(operator, Ecto.UUID.generate()) == {:error, :not_found}
+      assert Identity.revoke_operator(operator, "nope") == {:error, :not_found}
+    end
+
+    test "[RM_8_20] a revoked operator cannot revoke anyone, so one operator always remains",
+         %{operator: operator} do
+      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+
+      assert {:ok, _revoked} = Identity.revoke_operator(operator, grace.public_id)
+      assert Identity.revoke_operator(grace, operator.public_id) == {:error, :not_allowed}
+      assert Identity.list_operators(operator) == {:ok, [operator]}
+    end
+
+    test "[RM_8_20] invites a revoked operator again, who is an operator again",
+         %{operator: operator} do
+      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+      {:ok, _revoked} = Identity.revoke_operator(operator, grace.public_id)
+      expect_operator_invitation()
+
+      assert {:ok, again} = Identity.invite_operator(operator, %{email: "Grace@example.com"})
+      assert {again.public_id, Identity.roles(again)} == {grace.public_id, [:operator]}
+      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace@example.com"))
     end
   end
 end

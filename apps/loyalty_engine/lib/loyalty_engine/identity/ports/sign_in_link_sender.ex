@@ -10,4 +10,8 @@ defmodule LoyaltyEngine.Identity.Ports.SignInLinkSender do
   @doc "Sends a new partner user's invitation, with its link and the partner's name (D51)."
   @callback deliver_invitation(email :: String.t(), link :: String.t(), partner :: String.t()) ::
               :ok | {:error, term()}
+
+  @doc "Sends a new operator's invitation, with its link (D64)."
+  @callback deliver_operator_invitation(email :: String.t(), link :: String.t()) ::
+              :ok | {:error, term()}
 end
