@@ -55,6 +55,7 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
   endpoint_registrar: LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore,
   event_recorder: LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore,
   delivery_log: LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore,
+  event_history: LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore,
   webhook_sender: LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient,
   # Options of every delivery's Req request; the tests route them to a stub.
   req_options: []

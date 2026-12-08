@@ -1,0 +1,161 @@
+# ManageEndpoint: GET, PUT /api/v1/webhook-endpoint and POST
+# /api/v1/webhook-endpoint/secret-rotation; ReviewEvents: GET
+# /api/v1/webhook-events, GET /api/v1/webhook-events/:id, and POST
+# /api/v1/webhook-events/:id/redelivery (D62).
+# Run with httpyac from top to bottom against the local or requests
+# environment, which sign_in.http describes: it signs in through the
+# development mailbox as partner@example.com, a user of the partner that
+# `mix requests` creates with its REQ program, whose API key `apiKey` is.
+# The endpoint points at an https URL that does not answer, so its events
+# stay pending; they are not delivered here.
+
+### Setup: request a link for the partner user
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "partner@example.com"}}}
+
+?? status == 202
+
+### Setup: read the token of the newest link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes("partner@example.com")));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: sign in
+# @name signIn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### Set the endpoint
+# Expected: 201 with the endpoint and its secret, shown only now, the first
+# time; 200 without the secret when it was already set.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"url": "https://partner.example.com/webhooks", "enabled": true}}}
+
+?? js [200, 201].includes(response.statusCode) == true
+?? js response.parsedBody.data.attributes.enabled == true
+
+### Set an endpoint that is not https
+# Expected: 422 with code invalid_format on /data/attributes/url.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"url": "http://partner.example.com"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_format
+
+### Show the endpoint
+# Expected: 200 with its URL and no secret.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/webhook-endpoint
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.secret === undefined == true
+
+### Rotate the secret
+# Expected: 200 with the new secret, shown only now.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/webhook-endpoint/secret-rotation
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.secret startsWith whsec_
+
+### Set the endpoint with the API key
+# Expected: 403 with code api_key_not_allowed: a key does not redirect the events.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "webhookEndpoints", "attributes": {"url": "https://attacker.example.com"}}}
+
+?? status == 403
+?? js response.parsedBody.errors[0].code == api_key_not_allowed
+
+### Setup: create a member with their wallet
+# @name createMember
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"customerReference": "c-{{$guid}}", "name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+?? status == 201
+
+### Setup: earn points, which records an event
+# @name earn
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/wallets/{{createMember.data.relationships.wallets.data[0].id}}/earn
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+Idempotency-Key: webhook-{{createMember.data.id}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 100}}}
+
+?? status == 201
+
+### List the partner's events with the API key
+# Expected: 200 with the newest event first, the earn's.
+# @name listEvents
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/webhook-events?page[size]=5
+Authorization: Bearer {{apiKey}}
+
+?? status == 200
+?? js response.parsedBody.data[0].attributes.eventType == transaction.earned
+?? js response.parsedBody.data[0].attributes.transactionId == {{earn.data.id}}
+
+### Show the event with its payload and attempts
+# Expected: 200 with the payload every attempt sends.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/webhook-events/{{listEvents.data[0].id}}
+Authorization: Bearer {{apiKey}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.payload.id == {{listEvents.data[0].id}}
+?? js Array.isArray(response.parsedBody.data.attributes.attempts) == true
+
+### Redeliver the event, which has not failed
+# Expected: 409 with code not_failed: only a failed event is redelivered.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/webhook-events/{{listEvents.data[0].id}}/redelivery
+Authorization: Bearer {{apiKey}}
+
+?? status == 409
+?? js response.parsedBody.errors[0].code == not_failed
+
+### Show an unknown event
+# Expected: 404 with code not_found.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/webhook-events/evt_unknown
+Authorization: Bearer {{apiKey}}
+
+?? status == 404

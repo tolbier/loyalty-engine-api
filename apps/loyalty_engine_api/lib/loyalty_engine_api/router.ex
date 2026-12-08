@@ -16,7 +16,8 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.PartnerScope
   end
 
-  # A partner's own users, and operators, manage its API keys (D47, D52).
+  # A partner's own users, and operators, manage its API keys (D47, D52) and
+  # its webhook endpoint (D62).
   pipeline :partner_users_scoped do
     plug LoyaltyEngineApi.Auth
     plug LoyaltyEngineApi.PartnerScope
@@ -53,6 +54,9 @@ defmodule LoyaltyEngineApi.Router do
     get "/transactions", Transactions.Controller, :partner_index
     get "/transactions/:id", Transactions.Controller, :show
     post "/transactions/:transaction_id/reversal", Transactions.Controller, :reverse
+    get "/webhook-events", WebhookEvents.Controller, :index
+    get "/webhook-events/:id", WebhookEvents.Controller, :show
+    post "/webhook-events/:id/redelivery", WebhookEvents.Controller, :redeliver
   end
 
   # The operator's views of every partner and member (D49), the onboarding of
@@ -98,6 +102,9 @@ defmodule LoyaltyEngineApi.Router do
     delete "/api-keys/:id", ApiKeys.Controller, :revoke
     get "/users", PartnerUsers.Controller, :index
     post "/users", PartnerUsers.Controller, :create
+    get "/webhook-endpoint", WebhookEndpoint.Controller, :show
+    put "/webhook-endpoint", WebhookEndpoint.Controller, :put
+    post "/webhook-endpoint/secret-rotation", WebhookEndpoint.Controller, :rotate_secret
   end
 
   # The local mailbox of the sign-in emails, in development only (D42).

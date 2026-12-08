@@ -400,13 +400,13 @@ keeps the actor as it was.
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `personal_token_created`, `personal_token_revoked`, or `user_invited` |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
 | `actor_type` | text | `user` or `api_key` |
 | `actor_id` | UUID | The actor's public id |
 | `actor_label` | text | The user's email or the key's name when it acted |
 | `partner_id` | UUID, nullable | The partner acted for; `NULL` for a user of no partner |
-| `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, `personal_token`, or `user` |
-| `subject_id` | UUID | The subject's public id |
+| `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, `personal_token`, `user`, `webhook_endpoint`, or `webhook_event` |
+| `subject_id` | UUID | The subject's public id; for a webhook action, a new id per change (step 8.3) |
 | `details` | JSON map, default `{}` | What the action changed, as it was then (D58) |
 | `inserted_at` | UTC timestamp | When the action occurred |
 

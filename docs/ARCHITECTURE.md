@@ -219,6 +219,10 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     json.ex                                builds the transactions documents
     open_api.ex                            OpenAPI schemas of its documents
   accounts/json.ex, open_api.ex            account resources, included only
+  webhook_endpoint/                        the partner's endpoint (D62)
+    controller.ex, json.ex, open_api.ex    show, set, rotate its secret
+  webhook_events/                          the partner's events (D62)
+    controller.ex, json.ex, open_api.ex    list, show, redeliver
   json_api/                                shared JSON:API code (D18)
     document.ex                            reads a request document's data
     response.ex                            media type, documents, and errors
@@ -229,7 +233,8 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     open_api.ex, open_api_schema.ex        error schema and OpenAPI helpers
 apps/loyalty_engine_api/openapi.json       exported OpenAPI document
 apps/loyalty_engine_api/requests/          manual requests, one file per use case
-  api_docs/, health/, members/, ledger/{wallets,movements,transactions}/
+  api_docs/, health/, members/, ledger/{wallets,movements,transactions}/,
+  webhooks/
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -436,8 +441,10 @@ members, wallets, programs, and transactions routes run the
 credentials since step 7.9 (D48), then `PartnerScope`, which assigns
 `:partner_id` and `:actor`, the user or API key that acts. Each controller
 passes the partner as the first argument of the `Ledger` facade, and the
-actor to the movements, which record it (D52). The API key routes run
-`partner_users_scoped`, the same plugs without API keys.
+actor to the movements, which record it (D52). The webhook events' routes
+run it too, since step 8.3. The API key routes, and since step 8.3 the
+webhook endpoint's, run `partner_users_scoped`, the same plugs without API
+keys.
 
 ```mermaid
 sequenceDiagram
@@ -685,20 +692,24 @@ apps/loyalty_engine/lib/loyalty_engine/
     ports/                    # entry_recorder for RecordAction,
                               # entry_catalog for ListEntries
     adapters/ecto/            # EntryStore, implements both ports
-  webhooks.ex                 # facade: set_endpoint/2,
-                              # record_movement/2 (D62)
+  webhooks.ex                 # facade: record_movement/2, the
+                              # endpoint's fetch, put, and
+                              # rotate_secret, and the events'
+                              # list, fetch, and redeliver (D62)
   webhooks/
     endpoint.ex               # a partner's endpoint, its secret encrypted
     event.ex                  # one movement's notification, its payload
     attempt.ex                # one delivery attempt, append-only
     payload.ex                # the JSON body of a movement's event
     signature.ex              # Standard Webhooks headers and HMAC-SHA256
-    use_cases/                # set_endpoint.ex, record_movement.ex,
-                              # deliver_event.ex
-    ports/                    # endpoint_registrar, event_recorder,
-                              # delivery_log, webhook_sender
+    use_cases/                # manage_endpoint.ex, review_events.ex,
+                              # record_movement.ex, deliver_event.ex
+    ports/                    # endpoint_registrar, event_history,
+                              # event_recorder, delivery_log,
+                              # webhook_sender
     adapters/ecto/            # EndpointStore: endpoint_registrar;
-                              # EventStore: event_recorder and delivery_log
+                              # EventStore: event_history,
+                              # event_recorder, and delivery_log
     adapters/req/             # WebhookClient: webhook_sender
     adapters/oban/            # DeliveryWorker, the job of one delivery
   bridges.ex                  # boundary of the bridges between contexts
@@ -839,6 +850,8 @@ transaction rolls back.
 | `api_key_created`, `api_key_revoked` | `POST /api-keys`, `DELETE /api-keys/:id` | the API key |
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `POST /users` | the invited user |
+| `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
+| `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
 
 ```mermaid
 sequenceDiagram
@@ -1162,16 +1175,42 @@ flowchart LR
   Worker -->|retry with backoff, up to 8 attempts| Oban
 ```
 
-`Webhooks.set_endpoint/2` sets a partner's `https` endpoint with a new
-`whsec_` secret of 32 random bytes, which also rotates it, and returns the
-secret once. `EndpointStore` keeps one endpoint per partner, the secret
-encrypted through the `EncryptedBinary` Ecto type: AES-256-GCM with OTP's
-`:crypto`, a fresh 12-byte IV per value, and its authentication tag, stored
-as a version byte, the IV, the tag, and the ciphertext. A value altered in
-the database, or encrypted under another key, fails to load instead of
-returning other bytes. The API does not expose it yet: managing the
-endpoint, listing the events and attempts, and redelivering a failed event
-over HTTP belong to step 8.3.
+`Webhooks.put_endpoint/2` creates a partner's `https` endpoint, enabled unless
+it says otherwise, with a new `whsec_` secret of 32 random bytes, and returns
+the secret once; on an endpoint that exists it changes the URL and whether it is
+enabled and keeps the secret. `Webhooks.rotate_secret/1` replaces the secret and
+returns the new one once. `EndpointStore` keeps one endpoint per partner, the
+secret encrypted through the `EncryptedBinary` Ecto type: AES-256-GCM with OTP's
+`:crypto`, a fresh 12-byte IV per value, and its authentication tag, stored as a
+version byte, the IV, the tag, and the ciphertext. A value altered in the
+database, or encrypted under another key, fails to load instead of returning
+other bytes.
+
+Since step 8.3 the API manages them (D62):
+
+| Method and path | Operation | Credentials | Success |
+| --- | --- | --- | --- |
+| `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL and whether it is enabled, without the secret, or `404` |
+| `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `201` with the secret shown once, or `200` for an update, which keeps it |
+| `POST /api/v1/webhook-endpoint/secret-rotation` | `rotateWebhookSecret` | The same | `200`, the new secret shown once, or `404` without an endpoint |
+| `GET /api/v1/webhook-events` | `listWebhookEvents` | The partner's API key too | `200`, a page of events, newest first |
+| `GET /api/v1/webhook-events/:id` | `getWebhookEvent` | The partner's API key too | `200`, the event, its payload, and its attempts in order |
+| `POST /api/v1/webhook-events/:id/redelivery` | `redeliverWebhookEvent` | The partner's API key too | `202`, the event `pending` again, or `409` `not_failed` |
+
+The endpoint's routes run `partner_users_scoped`, so an API key gets `403`
+`api_key_not_allowed`: a key that leaked must not send the partner's events
+to another URL. The controller then asks `Identity.manages_partner?/2`, as
+the API keys' use case does, so a user of no partner gets `403`
+`partner_user_required`. The events' routes run `partner_scoped`, so a
+partner's systems list them, see why a delivery failed, and redeliver it.
+The resource `webhookEndpoints` has the partner's id, since a partner has
+one, and `webhookEvents` the event's `evt_…` id, with its type as
+`eventType`, since JSON:API reserves `type`. Another partner's event answers
+`404`. A redelivery sets the failed event back to `pending` and inserts its
+new Oban job in one transaction, after locking the event, so two requests
+enqueue one job. Each change records its action in the audit log under a new
+subject id: a partner changes its one endpoint, and may redeliver an event,
+more than once, and the log records an action once per subject.
 
 ### CORS
 
@@ -1420,8 +1459,8 @@ its operation declares for that status (D40).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | The webhook signature against the Standard Webhooks example, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit

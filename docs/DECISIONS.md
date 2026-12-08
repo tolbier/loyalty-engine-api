@@ -2904,6 +2904,16 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   and more events, can come later.
 - The movement's request waits for no delivery: webhooks never slow down or
   fail an earn, redemption, or reversal.
+- Since step 8.3 only the partner's users and operators set the endpoint and
+  rotate its secret; an API key gets `403`, since a key that leaked could
+  otherwise send the partner's events to another URL. A key does list the
+  events with their attempts and redeliver a failed one, so the partner's
+  systems recover from an outage on their own. Only a `failed` event is
+  redelivered; any other answers `409`.
+- The audit log records an action once per subject, so a retried request
+  records it once. A partner changes its one endpoint, and may redeliver an
+  event, more than once, so each of those changes is recorded under a new
+  subject id, with the endpoint's URL or the event's id as its details.
 - Step 8.2 first added Cloak for the encryption and replaced it before
   merging: `cloak` and `cloak_ecto` carried advisories, for their AES-CTR
   cipher and their PBKDF2 field, that did not reach AES-GCM, but kept

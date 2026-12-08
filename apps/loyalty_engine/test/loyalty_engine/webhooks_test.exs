@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   defp with_endpoint(%{partner: partner}) do
-    {:ok, endpoint} = Webhooks.set_endpoint(partner, @url)
+    {:ok, endpoint, :created} = Webhooks.put_endpoint(partner, %{url: @url})
     %{endpoint: endpoint}
   end
 
@@ -162,38 +162,11 @@ defmodule LoyaltyEngine.WebhooksTest do
   test "[RM_8_2] a partner without an enabled endpoint records nothing", ctx do
     {:ok, _transaction} = earn(ctx)
 
-    {:ok, _endpoint} = Webhooks.set_endpoint(ctx.partner, @url)
-    Repo.update_all(Endpoint, set: [enabled: false])
+    {:ok, _endpoint, :created} = Webhooks.put_endpoint(ctx.partner, %{url: @url, enabled: false})
     {:ok, _transaction} = earn(ctx, "order-2")
 
     assert events() == []
     refute_enqueued(worker: DeliveryWorker)
-  end
-
-  describe "setting the endpoint" do
-    test "[RM_8_2] stores the secret encrypted and rotates it when set again", %{partner: partner} do
-      {:ok, first} = Webhooks.set_endpoint(partner, @url)
-      {:ok, second} = Webhooks.set_endpoint(partner, @url <> "/v2")
-
-      assert "whsec_" <> _key = first.secret
-      assert second.secret != first.secret
-      assert second.id == first.id
-      assert Repo.get!(Endpoint, first.id).secret == second.secret
-
-      %{rows: [[stored]]} = Repo.query!("SELECT secret FROM webhook_endpoints")
-      refute stored =~ second.secret
-    end
-
-    test "[RM_8_2] accepts only an https URL of a known partner", %{partner: partner} do
-      assert {:error, changeset} = Webhooks.set_endpoint(partner, "http://partner.example.com")
-      assert errors_on(changeset) == %{url: ["must be an https URL"]}
-
-      assert {:error, :partner_not_found} = Webhooks.set_endpoint("42", @url)
-
-      assert {:error, changeset} = Webhooks.set_endpoint(Ecto.UUID.generate(), @url)
-      assert %{partner_id: [_does_not_exist]} = errors_on(changeset)
-      assert count("webhook_endpoints") == 0
-    end
   end
 
   describe "delivering an event" do
@@ -294,5 +267,105 @@ defmodule LoyaltyEngine.WebhooksTest do
     waits = Enum.map(1..7, &DeliveryWorker.backoff(%Oban.Job{attempt: &1}))
     assert waits == [5, 300, 1_800, 7_200, 18_000, 36_000, 36_000]
     assert_in_delta Enum.sum(waits) / 3_600, 28, 0.5
+  end
+
+  describe "managing the endpoint" do
+    test "[RM_8_3] creates the endpoint with a secret, stored encrypted, and updates it keeping it",
+         %{partner: partner} do
+      assert Webhooks.fetch_endpoint(partner) == {:error, :not_found}
+
+      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+
+      {:ok, updated, :updated} =
+        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
+
+      assert "whsec_" <> _key = created.secret
+      assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
+      assert updated.secret == created.secret
+      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
+      assert id == created.id
+
+      %{rows: [[stored]]} = Repo.query!("SELECT secret FROM webhook_endpoints")
+      refute stored =~ created.secret
+    end
+
+    test "[RM_8_3] rotates the secret of an existing endpoint only", %{partner: partner} do
+      assert Webhooks.rotate_secret(partner) == {:error, :not_found}
+
+      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+      {:ok, rotated} = Webhooks.rotate_secret(partner)
+
+      assert "whsec_" <> _key = rotated.secret
+      assert rotated.secret != created.secret
+      assert {:ok, %Endpoint{secret: secret}} = Webhooks.fetch_endpoint(partner)
+      assert secret == rotated.secret
+    end
+
+    test "[RM_8_3] accepts only an https URL of a known partner", %{partner: partner} do
+      assert {:error, changeset} =
+               Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
+
+      assert errors_on(changeset) == %{url: ["must be an https URL"]}
+
+      assert {:error, changeset} = Webhooks.put_endpoint(partner, %{})
+      assert errors_on(changeset) == %{url: ["can't be blank"]}
+
+      assert {:error, :partner_not_found} = Webhooks.put_endpoint("42", %{url: @url})
+
+      assert {:error, changeset} = Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url})
+      assert %{partner_id: [_does_not_exist]} = errors_on(changeset)
+      assert count("webhook_endpoints") == 0
+    end
+  end
+
+  describe "reviewing the events" do
+    setup :with_endpoint
+
+    setup ctx do
+      {:ok, _transaction} = earn(ctx, "order-1")
+      {:ok, _transaction} = earn(ctx, "order-2")
+      [first, second] = events()
+      %{first: first, second: second}
+    end
+
+    test "[RM_8_3] lists the partner's events newest first, a page at a time", ctx do
+      assert {:ok, %{entries: [newest], total: 2, page: %{number: 1, size: 1}}} =
+               Webhooks.list_events(ctx.partner, %{size: 1})
+
+      assert newest.id == ctx.second.id
+      assert {:ok, %{entries: [], total: 0}} = Webhooks.list_events(Ecto.UUID.generate(), %{})
+      assert Webhooks.list_events(ctx.partner, %{size: 0}) == {:error, :invalid_page}
+    end
+
+    test "[RM_8_3] fetches an event of the partner with its attempts in order", ctx do
+      Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
+      {:error, _reason} = perform_job(DeliveryWorker, %{event_id: ctx.first.id})
+      {:error, _reason} = perform_job(DeliveryWorker, %{event_id: ctx.first.id}, attempt: 2)
+
+      assert {:ok, %Event{attempts: [%Attempt{number: 1}, %Attempt{number: 2}]} = event} =
+               Webhooks.fetch_event(ctx.partner, ctx.first.public_id)
+
+      assert event.id == ctx.first.id
+
+      assert Webhooks.fetch_event(Ecto.UUID.generate(), ctx.first.public_id) ==
+               {:error, :not_found}
+
+      assert Webhooks.fetch_event(ctx.partner, "evt_unknown") == {:error, :not_found}
+    end
+
+    test "[RM_8_3] redelivers only a failed event, with a new job for the same event", ctx do
+      assert Webhooks.redeliver_event(ctx.partner, ctx.first.public_id) == {:error, :not_failed}
+
+      Repo.update_all(from(e in Event, where: e.id == ^ctx.first.id), set: [status: :failed])
+
+      assert {:ok, %Event{status: :pending}} =
+               Webhooks.redeliver_event(ctx.partner, ctx.first.public_id)
+
+      assert Repo.reload!(ctx.first).status == :pending
+      assert length(all_enqueued(worker: DeliveryWorker, args: %{event_id: ctx.first.id})) == 2
+
+      assert Webhooks.redeliver_event(Ecto.UUID.generate(), ctx.first.public_id) ==
+               {:error, :not_found}
+    end
   end
 end

@@ -21,6 +21,9 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
           updated_at: DateTime.t() | nil
         }
 
+  @typedoc "The attributes a partner sets: its URL and whether it is enabled."
+  @type attrs :: %{optional(:url) => term(), optional(:enabled) => term()}
+
   @secret_prefix "whsec_"
 
   schema "webhook_endpoints" do
@@ -40,16 +43,23 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
   @spec signing_key(String.t()) :: binary()
   def signing_key(@secret_prefix <> encoded), do: Base.decode64!(encoded)
 
-  @doc "Sets a partner's endpoint URL and secret; the URL must be `https`."
-  @spec changeset(t(), map()) :: Ecto.Changeset.t()
-  def changeset(endpoint, attrs) do
-    endpoint
-    |> cast(attrs, [:partner_id, :url, :secret, :enabled])
-    |> validate_required([:partner_id, :url, :secret])
-    |> validate_length(:url, max: 2048)
-    |> validate_change(:url, &validate_https/2)
+  @doc "A new endpoint of the partner, with its secret; the URL must be `https`."
+  @spec create_changeset(Ecto.UUID.t(), String.t(), attrs()) :: Ecto.Changeset.t()
+  def create_changeset(partner_id, secret, attrs) do
+    %__MODULE__{partner_id: partner_id, secret: secret}
+    |> update_changeset(attrs)
     |> unique_constraint(:partner_id)
     |> foreign_key_constraint(:partner_id)
+  end
+
+  @doc "Changes the endpoint's URL and whether it is enabled, keeping its secret."
+  @spec update_changeset(t(), attrs()) :: Ecto.Changeset.t()
+  def update_changeset(endpoint, attrs) do
+    endpoint
+    |> cast(attrs, [:url, :enabled])
+    |> validate_required([:url, :enabled])
+    |> validate_length(:url, max: 2048)
+    |> validate_change(:url, &validate_https/2)
     |> check_constraint(:url, name: :url_is_https, message: "must be an https URL")
   end
 
