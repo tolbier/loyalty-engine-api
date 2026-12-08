@@ -40,6 +40,19 @@ of the API, which checks their signature and lists them to the partner at
 `GET /api/v1/demo-receiver/deliveries`. Every endpoint except the health
 check, the API reference, and sign-in requires credentials (D48).
 
+## Links
+
+| What | Where |
+| --- | --- |
+| The web app | <https://app.loyalty-engine.tolbier.com> |
+| The API | <https://api.loyalty-engine.tolbier.com> |
+| Partner API reference | <https://api.loyalty-engine.tolbier.com/api/docs> |
+| Partner OpenAPI document | <https://api.loyalty-engine.tolbier.com/api/openapi>, and [`openapi.partner.json`](apps/loyalty_engine_api/openapi.partner.json) |
+| Internal API reference, every operation, read only | <https://tolbier.github.io/loyalty-engine-api/> |
+| Internal OpenAPI document | [`openapi.json`](apps/loyalty_engine_api/openapi.json) |
+| Both references on a local server | <http://localhost:4000/api/docs> and <http://localhost:4000/dev/api/docs> |
+| The web client's repository | <https://github.com/tolbier/loyalty-engine-web> |
+
 ## How it works
 
 ```text
