@@ -14,6 +14,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
@@ -36,15 +37,21 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
           EnrolmentMailer,
           WalletStore,
           LedgerStore,
+          ProgramStore,
           EndpointStore
         ],
         do: stub_with_adapter(adapter)
 
-    partner = Partners.demo_partner_id()
+    # A partner of its own: the demo partner's endpoint is shared by every test.
+    {:ok, %{public_id: partner}} =
+      Partners.register(%{name: "Hooks #{System.unique_integer([:positive])}"})
+
+    currency = String.slice("H#{System.unique_integer([:positive])}", 0, 10)
+    {:ok, _program} = Ledger.create_program(partner, %{name: "Hook Points", currency: currency})
     %{token: token} = user_token!("ada@demo.example", partner_id: partner)
     %{token: operator} = user_token!("op@demo.example", operator: true)
 
-    %{partner: partner, token: token, operator: operator}
+    %{partner: partner, currency: currency, token: token, operator: operator}
   end
 
   defp user_token!(email, attrs) do
@@ -78,7 +85,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
     key
   end
 
-  defp earn(partner, key) do
+  defp earn(%{partner: partner, currency: currency}, key) do
     {:ok, enrolment} =
       Members.enrol(partner, %{customer_reference: key, name: "Ada", email: "#{key}@example.com"})
 
@@ -87,7 +94,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
     {:ok, transaction} =
       Ledger.earn_points(partner, %{
         wallet_id: wallet.public_id,
-        currency: "DEMO",
+        currency: currency,
         amount: 100,
         idempotency_key: key
       })
@@ -145,10 +152,10 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   end
 
   describe "the events" do
-    setup %{token: token, partner: partner} do
+    setup %{token: token} = ctx do
       token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(201, @media_type)
-      first = earn(partner, "order-1")
-      second = earn(partner, "order-2")
+      first = earn(ctx, "order-1")
+      second = earn(ctx, "order-2")
       %{first: first, second: second}
     end
 

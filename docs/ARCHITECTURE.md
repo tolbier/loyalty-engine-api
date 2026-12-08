@@ -136,7 +136,11 @@ test helpers enable the manual sandbox through it, so they do not name `Repo`.
 `DataCase.stub_audit_log/0`, since every successful write of the API records
 an entry (D57), and the movements' notifier use the real webhooks adapters
 through `DataCase.stub_webhooks/0`, so every movement of the API notifies as
-in production (D62).
+in production (D62). Before the sandbox starts, `DataCase` commits the demo partner's
+endpoint at the demo receiver, which every partner gets the first time it is
+read (step 8.5): concurrent tests creating it, each in its own sandbox
+transaction, deadlocked on its unique index. Tests that change an endpoint
+register a partner of their own.
 
 ### HTTP behavior
 
