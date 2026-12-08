@@ -270,9 +270,8 @@ apps/loyalty_engine_api/requests/          manual requests, one file per use cas
 - `json_api/` holds what all capabilities share, as `infrastructure/` does in
   the domain. There is no folder by technical category, such as `controllers/`.
 - Controllers answer the domain's reasons and field error codes, and no module
-  of the HTTP application names Ecto: since step 8.14 the ids it makes, a
-  demo delivery's and an audit subject's for a change recorded each time,
-  come from `JsonApi.ResourceId`, a UUID version 4.
+  of the HTTP application names Ecto: since step 8.14 the one id it makes, a
+  demo delivery's, comes from `JsonApi.ResourceId`, a UUID version 4.
   `JsonApi.Response.send_common_error/2` answers once the reasons every
   capability shares, since step 8.11: `400` for a bad request,
   an invalid page, or a client-generated id, `404` for a resource not found,
@@ -1294,9 +1293,10 @@ one, and `webhookEvents` the event's `evt_…` id, with its type as
 `eventType`, since JSON:API reserves `type`. Another partner's event answers
 `404`. A redelivery sets the failed event back to `pending` and inserts its
 new Oban job in one transaction, after locking the event, so two requests
-enqueue one job. Each change records its action in the audit log under a new
-subject id: a partner changes its one endpoint, and may redeliver an event,
-more than once, and the log records an action once per subject.
+enqueue one job. Each change records its action in the audit log each time,
+with the subject `{type, :each_time}`, whose id `Audit` makes since step
+8.16: a partner changes its one endpoint, and may redeliver an event, more
+than once, and the log records an action once per subject.
 
 ### CORS
 

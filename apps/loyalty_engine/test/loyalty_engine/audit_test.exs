@@ -68,4 +68,28 @@ defmodule LoyaltyEngine.AuditTest do
              fn result -> {@partner, {:transaction, result.id}, %{amount: 50}} end
            ) == {:ok, %{id: @transaction}}
   end
+
+  test "[RM_8_16] records an action each time it happens, under a subject id it makes" do
+    test_pid = self()
+
+    expect(EntryRecorderMock, :insert_entry, 2, fn %Entry{} = entry ->
+      send(test_pid, {:subject, entry.subject_type, entry.subject_id})
+      :ok
+    end)
+
+    for _ <- 1..2 do
+      assert {:ok, :done} =
+               Audit.record_with(
+                 :webhook_event_redelivered,
+                 {:user, @user, "ada@example.com"},
+                 fn -> {:ok, :done} end,
+                 fn _result -> {@partner, {:webhook_event, :each_time}, %{}} end
+               )
+    end
+
+    assert_received {:subject, :webhook_event, first}
+    assert_received {:subject, :webhook_event, second}
+    assert {:ok, _} = Ecto.UUID.cast(first)
+    assert first != second
+  end
 end

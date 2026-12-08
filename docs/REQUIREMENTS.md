@@ -373,6 +373,10 @@ unauthenticated request is rejected.
   for an audit subject recorded each time, come from one helper of its own.
 - [ ] **8.15** Remove the unused `LoyaltyEngine.SqlConstraints` import that
   makes the core's tests warn.
+- [x] **8.16** Let `Audit` record an action each time it happens, with a
+  subject `{type, :each_time}` whose id the audit context makes, so the
+  controllers no longer make ids to get past its once-per-subject rule;
+  `JsonApi.ResourceId` stays only for the demo receiver.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

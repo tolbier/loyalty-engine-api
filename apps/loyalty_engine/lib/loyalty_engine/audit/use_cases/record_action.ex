@@ -13,8 +13,12 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
   @typedoc "Who acted: a user or an API key, by public id, with its email or name."
   @type actor :: {Entry.actor_type(), Ecto.UUID.t(), String.t()}
 
-  @typedoc "What the action was done on, by public id."
-  @type subject :: {Entry.subject_type(), Ecto.UUID.t()}
+  @typedoc """
+  What the action was done on, by public id, or `:each_time` for an action
+  done again and again on the same thing, recorded each time under an id of
+  its own.
+  """
+  @type subject :: {Entry.subject_type(), Ecto.UUID.t() | :each_time}
 
   @typedoc "The partner acted for, or `nil`, the subject, and the details of a change's result."
   @type entry_of(result) :: (result -> {Ecto.UUID.t() | nil, subject(), Entry.details()})
@@ -39,7 +43,7 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
   end
 
   defp entry(action, {actor_type, actor_id, actor_label}, partner_id, subject, details) do
-    {subject_type, subject_id} = subject
+    {subject_type, subject_id} = subject_of(subject)
 
     %Entry{
       action: action,
@@ -52,6 +56,11 @@ defmodule LoyaltyEngine.Audit.UseCases.RecordAction do
       details: details
     }
   end
+
+  # The log records an action once per subject, so an action recorded each
+  # time gets a subject id of its own.
+  defp subject_of({type, :each_time}), do: {type, Ecto.UUID.generate()}
+  defp subject_of(subject), do: subject
 
   @spec entry_recorder() :: EntryRecorder.t()
   defp entry_recorder, do: Config.fetch!(LoyaltyEngine.Audit, :entry_recorder)

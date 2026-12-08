@@ -2949,6 +2949,9 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   records it once. A partner changes its one endpoint, and may redeliver an
   event, more than once, so each of those changes is recorded under a new
   subject id, with the endpoint's URL or the event's id as its details.
+  Since step 8.16 the controllers ask `Audit` for it with the subject
+  `{type, :each_time}`, and the audit context makes the id, so no controller
+  works around its once-per-subject rule.
 - Step 8.2 first added Cloak for the encryption and replaced it before
   merging: `cloak` and `cloak_ecto` carried advisories, for their AES-CTR
   cipher and their PBKDF2 field, that did not reach AES-GCM, but kept

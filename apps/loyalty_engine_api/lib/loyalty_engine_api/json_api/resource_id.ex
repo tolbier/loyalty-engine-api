@@ -1,8 +1,7 @@
 defmodule LoyaltyEngineApi.JsonApi.ResourceId do
   @moduledoc """
   The ids the HTTP application makes itself, in the UUID format every
-  resource id has (D17): a demo delivery's, and an audit subject's for a
-  change recorded each time it happens.
+  resource id has (D17): a demo delivery's.
   """
 
   @typedoc "A resource's id, a UUID in its canonical text form."
