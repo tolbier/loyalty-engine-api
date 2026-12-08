@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY)
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY WEBHOOK_ENCRYPTION_KEY)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -234,6 +234,30 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
+  test "[RM_8_2] encrypts the webhook secrets with WEBHOOK_ENCRYPTION_KEY in production" do
+    put_production_env()
+
+    config = Config.Reader.read!(@runtime_config, env: :prod)
+
+    assert config[:loyalty_engine][LoyaltyEngine.Infrastructure.EncryptedBinary][:key] ==
+             String.duplicate("k", 32)
+  end
+
+  for value <- [nil, "not base64!", Base.encode64("too short")] do
+    test "[RM_8_2] requires 32 bytes in Base64 in WEBHOOK_ENCRYPTION_KEY, not #{inspect(value)}" do
+      put_production_env()
+
+      case unquote(value) do
+        nil -> System.delete_env("WEBHOOK_ENCRYPTION_KEY")
+        value -> System.put_env("WEBHOOK_ENCRYPTION_KEY", value)
+      end
+
+      assert_raise RuntimeError, ~r/WEBHOOK_ENCRYPTION_KEY must hold 32 bytes/, fn ->
+        Config.Reader.read!(@runtime_config, env: :prod)
+      end
+    end
+  end
+
   defp page_config(env) do
     @runtime_config
     |> Config.Reader.read!(env: env)
@@ -251,7 +275,8 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
       "DATABASE_URL" => "ecto://user:pass@db.test/loyalty_engine",
       "SECRET_KEY_BASE" => String.duplicate("a", 64),
       "SIGN_IN_URL" => "https://app.example.com/sign-in",
-      "RESEND_API_KEY" => "re_test"
+      "RESEND_API_KEY" => "re_test",
+      "WEBHOOK_ENCRYPTION_KEY" => String.duplicate("k", 32) |> Base.encode64()
     })
   end
 

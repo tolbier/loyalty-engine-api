@@ -27,6 +27,7 @@ config :loyalty_engine, LoyaltyEngine.Ledger,
   wallet_opener: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
   wallet_directory: LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore,
   points_mover: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
+  movement_notifier: LoyaltyEngine.Bridges.MovementWebhooks,
   transaction_history: LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore,
   program_creator: LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore,
   program_directory: LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore,
@@ -49,6 +50,26 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   api_key_manager: LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore,
   api_key_verifier: LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore,
   sign_in_link_sender: LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer
+
+config :loyalty_engine, LoyaltyEngine.Webhooks,
+  endpoint_registrar: LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore,
+  event_recorder: LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore,
+  delivery_log: LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore,
+  webhook_sender: LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient,
+  # Options of every delivery's Req request; the tests route them to a stub.
+  req_options: []
+
+# Durable jobs in PostgreSQL (D62): the webhook deliveries, in their own queue,
+# with finished jobs pruned after a week. Events and attempts outlive them.
+config :loyalty_engine, Oban,
+  repo: LoyaltyEngine.Infrastructure.Repo,
+  queues: [webhooks: 10],
+  plugins: [{Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}]
+
+# The AES-256-GCM key of the webhook secrets (D62). Local use only: production
+# reads its own key from WEBHOOK_ENCRYPTION_KEY in runtime.exs.
+config :loyalty_engine, LoyaltyEngine.Infrastructure.EncryptedBinary,
+  key: Base.decode64!("ivrUoPh0JImmDszgIvG0ebwCNIGEpSHRx4bU2/S16q0=")
 
 # Sign-in and enrolment emails (D42, D46): the local mailbox in development, the test adapter in
 # the tests, and Resend in production, configured in runtime.exs.

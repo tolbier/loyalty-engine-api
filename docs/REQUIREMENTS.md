@@ -322,7 +322,7 @@ unauthenticated request is rejected.
 - [x] **8.1** Decide the webhook events, payloads, signing, delivery
   guarantees, and retry policy, and whether durable jobs such as Oban are
   warranted.
-- [ ] **8.2** Enqueue the deliveries in the same database transaction as the
+- [x] **8.2** Enqueue the deliveries in the same database transaction as the
   movement, and deliver them under supervision.
 - [ ] **8.3** Let a partner's users, and operators acting for it, set its
   endpoint and rotate its secret, list its events with their attempts, and

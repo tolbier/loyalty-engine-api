@@ -206,6 +206,22 @@ database.
 Resend's free plan sends 3,000 emails a month and 100 a day, far above what
 the rate limits of D44 let one address or email request.
 
+## Webhook secrets
+
+Since step 8.2 the API encrypts each partner's webhook secret with AES-256-GCM
+(D62), under a key held in the `WEBHOOK_ENCRYPTION_KEY` secret: 32 random
+bytes in Base64. The release does not start without it, so store it before
+the first deployment that needs it, from your own terminal:
+
+```bash
+fly secrets set --stage WEBHOOK_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+```
+
+Keep the key unchanged: the stored secrets can be read only with it. Losing
+it means every partner sets its endpoint again, with a new secret. Oban's
+jobs live in the same Neon database, in `oban_jobs`, and need no other
+service.
+
 ## Requests against the demo
 
 The requests files of D39 run against the demo by choosing their `prod`

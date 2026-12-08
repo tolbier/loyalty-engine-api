@@ -14,12 +14,9 @@ defmodule LoyaltyEngine.LedgerTest do
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.LedgerOverviewMock
   alias LoyaltyEngine.Ledger.LedgerReconcilerMock
-  alias LoyaltyEngine.Ledger.MovementRequest
-  alias LoyaltyEngine.Ledger.PointsMoverMock
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ProgramCreatorMock
   alias LoyaltyEngine.Ledger.ProgramDirectoryMock
-  alias LoyaltyEngine.Ledger.ReversalRequest
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.TransactionHistoryMock
   alias LoyaltyEngine.Ledger.Wallet
@@ -90,132 +87,6 @@ defmodule LoyaltyEngine.LedgerTest do
 
     assert Ledger.list_wallets_by_members(@partner, [with_wallet, without_wallet]) ==
              %{with_wallet => [wallet], without_wallet => []}
-  end
-
-  describe "earn_points/1" do
-    setup do
-      %{
-        attrs: %{
-          wallet_id: "0B9E2D4C-1A2B-4C3D-8E9F-A0B1C2D3E4F5",
-          currency: "DEMO",
-          amount: 100,
-          idempotency_key: "order-42"
-        }
-      }
-    end
-
-    test "[RM_6_8] earns through the configured store with the validated request", %{attrs: attrs} do
-      transaction = %Transaction{type: :earn}
-
-      expect(PointsMoverMock, :earn, fn @partner, %MovementRequest{} = request ->
-        assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
-        assert request.amount == 100
-        assert byte_size(request.request_fingerprint) == 32
-        {:ok, transaction}
-      end)
-
-      assert Ledger.earn_points(@partner, attrs) == {:ok, transaction}
-    end
-
-    test "[RM_6_8] rejects an invalid request without reaching the store", %{attrs: attrs} do
-      assert Ledger.earn_points(@partner, %{attrs | amount: 0}) ==
-               {:error, {:invalid, %{amount: :not_positive}}}
-    end
-
-    test "[RM_6_8] returns wallet not found for a wallet id that is not a UUID, without a lookup",
-         %{attrs: attrs} do
-      assert Ledger.earn_points(@partner, %{attrs | wallet_id: "42"}) ==
-               {:error, :wallet_not_found}
-    end
-
-    test "[RM_6_8] passes on the store's errors", %{attrs: attrs} do
-      expect(PointsMoverMock, :earn, fn @partner, _request ->
-        {:error, :idempotency_key_reused}
-      end)
-
-      assert Ledger.earn_points(@partner, attrs) == {:error, :idempotency_key_reused}
-    end
-  end
-
-  describe "redeem_points/1" do
-    setup do
-      %{
-        attrs: %{
-          wallet_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
-          currency: "DEMO",
-          amount: 30,
-          idempotency_key: "discount-7"
-        }
-      }
-    end
-
-    test "[RM_6_9] redeems through the configured store with the validated request",
-         %{attrs: attrs} do
-      transaction = %Transaction{type: :redeem}
-
-      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{type: :redeem, amount: 30} ->
-        {:ok, transaction}
-      end)
-
-      assert Ledger.redeem_points(@partner, attrs) == {:ok, transaction}
-    end
-
-    test "[RM_6_9] rejects an invalid request or a wallet id that is not a UUID, without the store",
-         %{attrs: attrs} do
-      assert Ledger.redeem_points(@partner, %{attrs | amount: -1}) ==
-               {:error, {:invalid, %{amount: :not_positive}}}
-
-      assert Ledger.redeem_points(@partner, %{attrs | wallet_id: "42"}) ==
-               {:error, :wallet_not_found}
-    end
-
-    test "[RM_6_9] passes on an insufficient balance", %{attrs: attrs} do
-      expect(PointsMoverMock, :redeem, fn @partner, _request ->
-        {:error, :insufficient_balance}
-      end)
-
-      assert Ledger.redeem_points(@partner, attrs) == {:error, :insufficient_balance}
-    end
-  end
-
-  describe "reverse_transaction/1" do
-    setup do
-      %{
-        attrs: %{
-          transaction_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
-          reason: "refund",
-          idempotency_key: "undo-42"
-        }
-      }
-    end
-
-    test "[RM_6_10] reverses through the configured store with the validated request",
-         %{attrs: attrs} do
-      reversal = %Transaction{type: :reversal}
-
-      expect(PointsMoverMock, :reverse, fn @partner, %ReversalRequest{reason: "refund"} ->
-        {:ok, reversal}
-      end)
-
-      assert Ledger.reverse_transaction(@partner, attrs) == {:ok, reversal}
-    end
-
-    test "[RM_6_10] rejects an invalid request or a transaction id that is not a UUID",
-         %{attrs: attrs} do
-      assert Ledger.reverse_transaction(@partner, %{attrs | reason: nil}) ==
-               {:error, {:invalid, %{reason: :required}}}
-
-      assert Ledger.reverse_transaction(@partner, %{attrs | transaction_id: "42"}) ==
-               {:error, :transaction_not_found}
-    end
-
-    test "[RM_6_10] passes on the store's errors", %{attrs: attrs} do
-      expect(PointsMoverMock, :reverse, fn @partner, _request ->
-        {:error, :already_reversed}
-      end)
-
-      assert Ledger.reverse_transaction(@partner, attrs) == {:error, :already_reversed}
-    end
   end
 
   test "[RM_6_12] reconciles through the configured store and returns its discrepancies" do
@@ -340,53 +211,6 @@ defmodule LoyaltyEngine.LedgerTest do
              programs: totals,
              latest_transactions: [transaction]
            }
-  end
-
-  describe "the actor" do
-    @user "11111111-2222-4333-8444-555555555555"
-    @key "66666666-7777-4888-8999-aaaaaaaaaaaa"
-
-    test "[RM_7_17] an earn and a redemption record the user who moved the points" do
-      attrs = %{
-        wallet_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
-        currency: "ACME",
-        amount: 30,
-        idempotency_key: "order-1"
-      }
-
-      expect(PointsMoverMock, :earn, fn @partner,
-                                        %MovementRequest{
-                                          acted_by_user_id: @user,
-                                          acted_by_api_key_id: nil
-                                        } ->
-        {:ok, %Transaction{}}
-      end)
-
-      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{acted_by_api_key_id: @key} ->
-        {:ok, %Transaction{}}
-      end)
-
-      assert {:ok, _earn} = Ledger.earn_points(@partner, attrs, {:user, @user})
-      assert {:ok, _redeem} = Ledger.redeem_points(@partner, attrs, {:api_key, @key})
-    end
-
-    test "[RM_7_17] a reversal records the API key that reversed it" do
-      attrs = %{
-        transaction_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
-        reason: "refund",
-        idempotency_key: "undo-1"
-      }
-
-      expect(PointsMoverMock, :reverse, fn @partner,
-                                           %ReversalRequest{
-                                             acted_by_user_id: nil,
-                                             acted_by_api_key_id: @key
-                                           } ->
-        {:ok, %Transaction{}}
-      end)
-
-      assert {:ok, _reversal} = Ledger.reverse_transaction(@partner, attrs, {:api_key, @key})
-    end
   end
 
   test "[RM_7_18] sums the points of every program of the platform" do

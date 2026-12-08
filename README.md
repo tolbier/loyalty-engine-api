@@ -31,7 +31,9 @@ and every member with their balances across programs at `/api/v1/operator/*`
 email (D51), get the platform's totals of partners, members, and points per
 program (D53), reconcile the ledger (D55), and read the audit log of who did
 what, for which partner, when, and with which details, which every write
-records (D57, D58). Every
+records (D57, D58). Every earn, redemption, and reversal also queues a signed
+webhook to the partner's endpoint, when it has one, which Oban delivers and
+retries (D62). Every
 endpoint except the
 health check, the API reference, and sign-in requires credentials (D48).
 
@@ -149,7 +151,8 @@ is set:
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
 Compose only sees the variables of the shell that runs it. Production requires
-`DATABASE_URL`, `SECRET_KEY_BASE`, `SIGN_IN_URL`, and `RESEND_API_KEY`,
+`DATABASE_URL`, `SECRET_KEY_BASE`, `SIGN_IN_URL`, `RESEND_API_KEY`, and
+`WEBHOOK_ENCRYPTION_KEY`, the key that encrypts the webhook secrets,
 connects to the database with TLS, and
 reads `POOL_SIZE` (`10` when unset) and `PHX_HOST`, the public host of
 generated URLs. [The deployment](docs/DEPLOYMENT.md) describes the Fly.io

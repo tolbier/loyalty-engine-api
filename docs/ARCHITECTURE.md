@@ -24,7 +24,7 @@ and reach only those members (D46).
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, and `Transaction`, the `Members`, `Ledger`, `Identity`, `Partners`, and `Audit` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`, the `Members`, `Ledger`, `Identity`, `Partners`, `Audit`, and `Webhooks` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
 | `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, `AuditTrail`, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -34,7 +34,8 @@ Only the domain application declares the repository and prepares the database:
 the API application has no direct Ecto dependency or configuration.
 
 The top level of `lib/loyalty_engine/` holds the capabilities, each a facade and
-a folder: `members`, `ledger`, `identity`, `partners`, and `health`. It also holds
+a folder: `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`,
+and `health`. It also holds
 `application.ex`, the OTP entry point, and `release.ex`, whose
 `LoyaltyEngine.Release.migrate/0` runs the migrations from a release, where Mix
 is not available, and whose `create_user/2` creates a user there, as the
@@ -69,6 +70,8 @@ starts `loyalty_engine` before the application that depends on it.
 flowchart TB
   DomainSup[LoyaltyEngine.Supervisor] --> Repo[LoyaltyEngine.Infrastructure.Repo]
   DomainSup --> PubSub[Phoenix.PubSub]
+  DomainSup --> Oban[Oban, queue webhooks]
+  Oban --> Worker[DeliveryWorker jobs]
   ApiSup[LoyaltyEngineApi.Supervisor] --> RateLimit[LoyaltyEngineApi.RateLimit, ETS]
   ApiSup --> Endpoint[LoyaltyEngineApi.Endpoint]
   SwooshSup[Swoosh.Supervisor] --> Mailbox[local mailbox storage, development]
@@ -78,6 +81,12 @@ flowchart TB
 minutes; it starts before the endpoint that uses it. Swoosh, a dependency of
 the domain, starts its own application, which keeps the local mailbox in
 development and nothing in test and production.
+
+Oban starts after the repository, which its jobs read (D62): it runs the
+`webhooks` queue, 10 jobs at a time, retries each failed delivery with its
+backoff, and its pruner deletes the finished jobs after a week. In tests Oban
+runs in `:manual` mode: jobs are inserted and the tests run them with
+`Oban.Testing`.
 
 The endpoint is configured to use the PubSub server started by the domain
 application. No application code publishes or subscribes to events.
@@ -96,17 +105,23 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, `Ledger`, `Identity`, `Partners`, and `Audit` facades, so the API
-may use them, but not internal modules such as `Repo`, ports, or adapters.
-Inside the domain, `Members`, `Ledger`, `Identity`, `Partners`, `Audit`,
-`Health`, and `Infrastructure` are boundaries too: `Members` depends on
+`Members`, `Ledger`, `Identity`, `Partners`, `Audit`, and `Webhooks` facades,
+so the API may use them, but not internal modules such as `Repo`, ports, or
+adapters. Inside the domain, `Members`, `Ledger`, `Identity`, `Partners`,
+`Audit`, `Webhooks`, `Bridges`, `Health`, and `Infrastructure` are
+boundaries too: `Webhooks` depends on `Ledger`, `Members`, and
+`Infrastructure`; `Bridges` on `Ledger` and `Webhooks`, whose facades
+it bridges, and nothing depends on it but the configuration, so `Ledger`
+does not depend on `Webhooks` (D62); `Members` depends on
 `Ledger`, `Partners`, and `Infrastructure`, `Partners` on `Identity`, `Ledger`,
 and `Infrastructure` to onboard a partner (D51), `Ledger`, `Identity`,
 `Audit`, and `Health` only on `Infrastructure`, `Identity` exports its `User`
-and `UserToken` entities, `Ledger` its `Program`, `Wallet`, and `Discrepancy`,
-`Members` its `Member` and `Enrolment`, `Partners` its `Partner`, `Audit` its
-`Entry`, and `Infrastructure` exports `Repo`, `Config`, `Mailer`, `Page`,
-`PublicId`, and `Transaction`. The domain boundary checks the API application
+and `UserToken` entities, `Ledger` its `Program`, `Wallet`, `Transaction`,
+`Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its `Endpoint`,
+`Event`, `Attempt`, and `Signature`, `Members` its `Member` and `Enrolment`,
+`Partners` its `Partner`, `Audit` its `Entry`, and `Infrastructure` exports
+`Repo`, `Config`, `Mailer`, `Page`, `PublicId`, `Transaction`, and
+`EncryptedBinary`. The domain boundary checks the API application
 explicitly, so a domain reference to an API module is a `Boundary` violation.
 Violations are compiler warnings, which fail the build only with
 `--warnings-as-errors`. In that mode, a domain reference to the API also fails
@@ -115,7 +130,9 @@ earlier, because Elixir cannot find the module from the domain application.
 test helpers enable the manual sandbox through it, so they do not name `Repo`.
 `ConnCase` also makes the audit log's doubles use its real store through
 `DataCase.stub_audit_log/0`, since every successful write of the API records
-an entry (D57).
+an entry (D57), and the movements' notifier use the real webhooks adapters
+through `DataCase.stub_webhooks/0`, so every movement of the API notifies as
+in production (D62).
 
 ### HTTP behavior
 
@@ -668,6 +685,28 @@ apps/loyalty_engine/lib/loyalty_engine/
     ports/                    # entry_recorder for RecordAction,
                               # entry_catalog for ListEntries
     adapters/ecto/            # EntryStore, implements both ports
+  webhooks.ex                 # facade: set_endpoint/2,
+                              # record_movement/2 (D62)
+  webhooks/
+    endpoint.ex               # a partner's endpoint, its secret encrypted
+    event.ex                  # one movement's notification, its payload
+    attempt.ex                # one delivery attempt, append-only
+    payload.ex                # the JSON body of a movement's event
+    signature.ex              # Standard Webhooks headers and HMAC-SHA256
+    use_cases/                # set_endpoint.ex, record_movement.ex,
+                              # deliver_event.ex
+    ports/                    # endpoint_registrar, event_recorder,
+                              # delivery_log, webhook_sender
+    adapters/ecto/            # EndpointStore: endpoint_registrar;
+                              # EventStore: event_recorder and delivery_log
+    adapters/req/             # WebhookClient: webhook_sender
+    adapters/oban/            # DeliveryWorker, the job of one delivery
+  bridges.ex                  # boundary of the bridges between contexts
+  bridges/
+    movement_webhooks.ex      # the ledger's movement_notifier, through
+                              # Webhooks.record_movement/2 (D62)
+  infrastructure/encrypted_binary.ex # Ecto type encrypted with
+                                     # AES-256-GCM by :crypto (D62)
   infrastructure/page.ex      # validated page of a collection (D18)
   infrastructure/public_id.ex # casts a client's public id (D21)
   infrastructure/transaction.ex # nested transactions, jobs after the
@@ -1048,6 +1087,92 @@ sequenceDiagram
   through Resend in production. A failed delivery is logged, and the answer
   stays `202`.
 
+### Webhooks
+
+Since step 8.2 every movement notifies its partner's webhook endpoint (D62).
+The movement use cases, `EarnPoints`, `RedeemPoints`, and
+`ReverseTransaction`, run the `PointsMover` call through
+`NotifiedMovement.run/2`: in one `Infrastructure.Transaction`, it moves the
+points and, when the movement succeeds, calls the ledger's `MovementNotifier`
+port with the partner and the transaction. A rejected movement notifies
+nothing, and a notification that fails rolls the movement back.
+
+`Bridges.MovementWebhooks` implements the port by calling the facade
+`Webhooks.record_movement/2`, which runs `RecordMovement`. It lives outside
+both contexts, so neither knows the other, and it enters `Webhooks` only
+through its facade. A partner without an enabled endpoint records nothing.
+Otherwise it builds the event: an `evt_…` public id, the type of the
+movement's kind, `transaction.earned`, `transaction.redeemed`, or
+`transaction.reversed`, and the JSON payload, built once with
+`Webhooks.Payload` from the transaction and the member as the partner
+enrolled them, read through `Members.list_members_by_ids/2`. `EventStore`
+inserts the event and its Oban job in the movement's transaction: the jobs
+table is the outbox, so a committed movement always has its delivery queued
+and a rolled-back one has neither. The unique index on the event's
+transaction makes a retried request, which returns its stored transaction,
+insert nothing and enqueue nothing.
+
+```mermaid
+sequenceDiagram
+  participant U as EarnPoints
+  participant M as NotifiedMovement
+  participant S as LedgerStore
+  participant W as Bridges.MovementWebhooks, Webhooks facade, RecordMovement
+  participant E as EventStore
+  participant DB as PostgreSQL
+  U->>M: run(partner_id, move)
+  M->>DB: BEGIN
+  M->>S: earn(partner_id, request)
+  S-->>M: {:ok, transaction}
+  M->>W: notify(partner_id, transaction)
+  W->>E: enabled_endpoint?(partner_id)
+  W->>E: insert_event(event with payload)
+  E->>DB: INSERT webhook_events ON CONFLICT (transaction_id) DO NOTHING
+  E->>DB: INSERT oban_jobs, only for a new event
+  M->>DB: COMMIT
+```
+
+Oban runs `DeliveryWorker` in the `webhooks` queue. Each attempt runs
+`DeliverEvent`: it reads the event and its partner's endpoint through the
+`DeliveryLog` port, signs the stored payload with the endpoint's secret and
+the current time as Standard Webhooks defines (`webhook-id`,
+`webhook-timestamp`, and `webhook-signature`, `v1,` and the Base64
+HMAC-SHA256 of `id.timestamp.body`), and posts it through the
+`WebhookSender` port, `WebhookClient` with Req, which waits 10 seconds,
+follows no redirect, and does not retry. Only a `2xx` answer delivers the
+event. Every attempt is recorded in `webhook_attempts` with the next number,
+the URL, the duration, and the status or the error, and the event's status
+changes with it, under a lock on the event. A failed attempt returns an
+error, so Oban retries it after 5 seconds, 5 minutes, 30 minutes, 2 hours,
+5 hours, and 10 hours twice, 8 attempts in all; the last one marks the event
+`failed`. A delivered event is not posted again, and a job whose event no
+longer exists is cancelled.
+
+```mermaid
+flowchart LR
+  Oban[Oban, queue webhooks] --> Worker[DeliveryWorker.perform]
+  Worker --> Deliver[DeliverEvent]
+  Deliver -->|fetch_delivery| Log[Ports.DeliveryLog]
+  Deliver -->|headers| Signature[Webhooks.Signature]
+  Deliver -->|post| Sender[Ports.WebhookSender]
+  Deliver -->|record_attempt| Log
+  Log -.->|Ecto EventStore| DB[(webhook_events, webhook_attempts)]
+  Sender -.->|Req WebhookClient| Partner[partner's https endpoint]
+  Deliver -->|2xx: :ok, else {:error, reason}| Worker
+  Worker -->|retry with backoff, up to 8 attempts| Oban
+```
+
+`Webhooks.set_endpoint/2` sets a partner's `https` endpoint with a new
+`whsec_` secret of 32 random bytes, which also rotates it, and returns the
+secret once. `EndpointStore` keeps one endpoint per partner, the secret
+encrypted through the `EncryptedBinary` Ecto type: AES-256-GCM with OTP's
+`:crypto`, a fresh 12-byte IV per value, and its authentication tag, stored
+as a version byte, the IV, the tag, and the ciphertext. A value altered in
+the database, or encrypted under another key, fails to load instead of
+returning other bytes. The API does not expose it yet: managing the
+endpoint, listing the events and attempts, and redelivering a failed event
+over HTTP belong to step 8.3.
+
 ### CORS
 
 `LoyaltyEngineApi.Cors` defines the policy of
@@ -1086,13 +1211,14 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
   Fly[Fly.io env and secrets] -. production .-> Env
-  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY| Runtime[config/runtime.exs]
+  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY, WEBHOOK_ENCRYPTION_KEY| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
   Runtime --> Page[loyalty_engine: page sizes]
   Runtime --> Endpoint[loyalty_engine_api: endpoint and CORS]
   Runtime --> Identity[loyalty_engine: sign-in URL and mailer]
+  Runtime --> Encryption[loyalty_engine: EncryptedBinary key, production]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
 ```
@@ -1121,6 +1247,12 @@ flowchart LR
   `http://localhost:5173/sign-in` and `sign-in@localhost`; production
   requires `SIGN_IN_URL` and `RESEND_API_KEY` and sends with Resend. Tests use
   `https://app.test/sign-in` and `sign-in@mail.test`.
+- Production requires `WEBHOOK_ENCRYPTION_KEY`, 32 random bytes in Base64,
+  the key of `Infrastructure.EncryptedBinary`, and stops startup without it or with
+  another length. Development and tests use a fixed key from
+  `config/config.exs`, for local use only. Oban's queue and pruner are
+  configured there too; tests use its `:manual` testing mode and route the
+  webhook client's requests to a `Req.Test` stub through `req_options`.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
@@ -1231,9 +1363,18 @@ structures.
 | Use cases | Entities, ports, other facades, `Repo.transact/1` | Adapters, queries, HTTP |
 | Entities | `Ecto.Schema`, `Ecto.Changeset` | `Repo`, ports, HTTP |
 | Persistence adapter | Its ports, entities, Ecto, `Repo` | HTTP |
+| Bridge in `Bridges` | The port it implements, other contexts' facades | Their use cases, adapters, `Repo` |
 
 A facade is the only part of a context that other code calls. No domain module
 names an adapter: the configuration does.
+
+Between contexts, a use case calls the other context's facade, as `EnrolMember`
+calls `Ledger.open_wallet/1`. A context's adapter never implements another
+context's port. When a direct call would make a cycle, or make the core depend
+on an integration, the caller defines a port and a bridge in
+`LoyaltyEngine.Bridges` implements it with the other context's facade, as
+`Bridges.MovementWebhooks` implements the ledger's `MovementNotifier` with
+`Webhooks.record_movement/2` (D62).
 
 ### Dependency injection
 
@@ -1278,8 +1419,8 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | The webhook signature against the Standard Webhooks example, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

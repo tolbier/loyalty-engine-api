@@ -11,7 +11,9 @@ defmodule LoyaltyEngine.Ledger do
   """
 
   # Ledger depends on no other context.
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Discrepancy, Program, Wallet]
+  use Boundary,
+    deps: [LoyaltyEngine.Infrastructure],
+    exports: [Discrepancy, Program, Transaction, Wallet, Ports.MovementNotifier]
 
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest

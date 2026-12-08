@@ -45,12 +45,14 @@ defmodule LoyaltyEngine.MixProject do
     [
       {:boundary, "~> 0.12.0", runtime: false},
       {:mox, "~> 1.3", only: :test},
+      {:plug, "~> 1.18", only: :test},
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
       {:jason, "~> 1.2"},
       {:swoosh, "~> 1.30"},
-      {:req, "~> 0.5"}
+      {:req, "~> 0.5"},
+      {:oban, "~> 2.20"}
     ]
   end
 

@@ -5,5 +5,7 @@ defmodule LoyaltyEngine.Infrastructure do
   use them; this boundary depends on no capability.
   """
 
-  use Boundary, deps: [], exports: [Config, Mailer, Page, PublicId, Repo, Transaction]
+  use Boundary,
+    deps: [],
+    exports: [Config, EncryptedBinary, Mailer, Page, PublicId, Repo, Transaction]
 end

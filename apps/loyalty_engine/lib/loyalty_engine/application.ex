@@ -8,7 +8,9 @@ defmodule LoyaltyEngine.Application do
   def start(_type, _args) do
     children = [
       LoyaltyEngine.Infrastructure.Repo,
-      {Phoenix.PubSub, name: LoyaltyEngine.PubSub}
+      {Phoenix.PubSub, name: LoyaltyEngine.PubSub},
+      # After the Repo, which the webhook deliveries read (D62).
+      {Oban, Application.fetch_env!(:loyalty_engine, Oban)}
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: LoyaltyEngine.Supervisor)
