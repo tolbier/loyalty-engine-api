@@ -414,6 +414,55 @@ keeps the actor as it was.
 | An action on a subject for a partner is recorded once | `insert_entry/1` uses `ON CONFLICT DO NOTHING` | `audit_entries_once_index` on `(action, subject_id, partner_id)` with `NULLS NOT DISTINCT` |
 | A partner's entries list quickly | `list_entries/2` filters by partner, newest first | Index on `(partner_id, id)` |
 
+## Webhooks context (planned)
+
+Planned by
+[D62](DECISIONS.md#d62-notify-partners-of-movements-with-signed-webhooks-delivered-by-oban)
+for steps 8.2 to 8.4; none of these tables exists yet.
+
+### Webhook endpoint
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `partner_id` | reference | Unique: at most one endpoint per partner |
+| `url` | string | An `https` URL |
+| `secret` | encrypted binary | `whsec_…`, encrypted with Cloak, shown once |
+| `enabled` | boolean | A disabled endpoint records no events |
+| `inserted_at`, `updated_at` | timestamps | |
+
+### Webhook event
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `public_id` | string | `evt_…`, sent as `webhook-id` in every attempt |
+| `partner_id` | reference | The partner notified |
+| `transaction_id` | reference | Unique: one event per movement |
+| `type` | string | `transaction.earned`, `transaction.redeemed`, or `transaction.reversed` |
+| `payload` | binary | The JSON body, built once and sent unchanged |
+| `status` | string | `pending`, `delivered`, or `failed` |
+| `inserted_at`, `updated_at` | timestamps | |
+
+### Webhook attempt
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `event_id` | reference | The event attempted |
+| `number` | integer | From 1; unique with the event |
+| `url` | string | The endpoint's URL at the attempt |
+| `status_code` | integer or null | The response's status, null without a response |
+| `error` | string or null | The timeout or connection error |
+| `duration_ms` | integer | |
+| `inserted_at` | timestamp | Append-only: never updated or deleted |
+
+### Webhooks invariants
+
+- A committed movement of a partner with an enabled endpoint has exactly one
+  event and one Oban job, inserted in its transaction; a rolled-back movement
+  has neither.
+- An event is `delivered` once an attempt got a `2xx`, and `failed` after its
+  last attempt failed; a redelivery sets it back to `pending`.
+- Every attempt of an event signs the same payload with its own timestamp.
+
 ## Across contexts
 
 - A wallet refers to its member by the member's `public_id`, never by the

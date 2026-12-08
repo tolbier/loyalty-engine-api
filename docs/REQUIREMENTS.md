@@ -319,15 +319,19 @@ unauthenticated request is rejected.
 
 ### 8. Notify partners with webhooks
 
-- [ ] **8.1** Decide the webhook events, payloads, signing, delivery
+- [x] **8.1** Decide the webhook events, payloads, signing, delivery
   guarantees, and retry policy, and whether durable jobs such as Oban are
   warranted.
 - [ ] **8.2** Enqueue the deliveries in the same database transaction as the
   movement, and deliver them under supervision.
-- [ ] **8.3** Verify retries, failures, duplicates, and signature checks.
+- [ ] **8.3** Let a partner's users, and operators acting for it, set its
+  endpoint and rotate its secret, list its events with their attempts, and
+  redeliver a failed event (D62).
+- [ ] **8.4** Verify retries, failures, duplicates, and signature checks.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
-verifiable signature, and a failed operation notifies nothing.
+verifiable signature, and a failed operation notifies nothing; it manages its
+endpoint and sees and redelivers its failed events.
 
 ### 9. Serve members
 
