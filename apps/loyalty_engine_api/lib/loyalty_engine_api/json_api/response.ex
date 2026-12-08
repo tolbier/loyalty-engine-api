@@ -32,14 +32,27 @@ defmodule LoyaltyEngineApi.JsonApi.Response do
           Plug.Conn.t()
   def send_errors(conn, status, errors), do: send_document(conn, status, %{errors: errors})
 
+  @typedoc "A reason every capability answers the same way."
+  @type common_error ::
+          :bad_request
+          | :invalid_page
+          | :not_found
+          | :client_generated_id
+          | {:conflict, String.t()}
+
   @doc """
   Sends the error of a reason that every capability shares: `400` for a bad
-  request or an invalid page, and `404` for a resource that is not found.
+  request, an invalid page, or a request document with a client-generated
+  id, `404` for a resource that is not found, and `409` for a request
+  document of another type than the endpoint's (step 8.11).
   """
-  @spec send_common_error(Plug.Conn.t(), :bad_request | :invalid_page | :not_found) ::
-          Plug.Conn.t()
+  @spec send_common_error(Plug.Conn.t(), common_error()) :: Plug.Conn.t()
   def send_common_error(conn, :not_found), do: send_errors(conn, 404, [Error.new(404)])
 
-  def send_common_error(conn, reason) when reason in [:bad_request, :invalid_page],
-    do: send_errors(conn, 400, [Error.new(400)])
+  def send_common_error(conn, {:conflict, type}),
+    do: send_errors(conn, 409, [Error.new(409, detail: "the type must be #{type}")])
+
+  def send_common_error(conn, reason)
+      when reason in [:bad_request, :invalid_page, :client_generated_id],
+      do: send_errors(conn, 400, [Error.new(400)])
 end

@@ -106,17 +106,10 @@ defmodule LoyaltyEngineApi.PartnerUsers.Controller do
     Response.send_errors(conn, 403, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be users")])
-
-  defp send_error(conn, {:error, :client_generated_id}),
-    do: Response.send_errors(conn, 400, [Error.new(400)])
-
   defp send_error(conn, {:error, :partner_not_found}),
     do: Response.send_common_error(conn, :not_found)
 
-  defp send_error(conn, {:error, reason}) when reason in [:bad_request, :not_found],
-    do: Response.send_common_error(conn, reason)
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
   defp detail(field, :required), do: "#{field} is required"
   defp detail(field, :invalid_format), do: "#{field} has an invalid format"

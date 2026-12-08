@@ -126,15 +126,5 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
     Response.send_errors(conn, 401, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do:
-      Response.send_errors(conn, 409, [
-        Error.new(409, detail: "the type does not match the endpoint")
-      ])
-
-  defp send_error(conn, {:error, :client_generated_id}),
-    do: Response.send_errors(conn, 400, [Error.new(400)])
-
-  defp send_error(conn, {:error, :bad_request}),
-    do: Response.send_common_error(conn, :bad_request)
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 end

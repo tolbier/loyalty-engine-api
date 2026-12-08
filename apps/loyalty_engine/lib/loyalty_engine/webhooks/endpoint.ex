@@ -25,6 +25,12 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
   @typedoc "The attributes a partner sets: its URL and whether it is enabled."
   @type attrs :: %{optional(:url) => term(), optional(:enabled) => term()}
 
+  @typedoc "Why a field of the endpoint is invalid."
+  @type error_code :: :required | :too_long | :invalid_format
+
+  @typedoc "The first error code of each invalid field."
+  @type errors :: %{optional(:url | :enabled) => error_code()}
+
   @local_hosts ["localhost", "127.0.0.1"]
 
   @secret_prefix "whsec_"
@@ -65,6 +71,18 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
     |> validate_change(:url, &validate_https/2)
     |> check_constraint(:url, name: :url_is_https_or_local, message: "must be an https URL")
   end
+
+  @doc "Returns the first error code of each invalid field of a changeset."
+  @spec error_codes(Ecto.Changeset.t()) :: errors()
+  def error_codes(%Ecto.Changeset{errors: errors}) do
+    errors
+    |> Enum.reverse()
+    |> Map.new(fn {field, {_message, opts}} -> {field, error_code(opts[:validation])} end)
+  end
+
+  defp error_code(:required), do: :required
+  defp error_code(:length), do: :too_long
+  defp error_code(_https_or_cast), do: :invalid_format
 
   defp validate_https(:url, url) do
     case URI.parse(url) do

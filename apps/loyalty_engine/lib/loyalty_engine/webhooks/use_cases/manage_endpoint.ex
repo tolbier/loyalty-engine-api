@@ -48,15 +48,16 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
 
   @doc "Updates the partner's endpoint, keeping its secret."
   @spec put(term(), attrs()) ::
-          {:ok, Endpoint.t()} | {:error, :partner_not_found | Ecto.Changeset.t()}
+          {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
   def put(partner_id, attrs) do
     with {:ok, partner_uuid} <- partner(partner_id) do
       case endpoint_registrar().update_endpoint(
              partner_uuid,
              with_demo_receiver(partner_uuid, attrs)
            ) do
+        {:ok, endpoint} -> {:ok, endpoint}
         {:error, :not_found} -> {:error, :partner_not_found}
-        other -> other
+        {:error, changeset} -> {:error, {:invalid, Endpoint.error_codes(changeset)}}
       end
     end
   end

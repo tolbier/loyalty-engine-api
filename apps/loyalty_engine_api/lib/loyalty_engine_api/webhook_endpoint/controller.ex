@@ -129,10 +129,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
           into: %{},
           do: {attribute(key), value}
 
-    case Webhooks.put_endpoint(partner_id, attrs) do
-      {:error, %Ecto.Changeset{} = changeset} -> {:error, {:invalid, changeset}}
-      other -> other
-    end
+    Webhooks.put_endpoint(partner_id, attrs)
   end
 
   defp attribute("url"), do: :url
@@ -143,11 +140,10 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   # own subject in the audit log, which records an action once per subject.
   defp change(type), do: {type, Ecto.UUID.generate()}
 
-  defp send_error(conn, {:error, {:invalid, changeset}}) do
+  defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
-      for {field, {message, opts}} <- changeset.errors do
-        Error.invalid_attribute(to_string(field), error_code(opts), "#{field} #{message}")
-      end
+      for {field, code} <- errors,
+          do: Error.invalid_attribute(to_string(field), code, detail(field, code))
 
     Response.send_errors(conn, 422, errors)
   end
@@ -162,26 +158,13 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     Response.send_errors(conn, 403, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do:
-      Response.send_errors(conn, 409, [
-        Error.new(409, detail: "the type must be webhookEndpoints")
-      ])
-
-  defp send_error(conn, {:error, :client_generated_id}),
-    do: Response.send_errors(conn, 400, [Error.new(400)])
-
   defp send_error(conn, {:error, :partner_not_found}),
     do: Response.send_common_error(conn, :not_found)
 
-  defp send_error(conn, {:error, :bad_request}),
-    do: Response.send_common_error(conn, :bad_request)
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
-  defp error_code(opts) do
-    case opts[:validation] do
-      :required -> "required"
-      :length -> "too_long"
-      _other -> "invalid_format"
-    end
-  end
+  defp detail(field, :required), do: "#{field} is required"
+  defp detail(field, :too_long), do: "#{field} is longer than 2048 characters"
+  defp detail(:url, :invalid_format), do: "url must be an https URL"
+  defp detail(field, :invalid_format), do: "#{field} has an invalid format"
 end

@@ -1,11 +1,12 @@
 defmodule LoyaltyEngineApi.JsonApi.Document do
   @moduledoc """
   Reads the primary data of a request document (D17): the resource must have
-  the expected `type` and no client-generated `id`.
+  the expected `type` and no client-generated `id`. `JsonApi.Response`
+  answers its errors.
   """
 
   @typedoc "Why a request document cannot be read."
-  @type error :: :bad_request | :conflict | :client_generated_id
+  @type error :: :bad_request | {:conflict, String.t()} | :client_generated_id
 
   @doc """
   Returns the attributes of a document's resource of the given type, `%{}`
@@ -22,8 +23,8 @@ defmodule LoyaltyEngineApi.JsonApi.Document do
     end
   end
 
-  def attributes(%{"data" => %{"type" => other}}, _type) when is_binary(other),
-    do: {:error, :conflict}
+  def attributes(%{"data" => %{"type" => other}}, type) when is_binary(other),
+    do: {:error, {:conflict, type}}
 
   def attributes(_params, _type), do: {:error, :bad_request}
 end
