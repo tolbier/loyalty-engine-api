@@ -74,7 +74,7 @@ system are not. One person can play several roles.
 | Actor | Who | Reaches the platform through |
 | --- | --- | --- |
 | Partner | A company that runs loyalty programs, through its systems and its staff | Its systems use the API with an API key from section 7; its staff use the partner section of the web app |
-| Member | A person who earns and spends points | Usually the partner's own app, which calls the API on the member's behalf; the wallet section of the web app from section 8 |
+| Member | A person who earns and spends points | Usually the partner's own app, which calls the API on the member's behalf; the wallet section of the web app from section 9 |
 | Operator | Platform staff: support and finance | The operator section of the web app |
 | System | Scheduled and background jobs | Supervised processes |
 
@@ -104,7 +104,7 @@ flowchart LR
 ```
 
 When a member redeems through a partner's app, the member decides and the
-partner calls the API. Members sign in to the platform from section 8.
+partner calls the API. Members sign in to the platform from section 9.
 
 ## Clients
 
@@ -117,7 +117,7 @@ separate app and sign-in per audience planned in step 6.1.
 | --- | --- | --- | --- |
 | Partner | Partner staff | 1 to 4, 6, 7 | Section 6, as the demo partner without sign-in; sign-in from section 7 |
 | Operator | Operators | 5, 6, 10 | Section 7, when there are partners and programs to manage |
-| Wallet | Members | 2, 9, 11 | Section 8 |
+| Wallet | Members | 2, 9, 11 | Section 9 |
 
 The current client of members and wallets grows into the partner section.
 
@@ -138,7 +138,7 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 4 | Reverse a transaction | Partner, operator | Immutability and compensating transactions | 6.10, 6.13; implemented |
 | 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12, 7.20; implemented |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
-| 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 9 |
+| 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
 | 8 | Expire points | System | Time-based rules, scheduled jobs | Section 10 |
 | 9 | Exchange points between programs | Member | Several currencies in one transaction, rates | 11.1, 11.2 |
 | 10 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 11.3 |
@@ -270,7 +270,7 @@ transaction in its programs.
 
 The system removes points that a program's rules consider expired.
 
-- **Rules:** step 9.1 decides the expiration rule, per earned lot, oldest
+- **Rules:** step 10.1 decides the expiration rule, per earned lot, oldest
   first, or global after a period without activity. Expiration only removes
   available balance and never makes it negative.
 - **Entries:**
@@ -287,7 +287,7 @@ programs agree on.
 
 - **Input:** the wallet, the source and target programs, the source amount,
   and an idempotency key.
-- **Rules:** both programs accept the exchange and step 10.1 decides the
+- **Rules:** both programs accept the exchange and step 11.1 decides the
   source of the rate. The source account needs enough balance. Both movements
   belong to one transaction, and each currency sums to zero.
 - **Errors:** insufficient balance, no rate between the programs, and the same
@@ -310,7 +310,7 @@ reconciles it.
 - **Rules:** settlement is recorded in the ledger in a settlement currency,
   such as EUR, without real payments. Each settlement reconciles with the
   exchanges it covers.
-- **Entries:** step 10.3 decides them.
+- **Entries:** step 11.3 decides them.
 
 ### 11. Follow movements in real time
 
@@ -337,5 +337,5 @@ These answers bound the model that step 6.2 decides:
   earn whose points were already spent is rejected.
 - **External reference:** an earn or a redemption can carry the partner's
   optional reference, which is not an idempotency key.
-- **Expiration:** described by earned lot or global; step 9.1 decides. The
+- **Expiration:** described by earned lot or global; step 10.1 decides. The
   model of section 6 must not prevent expiration per lot.

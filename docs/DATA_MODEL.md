@@ -309,7 +309,7 @@ never stored (D34).
 
 Users sign in with magic links, and their tokens are stored as hashes (D42,
 D44). Since step 7.6 a user can be the staff of one partner; the link to a
-member comes with section 8.
+member comes with section 9.
 
 ### User
 

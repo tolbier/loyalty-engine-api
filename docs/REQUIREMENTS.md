@@ -317,27 +317,27 @@ Acceptance: a partner reaches only its own programs, customers, and ledger,
 through a signed-in user or an API key; an operator sees every partner; and an
 unauthenticated request is rejected.
 
-### 8. Serve members
+### 8. Notify partners with webhooks
 
-- [ ] **8.1** Decide what a signed-in member can do on their own: their
-  balances in every program, their history, and whether they link the
-  memberships that partners enrolled with another email.
-- [ ] **8.2** Add the member's own wallet and history endpoints.
-
-Acceptance: a signed-in member sees their balances and history in every
-program, and nothing of other members.
-
-### 9. Notify partners with webhooks
-
-- [ ] **9.1** Decide the webhook events, payloads, signing, delivery
+- [ ] **8.1** Decide the webhook events, payloads, signing, delivery
   guarantees, and retry policy, and whether durable jobs such as Oban are
   warranted.
-- [ ] **9.2** Enqueue the deliveries in the same database transaction as the
+- [ ] **8.2** Enqueue the deliveries in the same database transaction as the
   movement, and deliver them under supervision.
-- [ ] **9.3** Verify retries, failures, duplicates, and signature checks.
+- [ ] **8.3** Verify retries, failures, duplicates, and signature checks.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing.
+
+### 9. Serve members
+
+- [ ] **9.1** Decide what a signed-in member can do on their own: their
+  balances in every program, their history, and whether they link the
+  memberships that partners enrolled with another email.
+- [ ] **9.2** Add the member's own wallet and history endpoints.
+
+Acceptance: a signed-in member sees their balances and history in every
+program, and nothing of other members.
 
 ### 10. Expire points
 
@@ -385,7 +385,7 @@ data or exhausting the API.
 - [ ] **14.1** Decide asynchronous batch earning for campaigns, such as 50
   points to 100,000 members: the batch resource and its states, the `202`
   answer, how partners learn the outcome (status polling or the webhooks of
-  section 9), the idempotency key of a batch and its items, and the queue,
+  section 8), the idempotency key of a batch and its items, and the queue,
   such as Oban. Redemptions stay synchronous, since they need the balance
   check at once.
 - [ ] **14.2** Accept a batch, store it with its items, and answer `202`
