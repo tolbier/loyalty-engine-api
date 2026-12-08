@@ -355,7 +355,7 @@ unauthenticated request is rejected.
   limit, and a read error explicitly, instead of crashing, and count
   arrivals only for a simulated failure with `times`, so its memory stays
   bounded.
-- [ ] **8.11** Keep Ecto out of the HTTP application, with
+- [x] **8.11** Keep Ecto out of the HTTP application, with
   `Webhooks.put_endpoint` returning field error codes as the ledger's
   requests do, and answer the documents' common errors, a wrong type and a
   client-generated id, once in `JsonApi.Response` instead of in each

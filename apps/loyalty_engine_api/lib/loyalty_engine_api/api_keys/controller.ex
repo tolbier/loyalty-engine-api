@@ -136,14 +136,7 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     Response.send_errors(conn, 403, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be apiKeys")])
-
-  defp send_error(conn, {:error, :client_generated_id}),
-    do: Response.send_errors(conn, 400, [Error.new(400)])
-
-  defp send_error(conn, {:error, reason}) when reason in [:bad_request, :not_found],
-    do: Response.send_common_error(conn, reason)
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
   defp detail(field, :required), do: "#{field} is required"
   defp detail(field, :too_long), do: "#{field} is longer than 100 characters"

@@ -45,10 +45,11 @@ defmodule LoyaltyEngine.Webhooks do
   Updates the partner's endpoint: its URL, an `https` one, and whether it is
   enabled, keeping its secret. `demo_receiver: true` sets the demo
   receiver's URL instead of `url`. Returns `{:error, :partner_not_found}` for
-  an unknown partner, and the changeset for an invalid URL.
+  an unknown partner, and the error code of each invalid field, as
+  `{:invalid, errors}`.
   """
   @spec put_endpoint(term(), ManageEndpoint.attrs()) ::
-          {:ok, Endpoint.t()} | {:error, :partner_not_found | Ecto.Changeset.t()}
+          {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
   defdelegate put_endpoint(partner_id, attrs), to: ManageEndpoint, as: :put
 
   @doc "Gives the partner's endpoint a new secret, to show once."

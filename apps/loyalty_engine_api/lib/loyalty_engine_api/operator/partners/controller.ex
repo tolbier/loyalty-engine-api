@@ -124,9 +124,6 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
     Response.send_errors(conn, 422, [error])
   end
 
-  defp send_error(conn, :conflict),
-    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be partners")])
-
   defp send_error(conn, :client_generated_id) do
     error =
       Error.new(403, code: "client_generated_id", detail: "the server generates partner ids")

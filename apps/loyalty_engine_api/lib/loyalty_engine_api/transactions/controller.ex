@@ -304,12 +304,7 @@ defmodule LoyaltyEngineApi.Transactions.Controller do
     Response.send_errors(conn, 403, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be transactions")])
-
-  defp send_error(conn, {:error, reason})
-       when reason in [:bad_request, :invalid_page, :not_found],
-       do: Response.send_common_error(conn, reason)
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
   defp send_attribute_error(conn, code, attribute, detail) do
     Response.send_errors(conn, 422, [Error.invalid_attribute(attribute, code, detail)])

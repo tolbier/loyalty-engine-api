@@ -167,17 +167,12 @@ defmodule LoyaltyEngineApi.Members.Controller do
     Response.send_errors(conn, 403, [error])
   end
 
-  defp send_error(conn, {:error, :conflict}),
-    do: Response.send_errors(conn, 409, [Error.new(409, detail: "the type must be members")])
-
-  defp send_error(conn, {:error, reason})
-       when reason in [:bad_request, :invalid_page, :not_found],
-       do: Response.send_common_error(conn, reason)
-
   # A new member cannot already have a wallet, and the scope always names an
   # existing partner, so these are internal errors.
   defp send_error(conn, {:error, reason}) when reason in [:wallet_exists, :partner_not_found],
     do: Response.send_errors(conn, 500, [Error.new(500)])
+
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
   defp attribute(:customer_reference), do: "customerReference"
   defp attribute(field), do: to_string(field)

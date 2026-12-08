@@ -499,10 +499,8 @@ defmodule LoyaltyEngine.WebhooksTest do
 
       assert endpoint.url == "http://localhost:4000/hooks"
 
-      assert {:error, changeset} =
+      assert {:error, {:invalid, %{url: :invalid_format}}} =
                Webhooks.put_endpoint(partner, %{url: "http://localhost.evil.example/x"})
-
-      assert errors_on(changeset) == %{url: ["must be an https URL"]}
     end
 
     test "[RM_8_7] a registered partner has its endpoint at the demo receiver, which no read creates",
@@ -567,14 +565,18 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   describe "managing the endpoint" do
-    test "[RM_8_7] accepts only an https URL, for a known partner's endpoint", %{partner: partner} do
-      assert {:error, changeset} =
+    test "[RM_8_11] accepts only an https URL, for a known partner's endpoint, by field error code",
+         %{partner: partner} do
+      assert {:error, {:invalid, %{url: :invalid_format}}} =
                Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
 
-      assert errors_on(changeset) == %{url: ["must be an https URL"]}
+      assert {:error, {:invalid, %{url: :required}}} = Webhooks.put_endpoint(partner, %{url: ""})
 
-      assert {:error, changeset} = Webhooks.put_endpoint(partner, %{url: ""})
-      assert errors_on(changeset) == %{url: ["can't be blank"]}
+      assert {:error, {:invalid, %{url: :too_long}}} =
+               Webhooks.put_endpoint(partner, %{url: @url <> String.duplicate("x", 2048)})
+
+      assert {:error, {:invalid, %{enabled: :invalid_format}}} =
+               Webhooks.put_endpoint(partner, %{url: @url, enabled: "maybe"})
 
       assert {:error, :partner_not_found} = Webhooks.put_endpoint("42", %{url: @url})
 
