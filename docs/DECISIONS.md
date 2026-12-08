@@ -2422,6 +2422,10 @@ and the wallet history covers the rest.
 - Operators see the demo partner's activity here until the web client lets
   them choose a partner (D48, D49).
 - A future expiration would add a column from the expiration account.
+- Step 8.13 removes `latestTransactions`, its included resources, and the
+  port's `latest_transactions/2`: no client read them since the web's step
+  7.15 pages the partner's transactions (D61), so the activity no longer
+  loads ten transactions and their graph on every read.
 
 ## D51. Onboard a partner in one transaction and invite its first user
 
@@ -2819,8 +2823,8 @@ request per row to show its member.
 
 **Consequences.**
 
-- The activity keeps its 10 latest transactions for the dashboards that
-  still read them.
+- The activity kept its 10 latest transactions for the dashboards that still
+  read them, until step 8.13 removed them, since none did (D50).
 - Filters, such as by kind or member, can be added to this collection later.
 - Since step 7.27 the page also includes each transaction's member as the
   partner enrolled them, a `members` resource the same as `GET

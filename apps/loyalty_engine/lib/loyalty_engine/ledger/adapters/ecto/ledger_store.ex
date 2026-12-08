@@ -140,14 +140,6 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
     |> Repo.all()
   end
 
-  @impl true
-  @spec latest_transactions(Ecto.UUID.t(), pos_integer()) :: [Transaction.t()]
-  def latest_transactions(partner_id, limit) do
-    from(t in of_partner(partner_id), order_by: [desc: t.inserted_at, desc: t.id], limit: ^limit)
-    |> Repo.all()
-    |> Repo.preload(@loaded)
-  end
-
   # The transactions with an entry in an account of one of the partner's
   # programs.
   defp of_partner(partner_id) do

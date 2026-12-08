@@ -1,12 +1,10 @@
 defmodule LoyaltyEngine.Ledger.Ports.ActivitySummarizer do
   @moduledoc """
   Outbound port that summarizes a partner's activity for its dashboard (D50):
-  the points totals of each program, with aggregate queries, and the latest
-  transactions.
+  the points totals of each program, with aggregate queries.
   """
 
   alias LoyaltyEngine.Ledger.Program
-  alias LoyaltyEngine.Ledger.Transaction
 
   @typedoc """
   The net points of a program: `earned` less reversed earns, `redeemed` less
@@ -24,10 +22,4 @@ defmodule LoyaltyEngine.Ledger.Ports.ActivitySummarizer do
 
   @doc "The totals of each of the partner's programs, in the order of creation."
   @callback totals_by_program(Ecto.UUID.t()) :: [program_totals()]
-
-  @doc """
-  The partner's latest transactions, newest first, at most the limit, loaded
-  as the transaction ports return them.
-  """
-  @callback latest_transactions(Ecto.UUID.t(), pos_integer()) :: [Transaction.t()]
 end

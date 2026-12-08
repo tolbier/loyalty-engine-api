@@ -675,7 +675,7 @@
       },
       "Activity": {
         "additionalProperties": false,
-        "description": "A partner's members, net points per program, and latest transactions; earned and redeemed are net of reversals",
+        "description": "A partner's members and net points per program; earned and redeemed are net of reversals",
         "properties": {
           "attributes": {
             "additionalProperties": false,
@@ -741,46 +741,6 @@
             ],
             "type": "object"
           },
-          "relationships": {
-            "additionalProperties": false,
-            "properties": {
-              "latestTransactions": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "type": {
-                          "enum": [
-                            "transactions"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "latestTransactions"
-            ],
-            "type": "object"
-          },
           "type": {
             "enum": [
               "activities"
@@ -792,7 +752,6 @@
           "attributes",
           "id",
           "links",
-          "relationships",
           "type"
         ],
         "title": "Activity",
@@ -880,17 +839,10 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Activity"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/ActivityIncluded"
-            },
-            "type": "array"
           }
         },
         "required": [
-          "data",
-          "included"
+          "data"
         ],
         "title": "ActivityDocument",
         "type": "object"
@@ -2939,20 +2891,6 @@
         "title": "WalletCollection",
         "type": "object"
       },
-      "ActivityIncluded": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/Transaction"
-          },
-          {
-            "$ref": "#/components/schemas/Account"
-          },
-          {
-            "$ref": "#/components/schemas/Wallet"
-          }
-        ],
-        "title": "ActivityIncluded"
-      },
       "PartnerDocument": {
         "additionalProperties": false,
         "properties": {
@@ -4169,7 +4107,7 @@
     "/api/v1/activity": {
       "get": {
         "callbacks": {},
-        "description": "The partner's number of members, the net points earned, redeemed, and outstanding of each program, and its 10 latest transactions, newest first.",
+        "description": "The partner's number of members, and the net points earned, redeemed, and outstanding of each program.",
         "operationId": "getActivity",
         "parameters": [
           {

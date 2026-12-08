@@ -21,8 +21,8 @@ defmodule LoyaltyEngineApi.Activity.Controller do
     operation_id: "getActivity",
     summary: "Summarize the partner's activity",
     description:
-      "The partner's number of members, the net points earned, redeemed, and outstanding " <>
-        "of each program, and its 10 latest transactions, newest first.",
+      "The partner's number of members, and the net points earned, redeemed, and " <>
+        "outstanding of each program.",
     parameters: [OpenApiSchema.partner_parameter()],
     security: OpenApiSchema.security(),
     responses:

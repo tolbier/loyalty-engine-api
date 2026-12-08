@@ -200,19 +200,6 @@ defmodule LoyaltyEngine.LedgerTest do
     end
   end
 
-  test "[RM_7_11] summarizes the partner's activity with its 10 latest transactions" do
-    partner = Ecto.UUID.generate()
-    totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
-    transaction = %Transaction{type: :earn}
-    expect(ActivitySummarizerMock, :totals_by_program, fn ^partner -> totals end)
-    expect(ActivitySummarizerMock, :latest_transactions, fn ^partner, 10 -> [transaction] end)
-
-    assert Ledger.summarize_activity(partner) == %{
-             programs: totals,
-             latest_transactions: [transaction]
-           }
-  end
-
   test "[RM_7_18] sums the points of every program of the platform" do
     totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
     expect(LedgerOverviewMock, :platform_totals, fn -> totals end)
@@ -232,5 +219,13 @@ defmodule LoyaltyEngine.LedgerTest do
 
   test "[RM_7_26] rejects an invalid page of the partner's transactions without a lookup" do
     assert Ledger.list_partner_transactions(@partner, %{number: 0}) == {:error, :invalid_page}
+  end
+
+  test "[RM_8_13] summarizes the partner's activity by program, without its transactions" do
+    partner = Ecto.UUID.generate()
+    totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
+    expect(ActivitySummarizerMock, :totals_by_program, fn ^partner -> totals end)
+
+    assert Ledger.summarize_activity(partner) == %{programs: totals}
   end
 end
