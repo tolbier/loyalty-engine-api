@@ -371,7 +371,7 @@ unauthenticated request is rejected.
 - [x] **8.14** Remove the last `Ecto.UUID` from the HTTP application: its
   specs name its own id types, and the ids it makes, for a demo delivery and
   for an audit subject recorded each time, come from one helper of its own.
-- [ ] **8.15** Remove the unused `LoyaltyEngine.SqlConstraints` import that
+- [x] **8.15** Remove the unused `LoyaltyEngine.SqlConstraints` import that
   makes the core's tests warn.
 - [x] **8.16** Let `Audit` record an action each time it happens, with a
   subject `{type, :each_time}` whose id the audit context makes, so the
