@@ -1,0 +1,48 @@
+# Publishes the internal API reference on GitHub Pages (D63): pages/index.html
+# and the exported openapi.json, on every push to main that changes either,
+# so the page always matches the merged API.
+name: API reference
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/loyalty_engine_api/openapi.json
+      - pages/**
+      - .github/workflows/api-reference.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publication at a time; a newer one waits instead of cancelling.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp pages/index.html _site/
+          cp apps/loyalty_engine_api/openapi.json _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
