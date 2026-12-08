@@ -11,6 +11,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
@@ -36,6 +37,7 @@ defmodule LoyaltyEngine.WebhooksTest do
           EnrolmentMailer,
           WalletStore,
           LedgerStore,
+          ProgramStore,
           MovementWebhooks,
           EndpointStore,
           EventStore,
@@ -43,14 +45,24 @@ defmodule LoyaltyEngine.WebhooksTest do
         ],
         do: stub_with_adapter(adapter)
 
-    partner = Partners.demo_partner_id()
+    # A partner of its own: the demo partner's endpoint is shared by every test.
+    {:ok, %{public_id: partner}} =
+      Partners.register(%{name: "Hooks #{System.unique_integer([:positive])}"})
+
+    currency = "W#{System.unique_integer([:positive])}" |> String.slice(0, 10)
+    {:ok, _program} = Ledger.create_program(partner, %{name: "Hooks Points", currency: currency})
 
     {:ok, enrolment} =
       Members.enrol(partner, %{customer_reference: "C-1", name: "Ada", email: "ada@example.com"})
 
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
-    %{partner: partner, wallet: wallet.public_id, member: enrolment.member.public_id}
+    %{
+      partner: partner,
+      currency: currency,
+      wallet: wallet.public_id,
+      member: enrolment.member.public_id
+    }
   end
 
   defp with_endpoint(%{partner: partner}) do
@@ -61,7 +73,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   defp earn(ctx, key \\ "order-1", amount \\ 100) do
     Ledger.earn_points(ctx.partner, %{
       wallet_id: ctx.wallet,
-      currency: "DEMO",
+      currency: ctx.currency,
       amount: amount,
       idempotency_key: key
     })
@@ -93,7 +105,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, redemption} =
         Ledger.redeem_points(ctx.partner, %{
           wallet_id: ctx.wallet,
-          currency: "DEMO",
+          currency: ctx.currency,
           amount: 30,
           idempotency_key: "discount-1"
         })
@@ -139,7 +151,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert {:error, :insufficient_balance} =
                Ledger.redeem_points(ctx.partner, %{
                  wallet_id: ctx.wallet,
-                 currency: "DEMO",
+                 currency: ctx.currency,
                  amount: 30,
                  idempotency_key: "discount-1"
                })
@@ -273,7 +285,8 @@ defmodule LoyaltyEngine.WebhooksTest do
 
       assert {:error, changeset} = Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url})
       assert %{partner_id: [_does_not_exist]} = errors_on(changeset)
-      assert count("webhook_endpoints") == 0
+      # Only the demo partner's, committed before the tests.
+      assert count("webhook_endpoints") == 1
     end
   end
 
@@ -498,7 +511,11 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
       assert id == created.id
 
-      %{rows: [[stored]]} = Repo.query!("SELECT secret FROM webhook_endpoints")
+      %{rows: [[stored]]} =
+        Repo.query!("SELECT secret FROM webhook_endpoints WHERE partner_id = $1", [
+          Ecto.UUID.dump!(partner)
+        ])
+
       refute stored =~ created.secret
     end
 
