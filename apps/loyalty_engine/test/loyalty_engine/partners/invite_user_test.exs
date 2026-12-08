@@ -13,6 +13,9 @@ defmodule LoyaltyEngine.Partners.InviteUserTest do
   setup :verify_on_exit!
 
   setup do
+    # A registered partner gets its webhook endpoint (step 8.7).
+    LoyaltyEngine.DataCase.stub_webhooks()
+
     for store <- [
           Identity.Adapters.Ecto.UserStore,
           Identity.Adapters.Ecto.TokenStore,

@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.PartnersTest do
-  use ExUnit.Case, async: true
+  # Registering runs in a database transaction, with the partner's endpoint.
+  use LoyaltyEngine.DataCase, async: true
 
-  @moduletag :unit
+  @moduletag :integration
 
   import Mox
 
@@ -10,19 +11,11 @@ defmodule LoyaltyEngine.PartnersTest do
   alias LoyaltyEngine.Partners.PartnerCatalogMock
   alias LoyaltyEngine.Partners.PartnerFetcherMock
   alias LoyaltyEngine.Partners.PartnerRegistrarMock
+  alias LoyaltyEngine.Partners.RegistrationNotifierMock
 
   setup :verify_on_exit!
 
   @partner %Partner{public_id: "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b", name: "Acme"}
-
-  test "[RM_7_6] registers a partner with a trimmed name through the configured store" do
-    expect(PartnerRegistrarMock, :register, fn %Ecto.Changeset{valid?: true} = changeset ->
-      assert Ecto.Changeset.get_field(changeset, :name) == "Acme"
-      {:ok, @partner}
-    end)
-
-    assert Partners.register(%{name: " Acme "}) == {:ok, @partner}
-  end
 
   test "[RM_7_6] rejects an invalid name without reaching the store, and passes on a taken one" do
     assert Partners.register(%{name: " "}) == {:error, {:invalid, %{name: :required}}}
@@ -74,5 +67,16 @@ defmodule LoyaltyEngine.PartnersTest do
     expect(PartnerCatalogMock, :count, fn -> 3 end)
 
     assert Partners.count_partners() == 3
+  end
+
+  test "[RM_8_7] registers a partner with a trimmed name, and tells the notifier, so it gets its endpoint" do
+    expect(PartnerRegistrarMock, :register, fn %Ecto.Changeset{valid?: true} = changeset ->
+      assert Ecto.Changeset.get_field(changeset, :name) == "Acme"
+      {:ok, @partner}
+    end)
+
+    expect(RegistrationNotifierMock, :notify, fn @partner -> :ok end)
+
+    assert Partners.register(%{name: " Acme "}) == {:ok, @partner}
   end
 end

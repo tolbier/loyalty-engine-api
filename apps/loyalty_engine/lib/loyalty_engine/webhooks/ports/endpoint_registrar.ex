@@ -6,19 +6,19 @@ defmodule LoyaltyEngine.Webhooks.Ports.EndpointRegistrar do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @typedoc "Whether a put created the endpoint or updated it."
-  @type outcome :: :created | :updated
-
   @doc "The partner's endpoint, or `{:error, :not_found}`."
   @callback fetch_endpoint(Ecto.UUID.t()) :: {:ok, Endpoint.t()} | {:error, :not_found}
 
+  @doc "Creates the partner's endpoint with the attributes and the secret."
+  @callback create_endpoint(Ecto.UUID.t(), Endpoint.attrs(), secret :: String.t()) ::
+              {:ok, Endpoint.t()} | {:error, Ecto.Changeset.t()}
+
   @doc """
-  Creates the partner's endpoint with the attributes and the secret, or
-  updates its URL and whether it is enabled, keeping its secret. Returns the
-  changeset when the attributes are invalid.
+  Updates the URL of the partner's endpoint and whether it is enabled,
+  keeping its secret; the changeset when the attributes are invalid.
   """
-  @callback put_endpoint(Ecto.UUID.t(), Endpoint.attrs(), secret :: String.t()) ::
-              {:ok, Endpoint.t(), outcome()} | {:error, Ecto.Changeset.t()}
+  @callback update_endpoint(Ecto.UUID.t(), Endpoint.attrs()) ::
+              {:ok, Endpoint.t()} | {:error, :not_found | Ecto.Changeset.t()}
 
   @doc "Replaces the secret of the partner's endpoint, or `{:error, :not_found}`."
   @callback rotate_secret(Ecto.UUID.t(), secret :: String.t()) ::

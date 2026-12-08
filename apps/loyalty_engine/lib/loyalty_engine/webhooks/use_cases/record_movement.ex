@@ -1,9 +1,10 @@
 defmodule LoyaltyEngine.Webhooks.UseCases.RecordMovement do
   @moduledoc """
   Use case that records the event of a partner's movement and enqueues its
-  delivery, in the movement's database transaction (D62). A partner without
-  an endpoint gets one at the demo receiver (step 8.5), and a partner whose
-  endpoint is disabled records nothing.
+  delivery, in the movement's database transaction (D62). Every partner has
+  an endpoint from its registration (step 8.7): only a disabled one records
+  nothing, and a missing one raises, rolling the movement back, rather than
+  losing its event.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
@@ -21,8 +22,11 @@ defmodule LoyaltyEngine.Webhooks.UseCases.RecordMovement do
       {:ok, %{enabled: true}} ->
         partner_id |> event(transaction) |> event_recorder().insert_event()
 
-      _disabled ->
+      {:ok, %{enabled: false}} ->
         :ok
+
+      {:error, :partner_not_found} ->
+        raise "the partner #{partner_id} has no webhook endpoint"
     end
   end
 

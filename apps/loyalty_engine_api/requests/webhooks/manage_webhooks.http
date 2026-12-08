@@ -43,8 +43,8 @@ Content-Type: application/vnd.api+json
 }}
 
 ### Set the endpoint
-# Expected: 201 with the endpoint and its secret, shown only now, the first
-# time; 200 without the secret when it was already set.
+# Expected: 200 with the endpoint, which every partner has from its
+# registration, without its secret; only a rotation shows it.
 # @no-cookie-jar
 PUT {{baseUrl}}/api/v1/webhook-endpoint
 Content-Type: application/vnd.api+json
@@ -53,8 +53,9 @@ X-CSRF-Token: {{signIn.meta.csrfToken}}
 
 {"data": {"type": "webhookEndpoints", "attributes": {"url": "https://partner.example.com/webhooks", "enabled": true}}}
 
-?? js [200, 201].includes(response.statusCode) == true
+?? status == 200
 ?? js response.parsedBody.data.attributes.enabled == true
+?? js "secret" in response.parsedBody.data.attributes == false
 
 ### Set an endpoint that is not https
 # Expected: 422 with code invalid_format on /data/attributes/url.

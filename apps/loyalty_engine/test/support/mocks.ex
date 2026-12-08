@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Members.Ports.MemberDirectory,
     LoyaltyEngine.Members.Ports.MemberCatalog,
     LoyaltyEngine.Partners.Ports.PartnerRegistrar,
+    LoyaltyEngine.Partners.Ports.RegistrationNotifier,
     LoyaltyEngine.Partners.Ports.PartnerFetcher,
     LoyaltyEngine.Partners.Ports.PartnerCatalog,
     LoyaltyEngine.Ledger.Ports.WalletOpener,

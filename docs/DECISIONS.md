@@ -2913,11 +2913,17 @@ history after Oban prunes them, and lets partners see why a delivery failed.
 - Step 8.4 verifies the guarantees end to end, with Oban running the queue,
   and adds `Signature.verify/4`, the partner's check, which the tests and
   the demo receiver of step 8.5 use.
-- Since step 8.5 every partner has an endpoint: one at the demo receiver,
-  a plug of the API that checks each delivery's signature and lists what it
-  received, is created the first time a partner's endpoint is read, so the
-  demo notifies with no setup and the web client's switch turns it on and
-  off. A partner without an endpoint no longer records nothing; a disabled
+- Since step 8.5 every partner has an endpoint at the demo receiver, a plug
+  of the API that checks each delivery's signature and lists what it
+  received, so the demo notifies with no setup and the web client's switch
+  turns it on and off. Step 8.5 created it the first time a partner's
+  endpoint was read; step 8.7 creates it when the partner is registered,
+  through the partners' `RegistrationNotifier` port, which
+  `Bridges.PartnerWebhooks` implements, and a migration gave the existing
+  partners theirs. No read writes: the lazy insert ran in each movement's
+  transaction, deadlocked concurrent first reads, and could overwrite a URL
+  a partner had just set. A `PUT` only updates, so only a rotation shows the
+  secret. A partner without an endpoint no longer records nothing; a disabled
   endpoint does. The receiver keeps what it received in memory only, as a
   demo needs no more, and plain http to `localhost` is accepted outside
   production, for the local server.

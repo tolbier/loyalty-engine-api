@@ -9,7 +9,7 @@ defmodule LoyaltyEngine.Partners do
   # Identity (D51); neither calls back.
   use Boundary,
     deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Identity, LoyaltyEngine.Ledger],
-    exports: [Partner]
+    exports: [Partner, Ports.RegistrationNotifier]
 
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Partners.Partner

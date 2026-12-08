@@ -20,6 +20,7 @@ config :loyalty_engine, LoyaltyEngine.Members,
 
 config :loyalty_engine, LoyaltyEngine.Partners,
   partner_registrar: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,
+  registration_notifier: LoyaltyEngine.Bridges.PartnerWebhooks,
   partner_fetcher: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,
   partner_catalog: LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
 

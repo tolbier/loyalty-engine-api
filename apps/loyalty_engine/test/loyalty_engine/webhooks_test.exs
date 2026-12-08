@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Bridges.MovementWebhooks
+  alias LoyaltyEngine.Bridges.PartnerWebhooks
   alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
@@ -18,6 +19,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   alias LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.Partners.Partner
   alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore
@@ -39,6 +41,7 @@ defmodule LoyaltyEngine.WebhooksTest do
           LedgerStore,
           ProgramStore,
           MovementWebhooks,
+          PartnerWebhooks,
           EndpointStore,
           EventStore,
           WebhookClient
@@ -66,7 +69,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   defp with_endpoint(%{partner: partner}) do
-    {:ok, endpoint, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+    {:ok, endpoint} = Webhooks.put_endpoint(partner, %{url: @url})
     %{endpoint: endpoint}
   end
 
@@ -271,25 +274,6 @@ defmodule LoyaltyEngine.WebhooksTest do
     assert_in_delta Enum.sum(waits) / 3_600, 28, 0.5
   end
 
-  describe "managing the endpoint" do
-    test "[RM_8_3] accepts only an https URL of a known partner", %{partner: partner} do
-      assert {:error, changeset} =
-               Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
-
-      assert errors_on(changeset) == %{url: ["must be an https URL"]}
-
-      assert {:error, changeset} = Webhooks.put_endpoint(partner, %{})
-      assert errors_on(changeset) == %{url: ["can't be blank"]}
-
-      assert {:error, :partner_not_found} = Webhooks.put_endpoint("42", %{url: @url})
-
-      assert {:error, changeset} = Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url})
-      assert %{partner_id: [_does_not_exist]} = errors_on(changeset)
-      # Only the demo partner's, committed before the tests.
-      assert count("webhook_endpoints") == 1
-    end
-  end
-
   describe "reviewing the events" do
     setup :with_endpoint
 
@@ -459,64 +443,17 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   describe "the demo receiver" do
-    test "[RM_8_5] a partner without an endpoint gets one at the demo receiver, enabled, with a secret",
-         %{partner: partner} do
-      assert {:ok, %Endpoint{enabled: true, secret: "whsec_" <> _key} = endpoint} =
-               Webhooks.fetch_endpoint(partner)
-
-      assert endpoint.url == Webhooks.demo_receiver_url(partner)
-      assert endpoint.url =~ ~r{^http://localhost:\d+/api/demo/webhook-receiver/#{partner}$}
-      assert Webhooks.demo_receiver?(endpoint)
-      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
-      assert id == endpoint.id
-      assert Webhooks.fetch_endpoint("42") == {:error, :partner_not_found}
-    end
-
-    test "[RM_8_5] a partner without an endpoint notifies the demo receiver; a disabled one records nothing",
-         ctx do
-      {:ok, _transaction} = earn(ctx)
-      assert [%Event{}] = events()
-
-      {:ok, _endpoint, :updated} =
-        Webhooks.put_endpoint(ctx.partner, %{enabled: false, demo_receiver: true})
-
-      {:ok, _transaction} = earn(ctx, "order-2")
-
-      assert length(events()) == 1
-    end
-
     test "[RM_8_5] switches between the demo receiver and the partner's URL, keeping the secret",
          %{partner: partner} do
-      {:ok, own, :created} = Webhooks.put_endpoint(partner, %{url: @url})
+      {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url})
       refute Webhooks.demo_receiver?(own)
 
-      {:ok, demo, :updated} = Webhooks.put_endpoint(partner, %{demo_receiver: true})
+      {:ok, demo} = Webhooks.put_endpoint(partner, %{demo_receiver: true})
       assert Webhooks.demo_receiver?(demo)
       assert demo.secret == own.secret
 
-      {:ok, back, :updated} = Webhooks.put_endpoint(partner, %{demo_receiver: false, url: @url})
+      {:ok, back} = Webhooks.put_endpoint(partner, %{demo_receiver: false, url: @url})
       assert back.url == @url
-    end
-
-    test "[RM_8_5] creates the endpoint with a secret, stored encrypted, and updates it keeping it",
-         %{partner: partner} do
-      {:ok, created, :created} = Webhooks.put_endpoint(partner, %{url: @url})
-
-      {:ok, updated, :updated} =
-        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
-
-      assert "whsec_" <> _key = created.secret
-      assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
-      assert updated.secret == created.secret
-      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
-      assert id == created.id
-
-      %{rows: [[stored]]} =
-        Repo.query!("SELECT secret FROM webhook_endpoints WHERE partner_id = $1", [
-          Ecto.UUID.dump!(partner)
-        ])
-
-      refute stored =~ created.secret
     end
 
     test "[RM_8_5] rotates the secret, of the demo receiver's endpoint too", %{partner: partner} do
@@ -533,7 +470,7 @@ defmodule LoyaltyEngine.WebhooksTest do
     test "[RM_8_5] accepts plain http to the local server where it is allowed", %{
       partner: partner
     } do
-      assert {:ok, endpoint, :created} =
+      assert {:ok, endpoint} =
                Webhooks.put_endpoint(partner, %{url: "http://localhost:4000/hooks"})
 
       assert endpoint.url == "http://localhost:4000/hooks"
@@ -542,6 +479,85 @@ defmodule LoyaltyEngine.WebhooksTest do
                Webhooks.put_endpoint(partner, %{url: "http://localhost.evil.example/x"})
 
       assert errors_on(changeset) == %{url: ["must be an https URL"]}
+    end
+
+    test "[RM_8_7] a registered partner has its endpoint at the demo receiver, which no read creates",
+         %{partner: partner} do
+      assert {:ok, %Endpoint{enabled: true, secret: "whsec_" <> _key} = endpoint} =
+               Webhooks.fetch_endpoint(partner)
+
+      assert endpoint.url == Webhooks.demo_receiver_url(partner)
+      assert endpoint.url =~ ~r{^http://localhost:\d+/api/demo/webhook-receiver/#{partner}$}
+      assert Webhooks.demo_receiver?(endpoint)
+
+      {:ok, %{public_id: bare}} =
+        PartnerStore.register(
+          Partner.create_changeset(%{name: "Bare #{System.unique_integer()}"})
+        )
+
+      assert Webhooks.fetch_endpoint(bare) == {:error, :partner_not_found}
+      assert Webhooks.fetch_endpoint("42") == {:error, :partner_not_found}
+      assert Repo.get_by(Endpoint, partner_id: bare) == nil
+    end
+
+    test "[RM_8_7] a movement of a partner without its endpoint fails instead of notifying nothing",
+         ctx do
+      Repo.delete_all(from e in Endpoint, where: e.partner_id == ^ctx.partner)
+
+      assert_raise RuntimeError, ~r/no webhook endpoint/, fn -> earn(ctx) end
+    end
+
+    test "[RM_8_7] a partner notifies the demo receiver by default; only a disabled endpoint records nothing",
+         ctx do
+      {:ok, _transaction} = earn(ctx)
+      assert [%Event{}] = events()
+
+      {:ok, _endpoint} =
+        Webhooks.put_endpoint(ctx.partner, %{enabled: false, demo_receiver: true})
+
+      {:ok, _transaction} = earn(ctx, "order-2")
+
+      assert length(events()) == 1
+    end
+
+    test "[RM_8_7] stores the secret encrypted, and an update keeps it",
+         %{partner: partner} do
+      {:ok, created} = Webhooks.fetch_endpoint(partner)
+
+      {:ok, updated} =
+        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
+
+      assert "whsec_" <> _key = created.secret
+      assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
+      assert updated.secret == created.secret
+      assert {:ok, %Endpoint{id: id}} = Webhooks.fetch_endpoint(partner)
+      assert id == created.id
+
+      %{rows: [[stored]]} =
+        Repo.query!("SELECT secret FROM webhook_endpoints WHERE partner_id = $1", [
+          Ecto.UUID.dump!(partner)
+        ])
+
+      refute stored =~ created.secret
+    end
+  end
+
+  describe "managing the endpoint" do
+    test "[RM_8_7] accepts only an https URL, for a known partner's endpoint", %{partner: partner} do
+      assert {:error, changeset} =
+               Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
+
+      assert errors_on(changeset) == %{url: ["must be an https URL"]}
+
+      assert {:error, changeset} = Webhooks.put_endpoint(partner, %{url: ""})
+      assert errors_on(changeset) == %{url: ["can't be blank"]}
+
+      assert {:error, :partner_not_found} = Webhooks.put_endpoint("42", %{url: @url})
+
+      assert {:error, :partner_not_found} =
+               Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url})
+
+      assert {:ok, %Endpoint{url: @url}} = Webhooks.put_endpoint(partner, %{url: @url})
     end
   end
 end
