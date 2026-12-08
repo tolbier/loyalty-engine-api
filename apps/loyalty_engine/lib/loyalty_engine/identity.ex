@@ -16,6 +16,7 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.UseCases.InviteUser
   alias LoyaltyEngine.Identity.UseCases.ListPartnerUsers
   alias LoyaltyEngine.Identity.UseCases.ManageApiKeys
+  alias LoyaltyEngine.Identity.UseCases.ManageDemoLinks
   alias LoyaltyEngine.Identity.UseCases.ManageOperators
   alias LoyaltyEngine.Identity.UseCases.ManagePersonalTokens
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
@@ -60,8 +61,9 @@ defmodule LoyaltyEngine.Identity do
   defdelegate request_sign_in_link(email), to: RequestSignInLink, as: :call
 
   @doc """
-  Exchanges the token of a sign-in link, valid once for 15 minutes, for a
-  session token valid for 60 days.
+  Exchanges the token of a sign-in link, valid once for 15 minutes, an
+  invitation's, or a demo link's (D65), for a session token valid for 60
+  days, and says which it was.
   """
   @spec sign_in(term()) :: {:ok, SignIn.signed_in()} | {:error, :invalid_link}
   defdelegate sign_in(token), to: SignIn, as: :call
@@ -96,6 +98,20 @@ defmodule LoyaltyEngine.Identity do
   """
   @spec list_partner_users(User.t(), Ecto.UUID.t()) :: {:ok, [User.t()]} | {:error, :not_allowed}
   defdelegate list_partner_users(viewer, partner_id), to: ListPartnerUsers, as: :call
+
+  @doc """
+  Makes the operator of the email a permanent demo link, from the release
+  console (D65): it registers the operator, or gives the role to a user of
+  no role, and replaces their link. The link's URL is returned only here. A
+  partner user's email answers `{:error, :email_taken}`.
+  """
+  @spec create_demo_link(term()) ::
+          {:ok, ManageDemoLinks.created()} | {:error, ManageDemoLinks.error()}
+  defdelegate create_demo_link(email), to: ManageDemoLinks, as: :create
+
+  @doc "Deletes the demo link of the user with the email, from the release console (D65)."
+  @spec delete_demo_link(String.t()) :: :ok | {:error, :not_found}
+  defdelegate delete_demo_link(email), to: ManageDemoLinks, as: :delete
 
   @doc "The operators, oldest first, to an operator; `:not_allowed` to anyone else (D64)."
   @spec list_operators(User.t()) :: {:ok, [User.t()]} | {:error, :not_allowed}

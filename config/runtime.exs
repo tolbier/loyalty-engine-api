@@ -116,7 +116,15 @@ config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
        System.get_env("MAIL_FROM", "sign-in@localhost")}
   end
 
-config :loyalty_engine, LoyaltyEngine.Identity, sign_in_url: sign_in_url
+# Whether the operators' permanent demo links sign in (D65): off unless
+# DEMO_LINKS_ENABLED is true, and on in tests.
+demo_links_enabled =
+  config_env() == :test or System.get_env("DEMO_LINKS_ENABLED", "false") in ~w(true 1)
+
+config :loyalty_engine, LoyaltyEngine.Identity,
+  sign_in_url: sign_in_url,
+  demo_links_enabled: demo_links_enabled
+
 config :loyalty_engine, LoyaltyEngine.Infrastructure, mail_from: mail_from
 
 # Local database connection. Production uses DATABASE_URL instead.

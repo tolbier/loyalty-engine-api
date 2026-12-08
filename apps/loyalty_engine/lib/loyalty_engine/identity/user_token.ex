@@ -8,7 +8,9 @@ defmodule LoyaltyEngine.Identity.UserToken do
   - `:invitation`, the token of a new user's emailed invitation, used once
     within 7 days (D51);
   - `:session`, a session of the web client, valid for 60 days;
-  - `:personal`, a named token for the user's tools, valid until revoked.
+  - `:personal`, a named token for the user's tools, valid until revoked;
+  - `:demo_link`, an operator's permanent demo link, which signs in any
+    number of times until deleted, at most one per user (D65).
 
   `generate/1` creates a secret and its hash; the secret is given to the user
   once and never stored.
@@ -20,7 +22,7 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   alias LoyaltyEngine.Identity.User
 
-  @type context :: :sign_in_link | :invitation | :session | :personal
+  @type context :: :sign_in_link | :invitation | :session | :personal | :demo_link
 
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
@@ -41,7 +43,10 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   schema "users_tokens" do
     field :public_id, Ecto.UUID, autogenerate: true
-    field :context, Ecto.Enum, values: [:sign_in_link, :invitation, :session, :personal]
+
+    field :context, Ecto.Enum,
+      values: [:sign_in_link, :invitation, :session, :personal, :demo_link]
+
     field :token_hash, :binary, redact: true
     field :name, :string
     belongs_to :user, User

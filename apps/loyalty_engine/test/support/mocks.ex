@@ -29,6 +29,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Identity.Ports.UserRegistrar,
     LoyaltyEngine.Identity.Ports.UserDirectory,
     LoyaltyEngine.Identity.Ports.OperatorRoster,
+    LoyaltyEngine.Identity.Ports.DemoLinkManager,
     LoyaltyEngine.Identity.Ports.SignInLinkIssuer,
     LoyaltyEngine.Identity.Ports.InvitationIssuer,
     LoyaltyEngine.Identity.Ports.SessionStarter,

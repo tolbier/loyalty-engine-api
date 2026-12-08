@@ -123,7 +123,7 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
   end
 
   test "[RM_8_20] rejects an invalid or taken email, and anyone but an operator", %{op: op} do
-    {:ok, acme} = Partners.register(%{name: "Acme"})
+    {:ok, acme} = Partners.register(%{name: "Operators Test Partner"})
     {:ok, ada} = Identity.register_user(%{email: "ada@acme.com", partner_id: acme.public_id})
 
     assert %{"errors" => [%{"code" => "invalid_format"}]} =

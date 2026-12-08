@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.ReleaseTest do
 
     for store <- [
           LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
+          LoyaltyEngine.Identity.Adapters.Ecto.TokenStore,
           LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore,
           LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
         ],
@@ -34,5 +35,19 @@ defmodule LoyaltyEngine.ReleaseTest do
       end)
 
     assert stderr =~ "The currency is already used by another program"
+  end
+
+  test "[RM_8_21] the release console prints a new demo link, and deletes it" do
+    output =
+      capture_io(fn -> assert Release.create_demo_link("demo@example.com") == :ok end)
+
+    assert output =~ "The demo link of the operator demo@example.com"
+    assert output =~ "https://app.test/sign-in#token="
+
+    assert capture_io(fn -> assert Release.delete_demo_link("demo@example.com") == :ok end) =~
+             "Deleted the demo link of demo@example.com"
+
+    assert capture_io(:stderr, fn -> Release.delete_demo_link("demo@example.com") end) =~
+             "No demo link of demo@example.com"
   end
 end

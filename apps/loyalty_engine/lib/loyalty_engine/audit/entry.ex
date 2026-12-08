@@ -21,6 +21,7 @@ defmodule LoyaltyEngine.Audit.Entry do
     :api_key_archived,
     :operator_invited,
     :operator_revoked,
+    :signed_in_with_demo_link,
     :personal_token_created,
     :personal_token_revoked,
     :user_invited,
@@ -41,6 +42,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :api_key_archived
           | :operator_invited
           | :operator_revoked
+          | :signed_in_with_demo_link
           | :personal_token_created
           | :personal_token_revoked
           | :user_invited

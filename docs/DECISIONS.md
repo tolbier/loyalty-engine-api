@@ -3071,3 +3071,41 @@ shell on the server.
   with who made it.
 - Any operator can remove any other: an accepted risk while operators are a
   few trusted people; an admin role would be the next step.
+
+## D65. Hand the demo over with permanent operator links
+
+**Status.** Accepted in step 8.21.
+
+**Context.** Showing the operator's side of the demo to someone meant
+creating their user and waiting for an emailed link, valid once for 15
+minutes. The demo should open with one link, kept by its holder.
+
+**Decision.**
+
+- **A permanent token.** A `demo_link` user token signs in as its operator
+  any number of times and never expires. Only its hash is stored, as for
+  every token (D42); its URL is shown once, by the release console that makes
+  it. Each user has at most one, and making another replaces it.
+- **Only operators, only from the console.** `Release.create_demo_link/1`
+  makes the email's user an operator if needed, and a partner user's email is
+  refused. A demo link of a user who is no longer an operator signs in no
+  one, and revoking the operator (D64) deletes it with their other tokens.
+  `Release.delete_demo_link/1` deletes one; the app offers no way to.
+- **The emailed link's format.** The URL is the sign-in page with the token
+  in its fragment, as an emailed link's, and `POST /api/v1/sessions` takes
+  it, so the web client signs in with it unchanged. `SignIn` tries a demo
+  link last and says how the user signed in.
+- **A switch.** `DEMO_LINKS_ENABLED`, off unless `true`, turns every link on
+  or off without a deployment; setting it with `fly secrets set` restarts the
+  machine.
+- **Audited.** Each sign-in with a demo link records
+  `signed_in_with_demo_link`, with its own subject id each time and the
+  operator's email.
+
+**Consequences.**
+
+- Anyone who holds a link is a full operator: an accepted risk for a demo,
+  limited by one link per person, the switch, the console's deletion, and the
+  audit log. A link that leaks is deleted, or every link switched off.
+- A link survives a sign-out and a restart, unlike a session, until it is
+  deleted, replaced, or switched off.

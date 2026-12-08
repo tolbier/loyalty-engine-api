@@ -19,6 +19,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   setup do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
+    stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
     # Rate limits count per email across tests, so each test has its own user.
     email = "ada-#{System.unique_integer([:positive])}@example.com"
     {:ok, user} = Identity.register_user(%{email: email, operator: true})
@@ -143,6 +144,40 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
 
         assert_documented(conn)
       end
+    end
+  end
+
+  describe "POST /api/v1/sessions with a demo link" do
+    test "[RM_8_21] signs in any number of times, recording each in the audit log",
+         %{user: user, email: email} do
+      {:ok, %{url: "https://app.test/sign-in#token=" <> token}} = Identity.create_demo_link(email)
+
+      for _time <- 1..2 do
+        assert %{"data" => %{"id" => id}} = token |> sign_in() |> json_response(201, @media_type)
+        assert id == user.public_id
+      end
+
+      emailed_token(email) |> sign_in() |> json_response(201, @media_type)
+
+      {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+      %{"data" => entries} =
+        client()
+        |> put_req_header("authorization", "Bearer " <> secret)
+        |> get(~p"/api/v1/operator/audit-entries")
+        |> json_response(200, @media_type)
+
+      demo_sign_ins =
+        Enum.filter(entries, &(&1["attributes"]["action"] == "signed_in_with_demo_link"))
+
+      assert length(demo_sign_ins) == 2
+
+      assert %{
+               "actor" => %{"label" => ^email},
+               "partner" => nil,
+               "details" => %{"email" => ^email}
+             } =
+               hd(demo_sign_ins)["attributes"]
     end
   end
 

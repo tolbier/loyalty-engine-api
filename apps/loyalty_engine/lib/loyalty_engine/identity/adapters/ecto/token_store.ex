@@ -1,15 +1,17 @@
 defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @moduledoc """
   Ecto store of the users' tokens in `users_tokens`, one context each:
-  sign-in links, invitations (D51), sessions, and personal tokens (D42). It
-  implements the `SignInLinkIssuer`, `InvitationIssuer`, `SessionStarter`,
-  `TokenVerifier`, and `PersonalTokenManager` ports. Every token is stored by
+  sign-in links, invitations (D51), sessions, personal tokens (D42), and demo
+  links (D65). It implements the `SignInLinkIssuer`, `InvitationIssuer`,
+  `SessionStarter`, `TokenVerifier`, `PersonalTokenManager`, and
+  `DemoLinkManager` ports. Every token is stored by
   the hash of its secret. Redeeming a link or an invitation deletes it with
   one `DELETE ... RETURNING`, so two requests cannot both use it. A user
   lists and deletes only their own personal tokens. Emails are compared
   without regard to case, as the unique index on `lower(email)` does.
   """
 
+  @behaviour LoyaltyEngine.Identity.Ports.DemoLinkManager
   @behaviour LoyaltyEngine.Identity.Ports.InvitationIssuer
   @behaviour LoyaltyEngine.Identity.Ports.PersonalTokenManager
   @behaviour LoyaltyEngine.Identity.Ports.SessionStarter
@@ -91,6 +93,45 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
       {0, _deleted} -> {:error, :not_found}
     end
   end
+
+  @impl true
+  @spec replace_demo_link(User.t(), binary()) :: :ok
+  def replace_demo_link(%User{} = user, hash) do
+    {:ok, :ok} =
+      Repo.transact(fn ->
+        Repo.delete_all(demo_link_of(user))
+        {:ok, insert!(user, :demo_link, hash)}
+      end)
+
+    :ok
+  end
+
+  @impl true
+  @spec fetch_demo_user(binary()) :: {:ok, User.t()} | {:error, :not_found}
+  def fetch_demo_user(hash) do
+    query =
+      from t in valid(:demo_link, hash, nil),
+        join: u in assoc(t, :user),
+        where: u.operator,
+        select: u
+
+    case Repo.one(query) do
+      %User{} = user -> {:ok, user}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
+  @spec delete_demo_link(User.t()) :: :ok | {:error, :not_found}
+  def delete_demo_link(%User{} = user) do
+    case Repo.delete_all(demo_link_of(user)) do
+      {1, _deleted} -> :ok
+      {0, _none} -> {:error, :not_found}
+    end
+  end
+
+  defp demo_link_of(%User{id: user_id}),
+    do: from(t in UserToken, where: t.user_id == ^user_id and t.context == :demo_link)
 
   defp insert!(user, context, hash) do
     {:ok, _token} = insert(user, context, hash, nil)

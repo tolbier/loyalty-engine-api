@@ -15,6 +15,13 @@ defmodule LoyaltyEngine.Release do
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_partner("Acme", currency: "ACME", user: "ada@acme.com")'
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_user("ada@acme.com", partner: "<partner id>")'
 
+  An operator makes an operator a permanent demo link, which signs in any
+  number of times while `DEMO_LINKS_ENABLED` is true, and deletes it (D65).
+  Making another replaces the operator's link:
+
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_demo_link("demo@example.com")'
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.delete_demo_link("demo@example.com")'
+
   A demo fills the demo partner's members list with fake customers and their
   wallets:
 
@@ -83,9 +90,7 @@ defmodule LoyaltyEngine.Release do
         {:error, "The partner does not exist"}
 
       {:error, {:invalid, errors}} ->
-        {:error,
-         "Invalid user: " <>
-           Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)}
+        {:error, "Invalid user: " <> describe_errors(errors)}
     end
   end
 
@@ -102,6 +107,52 @@ defmodule LoyaltyEngine.Release do
 
     report(result)
   end
+
+  @doc """
+  Makes the operator of the email a permanent demo link from a release, and
+  prints its URL, shown only now (D65).
+  """
+  @spec create_demo_link(String.t()) :: :ok | {:error, String.t()}
+  def create_demo_link(email), do: with_repo(fn -> make_demo_link(email) end)
+
+  @doc "Deletes the demo link of the user with the email from a release (D65)."
+  @spec delete_demo_link(String.t()) :: :ok | {:error, String.t()}
+  def delete_demo_link(email), do: with_repo(fn -> remove_demo_link(email) end)
+
+  @doc "Makes a demo link and describes it for a person. Used by `create_demo_link/1`."
+  @spec make_demo_link(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def make_demo_link(email) do
+    case Identity.create_demo_link(email) do
+      {:ok, %{user: user, url: url}} ->
+        {:ok,
+         "The demo link of the operator #{user.email}, shown only now, signs in " <>
+           "while DEMO_LINKS_ENABLED is true:\n#{url}"}
+
+      {:error, :email_taken} ->
+        {:error, "The email is a partner user's"}
+
+      {:error, {:invalid, errors}} ->
+        {:error, "Invalid user: " <> describe_errors(errors)}
+    end
+  end
+
+  @doc "Deletes a demo link and describes the result. Used by `delete_demo_link/1`."
+  @spec remove_demo_link(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def remove_demo_link(email) do
+    case Identity.delete_demo_link(email) do
+      :ok -> {:ok, "Deleted the demo link of #{email}"}
+      {:error, :not_found} -> {:error, "No demo link of #{email}"}
+    end
+  end
+
+  defp with_repo(run) do
+    Application.load(@app)
+    {:ok, result, _apps} = Ecto.Migrator.with_repo(Repo, fn _repo -> run.() end)
+    report(result)
+  end
+
+  defp describe_errors(errors),
+    do: Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)
 
   # Prints the result, an error to standard error, and returns an error so the
   # command's caller sees it too.
