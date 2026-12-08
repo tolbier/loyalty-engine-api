@@ -3023,3 +3023,10 @@ partner should not read the operators' headers.
   follow when the payload changes.
 - The web client's developers read the internal reference locally, or in
   `openapi.json`; production no longer serves it.
+- Step 8.18 publishes the internal document as read-only documentation, apart
+  from the API: GitHub Pages serves it at
+  <https://tolbier.github.io/loyalty-engine-api/>, with the same Scalar page,
+  from the exported `openapi.json`, after each merge that changes it. The API
+  still serves only the partner's reference; the page shows the operators'
+  surface, which opens no access, since every route still checks its
+  credentials and roles.

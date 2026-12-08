@@ -381,6 +381,9 @@ unauthenticated request is rejected.
   `POST /api-keys/:id/archival`, which archives it: it leaves every list,
   while the transactions it moved still name it, and the audit log records
   `api_key_archived`.
+- [x] **8.18** Publish the internal API reference, read only, on GitHub
+  Pages: a Scalar page over the exported `openapi.json`, which a workflow
+  publishes after each merge that changes it, and update D63.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

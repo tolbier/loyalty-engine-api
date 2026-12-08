@@ -265,6 +265,21 @@ Copy the token into GitHub, under the repository's Settings, Secrets and
 variables, Actions, without pasting it anywhere else. Until the secret exists,
 the `deploy` job fails while the `quality` check still passes.
 
+## Internal API reference on GitHub Pages
+
+`.github/workflows/api-reference.yml` publishes `pages/index.html`, a Scalar
+page, with the exported `apps/loyalty_engine_api/openapi.json` beside it, to
+<https://tolbier.github.io/loyalty-engine-api/> on each push to `main` that
+changes either, and on demand (D63). It needs GitHub Pages enabled once, with
+GitHub Actions as its source:
+
+```bash
+gh api -X POST repos/tolbier/loyalty-engine-api/pages -f build_type=workflow
+```
+
+The page only reads the document: it sends no request to the API, which
+needs no CORS change for it.
+
 ## Account state
 
 - On 2026-12-01 the account had only the personal organization and one

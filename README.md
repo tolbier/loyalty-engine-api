@@ -99,7 +99,9 @@ and in
 [`apps/loyalty_engine_api/openapi.partner.json`](apps/loyalty_engine_api/openapi.partner.json).
 The internal reference, with every operation, is served only in development,
 at <http://localhost:4000/dev/api/docs>, and its document is in
-[`apps/loyalty_engine_api/openapi.json`](apps/loyalty_engine_api/openapi.json).
+[`apps/loyalty_engine_api/openapi.json`](apps/loyalty_engine_api/openapi.json),
+which GitHub Pages publishes, read only, at
+<https://tolbier.github.io/loyalty-engine-api/>.
 After changing an endpoint, regenerate both files with `mix openapi.export`.
 
 ## Quality checks
