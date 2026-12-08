@@ -5,7 +5,6 @@ defmodule LoyaltyEngine.WebhooksTest do
   @moduletag :integration
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
-  import LoyaltyEngine.SqlConstraints
 
   alias LoyaltyEngine.Bridges.MovementWebhooks
   alias LoyaltyEngine.Bridges.PartnerWebhooks
