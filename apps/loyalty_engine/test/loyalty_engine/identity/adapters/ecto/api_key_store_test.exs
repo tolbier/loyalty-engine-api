@@ -78,4 +78,23 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert insert.(partner, api_key.lookup_id) == :unique_violation
     assert insert.(Ecto.UUID.generate(), "fresh") == :foreign_key_violation
   end
+
+  test "[RM_8_17] archives a revoked key of the partner, which leaves its list for good",
+       %{partner: partner, other: other} do
+    kept = insert!(partner, "Kept")
+    api_key = insert!(partner)
+    now = ~U[2026-12-08 12:00:00.000000Z]
+
+    assert ApiKeyStore.archive(partner, api_key.public_id, now) == {:error, :active}
+
+    {:ok, _revoked} = ApiKeyStore.revoke(partner, api_key.public_id, now, nil)
+    assert ApiKeyStore.archive(other, api_key.public_id, now) == {:error, :not_found}
+
+    assert {:ok, %ApiKey{archived_at: ^now}} =
+             ApiKeyStore.archive(partner, api_key.public_id, now)
+
+    assert ApiKeyStore.list(partner) == [kept]
+    assert ApiKeyStore.archive(partner, api_key.public_id, now) == {:error, :not_found}
+    assert ApiKeyStore.revoke(partner, api_key.public_id, now, nil) == {:error, :not_found}
+  end
 end

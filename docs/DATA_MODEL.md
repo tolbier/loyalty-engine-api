@@ -354,6 +354,7 @@ hash of the whole secret is stored.
 | `revoked_at` | timestamp | Set once when revoked; a revoked key never authenticates |
 | `created_by_user_id` | UUID | The user who created it, foreign key to `users.public_id`; empty before step 7.17 (D52) |
 | `revoked_by_user_id` | UUID | The user who revoked it, set with `revoked_at` and kept on a later revocation (D52) |
+| `archived_at` | timestamp | Set when the partner deletes a revoked key for good, since step 8.17; only a revoked key (`archived_after_revoked`) |
 | `inserted_at` | timestamp | When it was created |
 
 ### Identity invariants
@@ -363,6 +364,8 @@ hash of the whole secret is stored.
   token or an API key.
 - A partner lists and revokes only its own API keys; revoking keeps the key
   and the time of its first revocation.
+- An archived key, a revoked key the partner deleted for good, stays for the
+  transactions that name it, and no list or revocation finds it again.
 - A sign-in link token is valid for 15 minutes and works once: redeeming it
   deletes it with one `DELETE ... RETURNING`, so concurrent requests cannot
   both use it.
@@ -400,7 +403,7 @@ keeps the actor as it was.
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
 | `actor_type` | text | `user` or `api_key` |
 | `actor_id` | UUID | The actor's public id |
 | `actor_label` | text | The user's email or the key's name when it acted |

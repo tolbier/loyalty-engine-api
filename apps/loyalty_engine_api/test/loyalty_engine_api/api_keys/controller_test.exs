@@ -5,6 +5,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Audit
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
@@ -34,7 +35,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     %{token: token} = user_token!("ada@keys.example", partner_id: partner.public_id)
     %{token: operator} = user_token!("op@keys.example", operator: true)
 
-    %{token: token, operator: operator}
+    %{token: token, operator: operator, partner: partner.public_id}
   end
 
   defp user_token!(email, attrs) do
@@ -176,5 +177,35 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
       assert %{"errors" => [%{"code" => "partner_user_required"}]} =
                json_response(conn, 403, @media_type)
     end
+  end
+
+  test "[RM_8_17] a partner user archives a revoked key, which leaves the list for good",
+       %{token: token, partner: partner} do
+    %{"data" => %{"id" => id}} =
+      token |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    archive = fn -> token |> bearer() |> post(~p"/api/v1/api-keys/#{id}/archival") end
+
+    assert %{"errors" => [%{"code" => "api_key_active"}]} =
+             json_response(archive.(), 409, @media_type)
+
+    token |> bearer() |> delete(~p"/api/v1/api-keys/#{id}") |> json_response(200, @media_type)
+
+    conn = archive.()
+    assert conn.status == 204
+    assert_documented(conn)
+
+    assert %{"data" => []} =
+             token |> bearer() |> get(~p"/api/v1/api-keys") |> json_response(200, @media_type)
+
+    assert %{"errors" => [%{"code" => "not_found"}]} =
+             json_response(archive.(), 404, @media_type)
+
+    assert :api_key_archived in audit_actions(partner)
+  end
+
+  defp audit_actions(partner) do
+    {:ok, %{entries: entries}} = Audit.list_entries(%{}, %{partner_id: partner})
+    Enum.map(entries, & &1.action)
   end
 end

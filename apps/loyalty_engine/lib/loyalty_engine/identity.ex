@@ -125,6 +125,16 @@ defmodule LoyaltyEngine.Identity do
           {:ok, ApiKey.t()} | {:error, :not_found | ManageApiKeys.not_allowed()}
   defdelegate revoke_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :revoke
 
+  @doc """
+  Archives a partner's revoked API key by public id, as `create_api_key/3`
+  allows: the partner's deletion for good, which leaves every list while its
+  transactions still name it. A key not yet revoked answers
+  `{:error, :active}`.
+  """
+  @spec archive_api_key(User.t(), Ecto.UUID.t(), term()) ::
+          {:ok, ApiKey.t()} | {:error, :active | :not_found | ManageApiKeys.not_allowed()}
+  defdelegate archive_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :archive
+
   @doc "Whether a bearer token is an API key's secret, by its `le_live_` prefix."
   @spec api_key?(term()) :: boolean()
   defdelegate api_key?(token), to: ApiKey

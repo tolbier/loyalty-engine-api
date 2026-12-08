@@ -306,7 +306,8 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "user_invited",
       "webhook_endpoint_set",
       "webhook_secret_rotated",
-      "webhook_event_redelivered"
+      "webhook_event_redelivered",
+      "api_key_archived"
     ]
 
     actor = reference.(["users", "apiKeys"])

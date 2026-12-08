@@ -1669,7 +1669,8 @@
                   "user_invited",
                   "webhook_endpoint_set",
                   "webhook_secret_rotated",
-                  "webhook_event_redelivered"
+                  "webhook_event_redelivered",
+                  "api_key_archived"
                 ],
                 "type": "string"
               },
@@ -4731,6 +4732,119 @@
         "summary": "List the partner's programs",
         "tags": [
           "Programs"
+        ]
+      }
+    },
+    "/api/v1/api-keys/{id}/archival": {
+      "post": {
+        "callbacks": {},
+        "description": "Archives a revoked key: it leaves the list for good, while the transactions\nit moved still name it. A key not yet revoked answers `409`\n`api_key_active`; revoke it first.\n",
+        "operationId": "archiveApiKey",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Public id of the key",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Delete a revoked API key for good",
+        "tags": [
+          "API keys"
         ]
       }
     },

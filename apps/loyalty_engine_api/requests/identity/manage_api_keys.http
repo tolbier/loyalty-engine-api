@@ -1,5 +1,6 @@
-# ManageApiKeys: GET, POST /api/v1/api-keys and DELETE /api/v1/api-keys/:id,
-# and AuthenticateApiKey on a partner's route (D42, D47).
+# ManageApiKeys: GET, POST /api/v1/api-keys, DELETE /api/v1/api-keys/:id,
+# and POST /api/v1/api-keys/:id/archival, and AuthenticateApiKey on a
+# partner's route (D42, D47).
 # Run with httpyac from top to bottom against the local or requests
 # environment, which sign_in.http describes: it signs in through the
 # development mailbox as partner@example.com, a user of a partner that
@@ -92,6 +93,16 @@ Authorization: Bearer {{createKey.data.attributes.key}}
 ?? status == 403
 ?? js response.parsedBody.errors[0].code == api_key_not_allowed
 
+### Delete the active key for good
+# Expected: 409 with code api_key_active: a key is revoked first.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}/archival
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 409
+?? js response.parsedBody.errors[0].code == api_key_active
+
 ### Revoke the key
 # Expected: 200 with the key and its revokedAt.
 # @no-cookie-jar
@@ -110,6 +121,33 @@ Authorization: Bearer {{createKey.data.attributes.key}}
 
 ?? status == 401
 ?? js response.parsedBody.errors[0].code == unauthenticated
+
+### Delete the revoked key for good
+# Expected: 204: the key leaves the list, while its transactions still name it.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}/archival
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 204
+
+### List the keys without the deleted one
+# Expected: 200 without the archived key.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/api-keys
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.some((k) => k.id === "{{createKey.data.id}}") == false
+
+### Delete the deleted key again
+# Expected: 404 with code not_found.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}/archival
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 404
 
 ### Revoke an unknown key
 # Expected: 404 with code not_found.

@@ -1,8 +1,9 @@
 defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
   @moduledoc """
   Ecto store of API keys, which implements the `ApiKeyManager` and
-  `ApiKeyVerifier` ports (D47). A partner lists and revokes only its own keys,
-  and a revoked key is never found as active.
+  `ApiKeyVerifier` ports (D47). A partner lists, revokes, and archives only
+  its own keys, an archived key is in none of its lists, and a revoked key is
+  never found as active.
   """
 
   @behaviour LoyaltyEngine.Identity.Ports.ApiKeyManager
@@ -20,6 +21,29 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
   @impl true
   @spec list(Ecto.UUID.t()) :: [ApiKey.t()]
   def list(partner_id), do: Repo.all(from k in of_partner(partner_id), order_by: k.id)
+
+  @impl true
+  @spec archive(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, ApiKey.t()} | {:error, :active | :not_found}
+  def archive(partner_id, public_id, now) do
+    query =
+      from k in of_partner(partner_id),
+        where: k.public_id == ^public_id and not is_nil(k.revoked_at),
+        select: k,
+        update: [set: [archived_at: ^now]]
+
+    case Repo.update_all(query, []) do
+      {1, [api_key]} -> {:ok, api_key}
+      {0, []} -> not_archived(partner_id, public_id)
+    end
+  end
+
+  # Tells an active key, which must be revoked first, from one it cannot see.
+  defp not_archived(partner_id, public_id) do
+    if Repo.exists?(from k in of_partner(partner_id), where: k.public_id == ^public_id),
+      do: {:error, :active},
+      else: {:error, :not_found}
+  end
 
   @impl true
   @spec revoke(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t(), Ecto.UUID.t()) ::
@@ -64,5 +88,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
     :ok
   end
 
-  defp of_partner(partner_id), do: from(k in ApiKey, where: k.partner_id == ^partner_id)
+  # A partner's keys, but not those it archived, which it never sees again.
+  defp of_partner(partner_id),
+    do: from(k in ApiKey, where: k.partner_id == ^partner_id and is_nil(k.archived_at))
 end
