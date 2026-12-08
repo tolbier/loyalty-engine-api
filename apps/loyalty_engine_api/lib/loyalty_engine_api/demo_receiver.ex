@@ -24,6 +24,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
 
   alias LoyaltyEngine.Webhooks
   alias LoyaltyEngineApi.DemoReceiver.Inbox
+  alias LoyaltyEngineApi.JsonApi.ResourceId
 
   @max_body 1_000_000
 
@@ -70,7 +71,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
 
     :ok =
       Inbox.record(endpoint.partner_id, %{
-        id: Ecto.UUID.generate(),
+        id: ResourceId.generate(),
         webhook_id: webhook_id,
         event_type: (is_map(payload) && payload["type"]) || nil,
         verified: verified?,
