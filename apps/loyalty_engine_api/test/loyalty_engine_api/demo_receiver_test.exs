@@ -169,4 +169,19 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     refute Map.has_key?(arrivals, {ctx.partner, "evt_2"})
     assert Map.has_key?(arrivals, {ctx.partner, "evt_3"})
   end
+
+  test "[RM_8_25] fails the chosen percentage of the deliveries at random", ctx do
+    statuses = fn rate ->
+      for n <- 1..100,
+          do: deliver(ctx, "evt_#{rate}_#{n}", query: "?fail=503&rate=#{rate}").status
+    end
+
+    assert Enum.uniq(statuses.(0)) == [204]
+    assert Enum.uniq(statuses.(100)) == [503]
+
+    # The receiver draws in the test's process, so a seed fixes the draws.
+    :rand.seed(:exsss, {1, 2, 3})
+    failures = statuses.(30) |> Enum.count(&(&1 == 503))
+    assert failures in 15..45
+  end
 end

@@ -1092,6 +1092,12 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "demoFailureRate": {
+                "description": "The percentage of deliveries the demo receiver fails at random; 0 for an own URL",
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
               "demoReceiver": {
                 "description": "Whether it is the demo receiver, every partner's default",
                 "type": "boolean"
@@ -1115,6 +1121,7 @@
               }
             },
             "required": [
+              "demoFailureRate",
               "demoReceiver",
               "enabled",
               "insertedAt",
@@ -1149,6 +1156,13 @@
               "attributes": {
                 "additionalProperties": false,
                 "properties": {
+                  "demoFailureRate": {
+                    "default": 0,
+                    "description": "With demoReceiver true, the percentage of deliveries it fails at random, answering 503, to try the retries",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "demoReceiver": {
                     "description": "true points the endpoint at the demo receiver, without a url",
                     "type": "boolean"
@@ -3101,6 +3115,12 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "demoFailureRate": {
+                "description": "The percentage of deliveries the demo receiver fails at random; 0 for an own URL",
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
               "demoReceiver": {
                 "description": "Whether it is the demo receiver, every partner's default",
                 "type": "boolean"
@@ -3128,6 +3148,7 @@
               }
             },
             "required": [
+              "demoFailureRate",
               "demoReceiver",
               "enabled",
               "insertedAt",
@@ -6376,7 +6397,7 @@
       },
       "put": {
         "callbacks": {},
-        "description": "Updates the endpoint every partner has from its registration: its URL, an\n`https` one that receives the partner's events signed with Standard\nWebhooks, and whether it is enabled, keeping its secret, which only a\nrotation shows. `demoReceiver: true` points it at the demo receiver\ninstead of a `url`.\n",
+        "description": "Updates the endpoint every partner has from its registration: its URL, an\n`https` one that receives the partner's events signed with Standard\nWebhooks, and whether it is enabled, keeping its secret, which only a\nrotation shows. `demoReceiver: true` points it at the demo receiver\ninstead of a `url`, and `demoFailureRate`, from 0 to 100, makes it fail\nthat percentage of the deliveries at random, to try the retries.\n",
         "operationId": "putWebhookEndpoint",
         "parameters": [
           {

@@ -21,6 +21,13 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.OpenApi do
               type: :boolean,
               description: "Whether it is the demo receiver, every partner's default"
             },
+            demoFailureRate: %Schema{
+              type: :integer,
+              minimum: 0,
+              maximum: 100,
+              description:
+                "The percentage of deliveries the demo receiver fails at random; 0 for an own URL"
+            },
             insertedAt: timestamp,
             updatedAt: timestamp
           },
@@ -127,9 +134,18 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.OpenApi do
               demoReceiver: %Schema{
                 type: :boolean,
                 description: "true points the endpoint at the demo receiver, without a url"
+              },
+              demoFailureRate: %Schema{
+                type: :integer,
+                minimum: 0,
+                maximum: 100,
+                default: 0,
+                description:
+                  "With demoReceiver true, the percentage of deliveries it fails at random, " <>
+                    "answering 503, to try the retries"
               }
             },
-            [:url, :enabled, :demoReceiver]
+            [:url, :enabled, :demoReceiver, :demoFailureRate]
           )
         )
         | title: "WebhookEndpointRequest"

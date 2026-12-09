@@ -433,7 +433,7 @@ attempts stay.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `partner_id` | reference | Unique: at most one endpoint per partner; created at the demo receiver when the partner is registered (step 8.7) |
-| `url` | string | An `https` URL, at most 2,048 characters, or plain http to `localhost` outside production; the constraint `url_is_https_or_local` checks the scheme too |
+| `url` | string | An `https` URL, at most 2,048 characters, or plain http to `localhost` outside production; the constraint `url_is_https_or_local` checks the scheme too; the demo receiver's URL keeps the share of deliveries it fails in its query, as `?fail=503&rate=30` (step 8.25, D66) |
 | `secret` | encrypted binary | `whsec_` and 32 random bytes in Base64, encrypted with AES-256-GCM, shown once |
 | `enabled` | boolean | A disabled endpoint records no events |
 | `inserted_at`, `updated_at` | timestamps | |

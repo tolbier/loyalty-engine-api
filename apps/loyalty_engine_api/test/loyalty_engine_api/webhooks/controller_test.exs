@@ -323,5 +323,33 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert audit_actions(partner) ==
                List.duplicate(:webhook_endpoint_set, 3) ++ [:webhook_secret_rotated]
     end
+
+    test "[RM_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
+         %{token: token} do
+      failing =
+        token
+        |> bearer()
+        |> put_endpoint(%{"demoReceiver" => true, "demoFailureRate" => 30})
+        |> json_response(200, @media_type)
+
+      assert %{"demoReceiver" => true, "demoFailureRate" => 30, "url" => url} =
+               failing["data"]["attributes"]
+
+      assert url =~ ~r{/api/demo/webhook-receiver/[^?]+\?fail=503&rate=30$}
+
+      assert %{"errors" => [error]} =
+               token
+               |> bearer()
+               |> put_endpoint(%{"demoReceiver" => true, "demoFailureRate" => 101})
+               |> json_response(422, @media_type)
+
+      assert %{"code" => "invalid_format", "source" => %{"pointer" => pointer}} = error
+      assert pointer == "/data/attributes/demoFailureRate"
+
+      own =
+        token |> bearer() |> put_endpoint(%{"url" => @url}) |> json_response(200, @media_type)
+
+      assert %{"demoReceiver" => false, "demoFailureRate" => 0} = own["data"]["attributes"]
+    end
   end
 end

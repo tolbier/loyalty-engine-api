@@ -44,7 +44,8 @@ defmodule LoyaltyEngine.Webhooks do
   @doc """
   Updates the partner's endpoint: its URL, an `https` one, and whether it is
   enabled, keeping its secret. `demo_receiver: true` sets the demo
-  receiver's URL instead of `url`. Returns `{:error, :partner_not_found}` for
+  receiver's URL instead of `url`, failing the percentage of deliveries in
+  `demo_failure_rate`, an integer from 0 to 100 (step 8.25). Returns `{:error, :partner_not_found}` for
   an unknown partner, and the error code of each invalid field, as
   `{:invalid, errors}`.
   """
@@ -63,6 +64,10 @@ defmodule LoyaltyEngine.Webhooks do
   @doc "Whether the endpoint is the demo receiver."
   @spec demo_receiver?(Endpoint.t()) :: boolean()
   defdelegate demo_receiver?(endpoint), to: ManageEndpoint
+
+  @doc "The percentage of deliveries the endpoint's demo receiver fails, 0 for its own URL."
+  @spec demo_failure_rate(Endpoint.t()) :: ManageEndpoint.failure_rate()
+  defdelegate demo_failure_rate(endpoint), to: ManageEndpoint
 
   @doc """
   Verifies a delivery as its partner does, with the endpoint's secret: the

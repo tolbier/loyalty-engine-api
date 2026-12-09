@@ -584,5 +584,32 @@ defmodule LoyaltyEngine.WebhooksTest do
 
       assert {:ok, %Endpoint{url: @url}} = Webhooks.put_endpoint(partner, %{url: @url})
     end
+
+    test "[RM_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
+         %{partner: partner} do
+      demo_url = Webhooks.demo_receiver_url(partner)
+
+      {:ok, failing} =
+        Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: 30})
+
+      assert failing.url == demo_url <> "?fail=503&rate=30"
+      assert Webhooks.demo_receiver?(failing)
+      assert Webhooks.demo_failure_rate(failing) == 30
+
+      {:ok, accepting} =
+        Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: 0})
+
+      assert accepting.url == demo_url
+      assert Webhooks.demo_failure_rate(accepting) == 0
+
+      for rate <- [-1, 101, 2.5, "30"] do
+        assert {:error, {:invalid, %{demo_failure_rate: :invalid_format}}} =
+                 Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: rate})
+      end
+
+      {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url, demo_failure_rate: 30})
+      assert own.url == @url
+      assert Webhooks.demo_failure_rate(own) == 0
+    end
   end
 end

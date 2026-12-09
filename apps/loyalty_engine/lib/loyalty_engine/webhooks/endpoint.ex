@@ -29,7 +29,7 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
   @type error_code :: :required | :too_long | :invalid_format
 
   @typedoc "The first error code of each invalid field."
-  @type errors :: %{optional(:url | :enabled) => error_code()}
+  @type errors :: %{optional(:url | :enabled | :demo_failure_rate) => error_code()}
 
   @local_hosts ["localhost", "127.0.0.1"]
 
