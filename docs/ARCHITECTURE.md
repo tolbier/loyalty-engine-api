@@ -1697,6 +1697,21 @@ flowchart LR
   Scope --> Wallet[member endpoints, section 9]
 ```
 
+- Section 9 serves members (D67). A member's user is created at their first
+  sign-in: a link requested for an email that has a member but no user is
+  sent, and opening it creates the user with the `member` role, linked to
+  that member, or links the member to an existing user with that email.
+  `Identity` reaches `Members` through its facade. Every role stays in one
+  session.
+- Step 9.2 will serve, read only and under `/api/v1/me`, the member's
+  wallets with a balance per program (`GET /me/wallets`) and their history in
+  every program, newest first and paginated (`GET /me/transactions`). Each
+  balance and movement names its partner, program, and currency, never the
+  partner's `customer_reference` or the name it enrolled.
+- A member who was enrolled with another email adds it with
+  `POST /me/emails` and verifies it with a link; the user is then linked to
+  both members, without merging them, so wallets and ledger stay unchanged.
+
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as
   `EnrolMember`, opens it with `Repo.transact/1`.

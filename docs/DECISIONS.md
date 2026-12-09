@@ -3139,3 +3139,41 @@ only points the endpoint at the demo receiver.
   process.
 - Like `fail` and `times`, the rate applies only to the demo receiver; a
   partner's own URL is unaffected.
+
+## D67. Let a member sign in and read their own wallets
+
+**Status.** Accepted in step 9.1.
+
+**Context.** Partners enrol customers as members with an email (D46), but
+only existing users receive a sign-in link, so a member cannot sign in to see
+their points. A person may also be enrolled by two partners with two emails,
+and so be two members with two wallets.
+
+**Decision.**
+
+- **User created at first sign-in.** A link requested for an email that has a
+  member but no user is sent. Opening it creates the user with the `member`
+  role, linked to that member, and verifies the email. A user that already
+  has that email, such as a partner user, is linked to the member and gains
+  the role. `Identity` reaches `Members` through its facade.
+- **One session for every role.** The sign-in form does not ask which role
+  the person signs in as; the session carries all of them, and the web client
+  may only choose the section it opens first.
+- **Linked, not merged.** A member adds another email with
+  `POST /api/v1/me/emails` and verifies it with a link; their user is then
+  linked to both members. Members, wallets, and the ledger are not merged.
+- **Read only, under `/me`.** Step 9.2 adds `GET /api/v1/me/wallets`, the
+  wallets of every linked member with a balance per program, and
+  `GET /api/v1/me/transactions`, their history in every program, newest first
+  and paginated. A member never moves points.
+- **What a member sees.** Each balance and movement names its partner,
+  program, and currency. The partner's `customer_reference` and the name it
+  enrolled stay private to the partner, and nothing of other members is
+  shown.
+
+**Consequences.**
+
+- Anyone who controls a member's email can sign in as that member, as with
+  every magic link (D42).
+- A person with two members sees two wallets; merging them would rewrite the
+  ledger and is left out.
