@@ -92,7 +92,8 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   shows its `whsec_` secret once; rotating the secret there shows the new
   one. Until a partner sets its own URL, its events go to the demo receiver,
   which verifies and lists them, so the platform can be tried with no server
-  of the partner's.
+  of the partner's. The partner panel can make it fail a percentage of the
+  deliveries at random, to watch the retries.
   """
 
   @impl true

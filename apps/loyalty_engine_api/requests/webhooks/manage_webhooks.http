@@ -175,6 +175,48 @@ X-CSRF-Token: {{signIn.meta.csrfToken}}
 
 ?? status == 200
 ?? js response.parsedBody.data.attributes.demoReceiver == true
+?? js response.parsedBody.data.attributes.demoFailureRate == 0
+
+### Make the demo receiver fail a share of the deliveries
+# Expected: 200 with demoFailureRate 30 and the rate in the URL.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"demoReceiver": true, "demoFailureRate": 30}}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.demoReceiver == true
+?? js response.parsedBody.data.attributes.demoFailureRate == 30
+?? js response.parsedBody.data.attributes.url.endsWith("?fail=503&rate=30") == true
+
+### Make the demo receiver fail an invalid share
+# Expected: 422 pointing at demoFailureRate.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"demoReceiver": true, "demoFailureRate": 101}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].source.pointer == /data/attributes/demoFailureRate
+
+### Make the demo receiver accept every delivery again
+# Expected: 200 with demoFailureRate 0.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"demoReceiver": true}}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.demoFailureRate == 0
 
 ### Setup: earn points again, which the demo receiver gets
 # @name earnForDemo

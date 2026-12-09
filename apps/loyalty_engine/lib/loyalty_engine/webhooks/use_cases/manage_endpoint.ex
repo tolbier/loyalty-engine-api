@@ -4,7 +4,9 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   endpoint (D62). Every partner gets one at the demo receiver, enabled, when
   it is registered (step 8.7), so the demo notifies with no setup and no read
   writes. A new endpoint and a rotation generate a secret, which the endpoint
-  returned by a rotation carries, to show once; an update keeps it.
+  returned by a rotation carries, to show once; an update keeps it. The demo
+  receiver's URL can ask it to fail a share of the deliveries at random, so
+  the retries can be tried by hand (step 8.25).
   """
 
   alias LoyaltyEngine.Infrastructure.Config
@@ -12,12 +14,23 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Ports.EndpointRegistrar
 
-  @typedoc "The attributes a partner sets, or `demo_receiver: true` for the demo receiver's URL."
+  @typedoc """
+  The attributes a partner sets, or `demo_receiver: true` for the demo
+  receiver's URL, with the percentage of deliveries it fails in
+  `demo_failure_rate`.
+  """
   @type attrs :: %{
           optional(:url) => term(),
           optional(:enabled) => term(),
-          optional(:demo_receiver) => term()
+          optional(:demo_receiver) => term(),
+          optional(:demo_failure_rate) => term()
         }
+
+  @typedoc "The percentage of deliveries the demo receiver fails, from 0 to 100."
+  @type failure_rate :: 0..100
+
+  # The status the demo receiver answers to the deliveries it fails.
+  @failure_status 503
 
   @doc """
   Creates the partner's endpoint at the demo receiver, enabled, with a new
@@ -50,11 +63,9 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   @spec put(term(), attrs()) ::
           {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
   def put(partner_id, attrs) do
-    with {:ok, partner_uuid} <- partner(partner_id) do
-      case endpoint_registrar().update_endpoint(
-             partner_uuid,
-             with_demo_receiver(partner_uuid, attrs)
-           ) do
+    with {:ok, partner_uuid} <- partner(partner_id),
+         {:ok, attrs} <- with_demo_receiver(partner_uuid, attrs) do
+      case endpoint_registrar().update_endpoint(partner_uuid, attrs) do
         {:ok, endpoint} -> {:ok, endpoint}
         {:error, :not_found} -> {:error, :partner_not_found}
         {:error, changeset} -> {:error, {:invalid, Endpoint.error_codes(changeset)}}
@@ -79,18 +90,51 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
     |> String.replace("{partner_id}", partner_id)
   end
 
-  @doc "Whether the endpoint is the demo receiver."
+  @doc "Whether the endpoint is the demo receiver, whatever share it fails."
   @spec demo_receiver?(Endpoint.t()) :: boolean()
-  def demo_receiver?(endpoint), do: endpoint.url == demo_receiver_url(endpoint.partner_id)
+  def demo_receiver?(endpoint) do
+    [address | _query] = String.split(endpoint.url, "?", parts: 2)
+    address == demo_receiver_url(endpoint.partner_id)
+  end
 
-  # `demo_receiver: true` stands for the demo receiver's URL; any other value
-  # leaves the URL to the attributes.
-  defp with_demo_receiver(partner_id, attrs) do
-    case Map.pop(attrs, :demo_receiver) do
-      {true, attrs} -> Map.put(attrs, :url, demo_receiver_url(partner_id))
-      {_other, attrs} -> attrs
+  @doc """
+  The percentage of deliveries the endpoint's demo receiver fails, kept in
+  its URL's `rate`; 0 for a partner's own URL.
+  """
+  @spec demo_failure_rate(Endpoint.t()) :: failure_rate()
+  def demo_failure_rate(endpoint) do
+    with true <- demo_receiver?(endpoint),
+         %URI{query: query} when is_binary(query) <- URI.parse(endpoint.url),
+         {rate, ""} when rate in 0..100 <- Integer.parse(URI.decode_query(query)["rate"] || "") do
+      rate
+    else
+      _none -> 0
     end
   end
+
+  # `demo_receiver: true` stands for the demo receiver's URL, failing the
+  # share of `demo_failure_rate`; any other value leaves the URL to the
+  # attributes, and the rate is ignored.
+  defp with_demo_receiver(partner_id, attrs) do
+    {rate, attrs} = Map.pop(attrs, :demo_failure_rate, 0)
+
+    case Map.pop(attrs, :demo_receiver) do
+      {true, attrs} ->
+        with {:ok, rate} <- failure_rate(rate),
+             do: {:ok, Map.put(attrs, :url, demo_url(partner_id, rate))}
+
+      {_other, attrs} ->
+        {:ok, attrs}
+    end
+  end
+
+  defp failure_rate(rate) when is_integer(rate) and rate in 0..100, do: {:ok, rate}
+  defp failure_rate(_rate), do: {:error, {:invalid, %{demo_failure_rate: :invalid_format}}}
+
+  defp demo_url(partner_id, 0), do: demo_receiver_url(partner_id)
+
+  defp demo_url(partner_id, rate),
+    do: demo_receiver_url(partner_id) <> "?fail=#{@failure_status}&rate=#{rate}"
 
   defp partner(partner_id) do
     case PublicId.cast(partner_id) do

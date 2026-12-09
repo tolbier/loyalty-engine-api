@@ -45,7 +45,8 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     `https` one that receives the partner's events signed with Standard
     Webhooks, and whether it is enabled, keeping its secret, which only a
     rotation shows. `demoReceiver: true` points it at the demo receiver
-    instead of a `url`.
+    instead of a `url`, and `demoFailureRate`, from 0 to 100, makes it fail
+    that percentage of the deliveries at random, to try the retries.
     """,
     parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
@@ -125,7 +126,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp put_endpoint(partner_id, attributes) do
     attrs =
       for {key, value} <- attributes,
-          key in ["url", "enabled", "demoReceiver"],
+          key in ["url", "enabled", "demoReceiver", "demoFailureRate"],
           into: %{},
           do: {attribute(key), value}
 
@@ -135,6 +136,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp attribute("url"), do: :url
   defp attribute("enabled"), do: :enabled
   defp attribute("demoReceiver"), do: :demo_receiver
+  defp attribute("demoFailureRate"), do: :demo_failure_rate
 
   # A partner changes its one endpoint again and again, each time recorded.
   defp change(type), do: {type, :each_time}
@@ -142,7 +144,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
       for {field, code} <- errors,
-          do: Error.invalid_attribute(to_string(field), code, detail(field, code))
+          do: Error.invalid_attribute(member(field), code, detail(field, code))
 
     Response.send_errors(conn, 422, errors)
   end
@@ -162,8 +164,15 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
 
   defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
+  defp member(:demo_failure_rate), do: "demoFailureRate"
+  defp member(field), do: to_string(field)
+
   defp detail(field, :required), do: "#{field} is required"
   defp detail(field, :too_long), do: "#{field} is longer than 2048 characters"
   defp detail(:url, :invalid_format), do: "url must be an https URL"
+
+  defp detail(:demo_failure_rate, :invalid_format),
+    do: "demoFailureRate must be an integer from 0 to 100"
+
   defp detail(field, :invalid_format), do: "#{field} has an invalid format"
 end

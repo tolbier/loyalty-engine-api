@@ -402,6 +402,9 @@ unauthenticated request is rejected.
   `docs/DEVELOPMENT.md`.
 - [x] **8.24** Show the web client's Loyalty Engine logo at the top of the
   README, and link the project board from it.
+- [x] **8.25** Let the demo receiver fail a percentage of the deliveries at
+  random, set with `demoFailureRate` on the webhook endpoint, to try the
+  retries by hand (D66).
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its

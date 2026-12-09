@@ -7,9 +7,10 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   `POST /api/demo/webhook-receiver/:partner_id` takes a delivery: it checks
   its signature with the partner's secret, as a partner does, and answers
   `204`, or `401` when it does not verify. `?fail=503` answers that status
-  instead, and `&times=2` only for the first 2 arrivals of each event, so the
-  demo shows retries and failed events. A body over 1 MB answers `413`, and
-  one that cannot be read `400`, without entering the inbox. It keeps what it received in
+  instead, `&times=2` only for the first 2 arrivals of each event, and
+  `&rate=30` for 30% of the arrivals at random (step 8.25), so the demo shows
+  retries and failed events. A body over 1 MB answers `413`, and one that
+  cannot be read `400`, without entering the inbox. It keeps what it received in
   `DemoReceiver.Inbox`, which only the partner reads, through
   `GET /api/v1/demo-receiver/deliveries` (step 8.8).
 
@@ -84,7 +85,8 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   end
 
   # A verified delivery answers 204, unless the query chose a failure, for
-  # its first `times` arrivals or for every one. Only a failure with `times`
+  # its first `times` arrivals or for every one, and, with `rate`, only for
+  # that percentage of them, drawn at random. Only a failure with `times`
   # counts the event's arrivals, so ordinary deliveries keep no counter.
   defp status(false, _conn, _partner_id, _webhook_id), do: 401
 
@@ -92,10 +94,20 @@ defmodule LoyaltyEngineApi.DemoReceiver do
     query = fetch_query_params(conn).query_params
 
     with {fail, ""} when fail in 400..599 <- Integer.parse(Map.get(query, "fail", "")),
+         true <- drawn?(Map.get(query, "rate")),
          true <- failing?(Map.get(query, "times"), partner_id, webhook_id) do
       fail
     else
       _accepted -> 204
+    end
+  end
+
+  defp drawn?(nil), do: true
+
+  defp drawn?(rate) do
+    case Integer.parse(rate) do
+      {rate, ""} when rate in 0..100 -> :rand.uniform(100) <= rate
+      _invalid -> true
     end
   end
 

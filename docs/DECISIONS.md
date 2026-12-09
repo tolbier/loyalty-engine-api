@@ -3109,3 +3109,33 @@ minutes. The demo should open with one link, kept by its holder.
   audit log. A link that leaks is deleted, or every link switched off.
 - A link survives a sign-out and a restart, unlike a session, until it is
   deleted, replaced, or switched off.
+
+## D66. Fail a share of the demo receiver's deliveries
+
+**Status.** Accepted in step 8.25.
+
+**Context.** The demo receiver could fail only deterministically, with
+`?fail=503&times=2` typed into the endpoint's URL, so the retries and the
+failed events could not be tried by hand from the web client, whose switch
+only points the endpoint at the demo receiver.
+
+**Decision.**
+
+- **An attribute of the endpoint.** `PUT /api/v1/webhook-endpoint` takes
+  `demoFailureRate`, an integer from 0 to 100, with `demoReceiver: true`, and
+  the resource shows it, 0 for a partner's own URL. Any other value answers
+  `422`.
+- **Kept in the URL.** The use case writes it into the demo receiver's URL as
+  `?fail=503&rate=30`, and 0 as the bare URL, so there is no migration, and
+  the receiver reads it as it reads `fail` and `times`. An endpoint is the
+  demo receiver whatever its query.
+- **Drawn per arrival.** The receiver fails each arrival with that
+  probability, with `:rand`, so an event can fail, be retried, and pass, or
+  fail every attempt and end failed.
+
+**Consequences.**
+
+- The tests fix the draws with a seed, since the receiver draws in the test's
+  process.
+- Like `fail` and `times`, the rate applies only to the demo receiver; a
+  partner's own URL is unaffected.

@@ -1271,10 +1271,15 @@ at it until the partner sets its own URL. Each partner gets its endpoint
 there, enabled, with a secret, when it is registered, since step 8.7, so it
 needs no setup. `demoReceiver: true` in `PUT /api/v1/webhook-endpoint` points
 it back there, which the web client's switch uses, and the resource tells
-whether it does. Its URL is the `demo_receiver_url` configured by
-`config/runtime.exs`: `https://` and `PHX_HOST` in production, and
-`http://localhost` and the `PORT` elsewhere, whose plain http the endpoint
-accepts only where `allow_local_http` is set, outside production.
+whether it does. Since step 8.25, `demoFailureRate`, from 0 to 100, makes it
+fail that percentage of the deliveries at random, so the retries can be tried
+by hand (D66): the use case writes it into the demo receiver's URL as
+`?fail=503&rate=30`, and reads it back from there as the resource's
+`demoFailureRate`, 0 for a partner's own URL. Its URL is the
+`demo_receiver_url` configured by `config/runtime.exs`: `https://` and
+`PHX_HOST` in production, and `http://localhost` and the `PORT` elsewhere,
+whose plain http the endpoint accepts only where `allow_local_http` is set,
+outside production.
 
 The receiver is `LoyaltyEngineApi.DemoReceiver`, a plug of the endpoint ahead
 of `JsonApi.ContentType` and the body parser, since it takes plain JSON and
@@ -1284,7 +1289,7 @@ name the partner's members, so only the partner reads them.
 
 | Method and path | Answer |
 | --- | --- |
-| `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner, and `413` for a body over 1 MB or `400` for one it cannot read, neither kept; `?fail=503` answers that status instead, and `&times=2` only to the first 2 arrivals of each event |
+| `POST /api/demo/webhook-receiver/:partner_id` | `204` when the signature verifies with the partner's secret, through `Webhooks.verify_delivery/4`, `401` when it does not, `404` for an unknown partner, and `413` for a body over 1 MB or `400` for one it cannot read, neither kept; `?fail=503` answers that status instead, `&times=2` only to the first 2 arrivals of each event, and `&rate=30` only to 30% of the arrivals, drawn at random |
 | `GET /api/v1/demo-receiver/deliveries` | `listDemoDeliveries`, for the partner's users, API keys, and operators acting for it: `200`, the partner's last 50 deliveries, newest first, as `demoDeliveries` resources with `webhookId`, `eventType`, `verified`, `answeredWith`, `receivedAt`, and `payload`; `401` without credentials |
 
 `DemoReceiver.Inbox`, a GenServer of the API's supervisor, keeps the
@@ -1322,8 +1327,8 @@ Since step 8.3 the API manages them (D62):
 
 | Method and path | Operation | Credentials | Success |
 | --- | --- | --- | --- |
-| `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL, whether it is enabled, and `demoReceiver`, without the secret |
-| `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `200`, the updated endpoint, which keeps its secret |
+| `GET /api/v1/webhook-endpoint` | `getWebhookEndpoint` | A partner user's or operator's cookie or personal token | `200`, its URL, whether it is enabled, `demoReceiver`, and `demoFailureRate`, without the secret |
+| `PUT /api/v1/webhook-endpoint` | `putWebhookEndpoint` | The same, with `X-CSRF-Token` for a cookie | `200`, the updated endpoint, which keeps its secret; `422` for a `demoFailureRate` that is not an integer from 0 to 100 |
 | `POST /api/v1/webhook-endpoint/secret-rotation` | `rotateWebhookSecret` | The same | `200`, the new secret shown once |
 | `GET /api/v1/webhook-events` | `listWebhookEvents` | The partner's API key too | `200`, a page of events, newest first |
 | `GET /api/v1/webhook-events/:id` | `getWebhookEvent` | The partner's API key too | `200`, the event, its payload, and its attempts in order |
