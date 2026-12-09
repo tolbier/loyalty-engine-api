@@ -422,8 +422,9 @@ and its operators read what the demo receiver took, and no read writes.
   and `GET /me/transactions` (D67).
 - [x] **9.3** Let a member sign in: register their user when they request a
   link, and link the member to the user with that email at sign-in (D67).
-- [ ] **9.4** Let a member add and verify another email to link the members
-  enrolled with it (D67).
+- [x] **9.4** Let a member add another email, `POST /me/emails`, and verify
+  it, `POST /email-verifications`, to link the member enrolled with it
+  (D67).
 
 Acceptance: a signed-in member sees their balances and history in every
 program, and nothing of other members.

@@ -3166,6 +3166,11 @@ and so be two members with two wallets.
 - **Linked, not merged.** A member adds another email with
   `POST /api/v1/me/emails` and verifies it with a link; their user is then
   linked to both members. Members, wallets, and the ledger are not merged.
+  Refined in step 9.4: the link's token, without a session, verifies the
+  email with `POST /api/v1/email-verifications`; the answer does not reveal
+  whether a member has the email, and an email without a member links
+  nothing and is not kept; a member may be linked to several users, since
+  each controls its email.
 - **Read only, under `/me`.** Step 9.2 adds `GET /api/v1/me/wallets`, the
   wallets of every linked member with a balance per program, and
   `GET /api/v1/me/transactions`, their history in every program, newest first

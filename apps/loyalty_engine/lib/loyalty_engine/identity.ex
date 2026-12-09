@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.Identity do
     exports: [ApiKey, User, UserToken, Ports.MemberLookup]
 
   alias LoyaltyEngine.Identity.ApiKey
+  alias LoyaltyEngine.Identity.UseCases.AddEmail
   alias LoyaltyEngine.Identity.UseCases.Authenticate
   alias LoyaltyEngine.Identity.UseCases.AuthenticateApiKey
   alias LoyaltyEngine.Identity.UseCases.InviteUser
@@ -24,6 +25,7 @@ defmodule LoyaltyEngine.Identity do
   alias LoyaltyEngine.Identity.UseCases.RegisterUser
   alias LoyaltyEngine.Identity.UseCases.RequestSignInLink
   alias LoyaltyEngine.Identity.UseCases.SignIn
+  alias LoyaltyEngine.Identity.UseCases.VerifyEmail
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
 
@@ -74,6 +76,21 @@ defmodule LoyaltyEngine.Identity do
   """
   @spec sign_in(term()) :: {:ok, SignIn.signed_in()} | {:error, :invalid_link}
   defdelegate sign_in(token), to: SignIn, as: :call
+
+  @doc """
+  Emails a link, valid once for 15 minutes, that verifies another email of
+  the user (D67). It returns `:ok` whether a member has the email or not, and
+  when the email cannot be sent.
+  """
+  @spec add_email(User.t(), term()) :: :ok | {:error, AddEmail.error()}
+  defdelegate add_email(user, email), to: AddEmail, as: :call
+
+  @doc """
+  Verifies an email with the token of its link and links the user to the
+  member enrolled with it, if any, without merging members (D67).
+  """
+  @spec verify_email(term()) :: {:ok, User.t()} | {:error, :invalid_link}
+  defdelegate verify_email(token), to: VerifyEmail, as: :call
 
   @doc "Finds the user of a session or personal token."
   @spec authenticate(Authenticate.kind(), term()) :: {:ok, User.t()} | {:error, :unauthenticated}

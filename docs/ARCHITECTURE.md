@@ -633,6 +633,15 @@ references, who recorded a movement, or the other accounts of an entry.
 | --- | --- | --- |
 | `GET /me/wallets` | `Identity`, `Ledger`, `Partners` | `memberAccounts`, oldest first: `partnerName`, `programName`, `currency`, and `balance` |
 | `GET /me/transactions` | `Identity`, `Ledger`, `Partners` | `memberMovements`, newest first and paginated: `kind`, `amount` for the member, signed, `partnerName`, `programName`, `currency`, `reason` of a reversal, and `insertedAt` |
+| `POST /me/emails` | `Identity` | `202` with a message; sends a verification link to the email |
+| `POST /email-verifications` | `Identity` | `204`; without a session, the token links the user to the email's member |
+
+Since step 9.4 a member also adds another email, the one a partner enrolled
+them with, and verifies it with the emailed link; their user is then linked
+to that member too, whose wallets and movements appear in the routes above.
+The answer to `POST /me/emails` is the same whether a member has the email
+or not, and `Sessions.Throttle` limits it as it does sign-in links. Members,
+wallets, and the ledger are never merged.
 
 ```mermaid
 sequenceDiagram
@@ -1213,6 +1222,14 @@ sequenceDiagram
   user's email and, in the sign-in's transaction, links them through
   `SessionStarter.link_member/2`, unless they are linked, in
   `user_members`. A user of any role so gains the member role.
+- **Members' other emails.** Since step 9.4 (D67), `AddEmail` stores a token
+  of context `email_verification`, with the email, through the
+  `EmailVerifier` port, implemented by `Adapters.Ecto.TokenStore`, and sends
+  its link, the web client's `verify-email` page beside `sign-in`, with
+  `SignInLinkSender.deliver_email_verification/2`. `VerifyEmail` redeems the
+  token once within 15 minutes and, in the same transaction, links the user
+  to the member of that email, if any. A member may be linked to several
+  users, one per user who verified its email; members are never merged.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
@@ -1743,11 +1760,9 @@ flowchart LR
 ```
 
 - Section 9 serves members (D67); since step 9.3 they sign in, and every
-  role stays in one session, and since step 9.2 they read their own wallets
-  and movements.
-- A member who was enrolled with another email adds it with
-  `POST /me/emails` and verifies it with a link; the user is then linked to
-  both members, without merging them, so wallets and ledger stay unchanged.
+  role stays in one session, since step 9.2 they read their own wallets
+  and movements, and since step 9.4 they link the members enrolled with
+  their other emails.
 
 - One owner controls each transaction. For an operation of a persistence port,
   the owner is its adapter; a use case that spans contexts, such as

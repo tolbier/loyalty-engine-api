@@ -10,7 +10,9 @@ defmodule LoyaltyEngine.Identity.UserToken do
   - `:session`, a session of the web client, valid for 60 days;
   - `:personal`, a named token for the user's tools, valid until revoked;
   - `:demo_link`, an operator's permanent demo link, which signs in any
-    number of times until deleted, at most one per user (D65).
+    number of times until deleted, at most one per user (D65);
+  - `:email_verification`, the token of a link sent to another email of the
+    user, which keeps that `email`, used once within 15 minutes (D67).
 
   `generate/1` creates a secret and its hash; the secret is given to the user
   once and never stored.
@@ -22,7 +24,8 @@ defmodule LoyaltyEngine.Identity.UserToken do
 
   alias LoyaltyEngine.Identity.User
 
-  @type context :: :sign_in_link | :invitation | :session | :personal | :demo_link
+  @type context ::
+          :sign_in_link | :invitation | :session | :personal | :demo_link | :email_verification
 
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
@@ -31,6 +34,7 @@ defmodule LoyaltyEngine.Identity.UserToken do
           context: context() | nil,
           token_hash: binary() | nil,
           name: String.t() | nil,
+          email: String.t() | nil,
           inserted_at: DateTime.t() | nil
         }
 
@@ -45,10 +49,11 @@ defmodule LoyaltyEngine.Identity.UserToken do
     field :public_id, Ecto.UUID, autogenerate: true
 
     field :context, Ecto.Enum,
-      values: [:sign_in_link, :invitation, :session, :personal, :demo_link]
+      values: [:sign_in_link, :invitation, :session, :personal, :demo_link, :email_verification]
 
     field :token_hash, :binary, redact: true
     field :name, :string
+    field :email, :string
     belongs_to :user, User
 
     timestamps()
