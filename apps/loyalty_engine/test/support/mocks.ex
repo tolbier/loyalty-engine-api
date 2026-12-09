@@ -33,6 +33,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Identity.Ports.SignInLinkIssuer,
     LoyaltyEngine.Identity.Ports.InvitationIssuer,
     LoyaltyEngine.Identity.Ports.SessionStarter,
+    LoyaltyEngine.Identity.Ports.EmailVerifier,
     LoyaltyEngine.Identity.Ports.TokenVerifier,
     LoyaltyEngine.Identity.Ports.PersonalTokenManager,
     LoyaltyEngine.Identity.Ports.ApiKeyManager,

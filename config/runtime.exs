@@ -103,7 +103,8 @@ config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
   max_size: page_max_size
 
 # The page of the web client that signs in with the token of an emailed link,
-# which follows it in the fragment (D42), and the address that sends them.
+# which follows it in the fragment (D42), and the address that sends them. The
+# page that verifies another email of a member is its sibling (D67).
 {sign_in_url, mail_from} =
   case config_env() do
     :test ->
@@ -123,6 +124,8 @@ demo_links_enabled =
 
 config :loyalty_engine, LoyaltyEngine.Identity,
   sign_in_url: sign_in_url,
+  email_verification_url:
+    if(sign_in_url == "", do: "", else: sign_in_url |> URI.merge("verify-email") |> to_string()),
   demo_links_enabled: demo_links_enabled
 
 config :loyalty_engine, LoyaltyEngine.Infrastructure, mail_from: mail_from

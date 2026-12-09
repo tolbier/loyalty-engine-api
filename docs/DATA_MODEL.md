@@ -328,13 +328,15 @@ D44). Since step 7.6 a user can be the staff of one partner, and since step
 ### Member link
 
 Since step 9.3, in `user_members`, a user's link to a member of the `Members`
-context, which gives the `member` role (D67).
+context, which gives the `member` role (D67). Signing in links the member of
+the user's email; since step 9.4, verifying another email links its member
+too, and a member may be linked to every user who verified its email.
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `id` | bigint | Internal; orders a user's links |
 | `user_id` | bigint | The user; deleting the user deletes their links |
-| `member_id` | UUID | Foreign key to `members.public_id`, deleted with the member; unique, so a member is at most one user |
+| `member_id` | UUID | Foreign key to `members.public_id`, deleted with the member; unique with `user_id` |
 | `inserted_at` | timestamp | When it was linked |
 
 ### User token
@@ -344,9 +346,10 @@ context, which gives the `member` role (D67).
 | `id` | bigint | Internal |
 | `public_id` | UUID | Unique; the `id` of a `personalTokens` resource |
 | `user_id` | bigint | The user; deleting the user deletes their tokens |
-| `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, `personal`, or `demo_link` (since step 8.21, D65) (`users_tokens_context`); at most one `demo_link` per user (`users_tokens_one_demo_link`) |
+| `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, `personal`, `demo_link` (since step 8.21, D65), or `email_verification` (since step 9.4, D67) (`users_tokens_context`); at most one `demo_link` per user (`users_tokens_one_demo_link`) |
 | `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
+| `email` | text | The email an `email_verification` link was sent to (since step 9.4); absent otherwise |
 | `inserted_at` | timestamp | When it was issued, which decides its validity |
 
 ### API key

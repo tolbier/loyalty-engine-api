@@ -94,6 +94,7 @@ defmodule LoyaltyEngineApi.Router do
 
     post "/sign-in-links", Sessions.Controller, :request_link
     post "/sessions", Sessions.Controller, :create
+    post "/email-verifications", MemberEmails.Controller, :verify
   end
 
   scope "/api/v1", LoyaltyEngineApi do
@@ -111,6 +112,7 @@ defmodule LoyaltyEngineApi.Router do
 
     get "/wallets", MemberWallets.Controller, :accounts
     get "/transactions", MemberWallets.Controller, :movements
+    post "/emails", MemberEmails.Controller, :create
   end
 
   scope "/api/v1", LoyaltyEngineApi do

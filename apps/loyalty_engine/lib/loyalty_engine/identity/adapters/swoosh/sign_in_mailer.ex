@@ -1,6 +1,6 @@
 defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
   @moduledoc """
-  Sends sign-in links and invitations by email with Swoosh, implementing the
+  Sends sign-in links, invitations, and email verifications by email with Swoosh, implementing the
   `SignInLinkSender` port, through the shared `Infrastructure.Mailer`.
   """
 
@@ -64,6 +64,25 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
 
     The link works once, within 7 days. After that, ask for a new sign-in link
     on the sign-in page with this email.
+    """)
+    |> send_message()
+  end
+
+  @impl true
+  @spec deliver_email_verification(String.t(), String.t()) :: :ok | {:error, term()}
+  def deliver_email_verification(email, link) do
+    new()
+    |> to(email)
+    |> from(Mailer.sender())
+    |> subject("Verify your email for Loyalty Engine")
+    |> text_body("""
+    Open this link to add this email to your Loyalty Engine account and see
+    the points of the programs that enrolled it:
+
+    #{link}
+
+    The link works once, within 15 minutes. If you did not ask for it, ignore
+    this email.
     """)
     |> send_message()
   end

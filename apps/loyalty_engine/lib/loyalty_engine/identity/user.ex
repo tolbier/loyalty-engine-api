@@ -86,6 +86,10 @@ defmodule LoyaltyEngine.Identity.User do
     for {role, true} <- flags, do: role
   end
 
+  @doc "The format a valid email matches."
+  @spec email_format() :: Regex.t()
+  def email_format, do: @email_format
+
   @doc "The public ids of the members the user is, in the order they were linked (D67)."
   @spec member_ids(t()) :: [Ecto.UUID.t()]
   def member_ids(%__MODULE__{member_links: links}) when is_list(links),

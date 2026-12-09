@@ -395,4 +395,68 @@ defmodule LoyaltyEngine.IdentityTest do
     assert {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
     assert {Identity.roles(user), Identity.member_ids(user)} == {[], []}
   end
+
+  # Adds the email for the user and returns the token its verification link carries.
+  defp verification_token(user, email) do
+    test = self()
+
+    expect(SignInLinkSenderMock, :deliver_email_verification, fn to, link ->
+      send(test, {:verification, to, link})
+      :ok
+    end)
+
+    assert Identity.add_email(user, email) == :ok
+    assert_received {:verification, _to, "https://app.test/verify-email#token=" <> token}
+    token
+  end
+
+  test "[RM_9_4] verifying another email links the user to its member, once" do
+    ada_id = SqlConstraints.insert_member!("ada@example.com")
+    work_id = SqlConstraints.insert_member!("ada@work.example")
+    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+
+    token = verification_token(user, " ada@work.example ")
+
+    assert {:ok, verified} = Identity.verify_email(token)
+    assert Identity.member_ids(verified) == [ada_id, work_id]
+    assert Identity.verify_email(token) == {:error, :invalid_link}
+    assert Identity.verify_email(nil) == {:error, :invalid_link}
+  end
+
+  test "[RM_9_4] a member linked to another user is linked to both" do
+    work_id = SqlConstraints.insert_member!("ada@work.example")
+    {:ok, %{user: work_user}} = Identity.sign_in(emailed_token("ada@work.example"))
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+
+    {:ok, verified} = Identity.verify_email(verification_token(user, "ada@work.example"))
+
+    assert Identity.member_ids(verified) == [work_id]
+    {:ok, %{user: work_again}} = Identity.sign_in(emailed_token("ada@work.example"))
+    assert Identity.member_ids(work_again) == [work_id]
+    assert work_again.id == work_user.id
+  end
+
+  test "[RM_9_4] verifying an email without a member links nothing" do
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+
+    {:ok, verified} = Identity.verify_email(verification_token(user, "nobody@example.com"))
+
+    assert Identity.member_ids(verified) == []
+  end
+
+  test "[RM_9_4] requires a valid email, and answers the same when it cannot be sent" do
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+
+    assert Identity.add_email(user, " ") == {:error, {:invalid, %{email: :required}}}
+    assert Identity.add_email(user, nil) == {:error, {:invalid, %{email: :required}}}
+    assert Identity.add_email(user, "ada") == {:error, {:invalid, %{email: :invalid_format}}}
+
+    expect(SignInLinkSenderMock, :deliver_email_verification, fn _to, _link ->
+      {:error, :unavailable}
+    end)
+
+    assert ExUnit.CaptureLog.capture_log(fn ->
+             assert Identity.add_email(user, "ada@work.example") == :ok
+           end) =~ "email verification"
+  end
 end

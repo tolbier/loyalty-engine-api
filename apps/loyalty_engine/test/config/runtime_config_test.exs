@@ -244,6 +244,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
 
     assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
              sign_in_url: "https://app.example.com/sign-in",
+             email_verification_url: "https://app.example.com/verify-email",
              demo_links_enabled: false
            ]
 

@@ -1,10 +1,10 @@
 defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @moduledoc """
   Ecto store of the users' tokens in `users_tokens`, one context each:
-  sign-in links, invitations (D51), sessions, personal tokens (D42), and demo
-  links (D65). It implements the `SignInLinkIssuer`, `InvitationIssuer`,
-  `SessionStarter`, `TokenVerifier`, `PersonalTokenManager`, and
-  `DemoLinkManager` ports, and stores the users' links to members (D67).
+  sign-in links, invitations (D51), sessions, personal tokens (D42), demo
+  links (D65), and email verifications (D67). It implements the
+  `SignInLinkIssuer`, `InvitationIssuer`, `SessionStarter`, `TokenVerifier`,
+  `PersonalTokenManager`, `DemoLinkManager`, and `EmailVerifier` ports, and stores the users' links to members (D67).
   Every user it returns has their links loaded. Every token is stored by
   the hash of its secret. Redeeming a link or an invitation deletes it with
   one `DELETE ... RETURNING`, so two requests cannot both use it. A user
@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   """
 
   @behaviour LoyaltyEngine.Identity.Ports.DemoLinkManager
+  @behaviour LoyaltyEngine.Identity.Ports.EmailVerifier
   @behaviour LoyaltyEngine.Identity.Ports.InvitationIssuer
   @behaviour LoyaltyEngine.Identity.Ports.PersonalTokenManager
   @behaviour LoyaltyEngine.Identity.Ports.SessionStarter
@@ -52,11 +53,32 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   def redeem_invitation(hash, valid_since), do: redeem(:invitation, hash, valid_since)
 
   @impl true
+  @spec insert_email_verification(User.t(), String.t(), binary()) :: :ok
+  def insert_email_verification(%User{id: user_id}, email, hash) do
+    %UserToken{user_id: user_id, context: :email_verification, token_hash: hash, email: email}
+    |> Repo.insert!()
+
+    :ok
+  end
+
+  @impl true
+  @spec redeem_email_verification(binary(), DateTime.t()) ::
+          {:ok, User.t(), String.t()} | {:error, :not_found}
+  def redeem_email_verification(hash, valid_since) do
+    query = from t in valid(:email_verification, hash, valid_since), select: {t.user_id, t.email}
+
+    case Repo.delete_all(query) do
+      {1, [{user_id, email}]} -> {:ok, User |> Repo.get!(user_id) |> with_links(), email}
+      {0, []} -> {:error, :not_found}
+    end
+  end
+
+  @impl true
   @spec link_member(User.t(), Ecto.UUID.t()) :: User.t()
   def link_member(%User{id: user_id} = user, member_id) do
     Repo.insert!(%MemberLink{user_id: user_id, member_id: member_id},
       on_conflict: :nothing,
-      conflict_target: :member_id
+      conflict_target: [:user_id, :member_id]
     )
 
     Repo.preload(user, [member_links: by_link()], force: true)

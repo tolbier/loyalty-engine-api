@@ -14,4 +14,8 @@ defmodule LoyaltyEngine.Identity.Ports.SignInLinkSender do
   @doc "Sends a new operator's invitation, with its link (D64)."
   @callback deliver_operator_invitation(email :: String.t(), link :: String.t()) ::
               :ok | {:error, term()}
+
+  @doc "Sends the link that verifies another email of a member (D67)."
+  @callback deliver_email_verification(email :: String.t(), link :: String.t()) ::
+              :ok | {:error, term()}
 end
