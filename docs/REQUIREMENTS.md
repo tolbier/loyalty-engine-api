@@ -418,7 +418,8 @@ and its operators read what the demo receiver took, and no read writes.
 - [x] **9.1** Decide what a signed-in member can do on their own: their
   balances in every program, their history, and whether they link the
   memberships that partners enrolled with another email.
-- [ ] **9.2** Add the member's own wallet and history endpoints.
+- [x] **9.2** Add the member's own balances and movements, `GET /me/wallets`
+  and `GET /me/transactions` (D67).
 - [x] **9.3** Let a member sign in: register their user when they request a
   link, and link the member to the user with that email at sign-in (D67).
 - [ ] **9.4** Let a member add and verify another email to link the members

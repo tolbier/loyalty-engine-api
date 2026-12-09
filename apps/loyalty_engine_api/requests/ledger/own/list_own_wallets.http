@@ -1,0 +1,95 @@
+# The member's own wallets: GET /api/v1/me/wallets and
+# GET /api/v1/me/transactions (D67). A partner enrols a member and earns them
+# points; the member signs in with an emailed link, read from the development
+# mailbox as in sign_in.http, and reads their balances and movements.
+# Run with httpyac from top to bottom against the local or requests
+# environment (requests/README.md).
+
+### Setup: enrol a member with their wallet
+# @name createMember
+POST {{baseUrl}}/api/v1/members
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {"customerReference": "c-{{$guid}}", "name": "Ada Lovelace", "email": "ada-{{$guid}}@example.com"}}}
+
+?? status == 201
+
+{{
+  exports.memberEmail = response.parsedBody.data.attributes.email;
+  exports.walletId = response.parsedBody.data.relationships.wallets.data[0].id;
+}}
+
+### Setup: earn the member points
+POST {{baseUrl}}/api/v1/wallets/{{walletId}}/earn
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+Idempotency-Key: own-{{walletId}}
+
+{"data": {"type": "transactions", "attributes": {"currency": "{{currency}}", "amount": 40}}}
+
+?? status == 201
+
+### Setup: the member requests a link
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sign-in-links
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "signInLinks", "attributes": {"email": "{{memberEmail}}"}}}
+
+?? status == 202
+
+### Setup: read the token of the member's link from the development mailbox
+# @no-cookie-jar
+GET {{baseUrl}}/dev/mailbox/json
+
+{{
+  const email = response.parsedBody.data.find((e) => e.to.some((to) => to.includes(memberEmail)) && /#token=/.test(e.text_body));
+  exports.linkToken = email.text_body.match(/#token=(\S+)/)[1];
+}}
+
+### Setup: the member signs in
+# Expected: 201 with the user, who has the member role.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/sessions
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "sessions", "attributes": {"token": "{{linkToken}}"}}}
+
+?? status == 201
+?? js response.parsedBody.data.attributes.roles.includes("member") == true
+
+{{
+  exports.session = response.headers["set-cookie"].toString().match(/le_session=([^;]+)/)[1];
+}}
+
+### List the member's own balances
+# Expected: 200 with one memberAccounts resource: the partner's program and 40.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/me/wallets
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data.length == 1
+?? js response.parsedBody.data[0].type == memberAccounts
+?? js response.parsedBody.data[0].attributes.currency == {{currency}}
+?? js response.parsedBody.data[0].attributes.balance == 40
+
+### List the member's own movements
+# Expected: 200 with the earn of 40, newest first, and a total of 1.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/me/transactions
+Cookie: le_session={{session}}
+
+?? status == 200
+?? js response.parsedBody.data[0].type == memberMovements
+?? js response.parsedBody.data[0].attributes.kind == earn
+?? js response.parsedBody.data[0].attributes.amount == 40
+?? js response.parsedBody.meta.total == 1
+
+### A user who is not a member
+# Expected: 403 member_required: the partner's API key is no member's user.
+GET {{baseUrl}}/api/v1/me/wallets
+Authorization: Bearer {{apiKey}}
+
+?? status == 403
