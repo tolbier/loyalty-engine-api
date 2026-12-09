@@ -1367,12 +1367,13 @@ flowchart LR
 
 - Origins come from `CORS_ALLOWED_ORIGINS` and are checked on each request. No
   origin is allowed unless it is configured.
-- Allowed origins may use `GET`, `POST`, and `DELETE`, send `Accept`,
-  `Content-Type`, `Idempotency-Key`, `X-CSRF-Token`, and, since step 7.17,
-  `X-Partner-Id` (D52), make preflight requests, and send credentials, which
-  the session cookie needs. An allowed
-  origin is always exact, so credentials never reach a wildcard. Browsers do
-  not send bearer tokens, so `Authorization` is not allowed.
+- Allowed origins may use `GET`, `POST`, `DELETE`, and, since step 8.26,
+  `PUT`, which sets the webhook endpoint, send `Accept`, `Content-Type`,
+  `Idempotency-Key`, `X-CSRF-Token`, and, since step 7.17, `X-Partner-Id`
+  (D52), make preflight requests, and send credentials, which the session
+  cookie needs. An allowed origin is always exact, so credentials never reach
+  a wildcard. Browsers do not send bearer tokens, so `Authorization` is not
+  allowed.
 - An origin that is not allowed, or a preflight for another method or header,
   gets no CORS headers.
 - CORS belongs to the HTTP adapter and needs no domain port.

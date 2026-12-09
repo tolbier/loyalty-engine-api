@@ -405,6 +405,8 @@ unauthenticated request is rejected.
 - [x] **8.25** Let the demo receiver fail a percentage of the deliveries at
   random, set with `demoFailureRate` on the webhook endpoint, to try the
   retries by hand (D66).
+- [x] **8.26** Allow `PUT` in the CORS policy, so the web client sets the
+  webhook endpoint, which the browser blocked since step 8.3.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
