@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Identity.Ports.SessionStarter do
   @moduledoc """
   Outbound port of `SignIn` (D42, D51): it redeems the token of a sign-in link
-  or an invitation, stores the new session, and deletes it on sign-out, all by
+  or an invitation, links the user to their member, stores the new session, and deletes it on sign-out, all by
   the hash of their secrets.
   """
 
@@ -21,6 +21,12 @@ defmodule LoyaltyEngine.Identity.Ports.SessionStarter do
   @doc "Redeems an invitation token as `redeem_link/2` does a link's."
   @callback redeem_invitation(hash :: binary(), valid_since :: DateTime.t()) ::
               {:ok, User.t()} | {:error, :not_found}
+
+  @doc """
+  Links the user to the member with the public id, unless it already is, and
+  returns the user with their links (D67). It joins the caller's transaction.
+  """
+  @callback link_member(User.t(), member_id :: Ecto.UUID.t()) :: User.t()
 
   @doc """
   Stores a new session of a user and records it as their last sign-in (D64).

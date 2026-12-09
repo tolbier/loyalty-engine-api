@@ -7,13 +7,16 @@ defmodule LoyaltyEngine.Identity.User do
 
   Roles come from the user and their links: `operator` is a flag of the user,
   `partner_user` comes from `partner_id`, the public id of the partner in the
-  `Partners` context whose staff the user is (D45), and the member role will
-  come from a link to a member (section 8).
+  `Partners` context whose staff the user is (D45), and `member` from their
+  links to members of the `Members` context, made when they sign in (D67).
+  The links must be loaded to read the roles.
   """
 
   use Ecto.Schema
 
   import Ecto.Changeset
+
+  alias LoyaltyEngine.Identity.MemberLink
 
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
@@ -22,12 +25,13 @@ defmodule LoyaltyEngine.Identity.User do
           operator: boolean(),
           partner_id: Ecto.UUID.t() | nil,
           last_signed_in_at: DateTime.t() | nil,
+          member_links: [MemberLink.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
 
   @typedoc "A role of a user."
-  @type role :: :operator | :partner_user
+  @type role :: :operator | :partner_user | :member
 
   @typedoc "Why a field is invalid."
   @type error_code :: :required | :invalid_format
@@ -45,6 +49,7 @@ defmodule LoyaltyEngine.Identity.User do
     field :operator, :boolean, default: false
     field :partner_id, Ecto.UUID
     field :last_signed_in_at, :utc_datetime_usec
+    has_many :member_links, MemberLink
 
     timestamps()
   end
@@ -76,9 +81,15 @@ defmodule LoyaltyEngine.Identity.User do
 
   @doc "The roles of a user."
   @spec roles(t()) :: [role()]
-  def roles(%__MODULE__{operator: operator, partner_id: partner_id}) do
-    for {role, true} <- [operator: operator, partner_user: partner_id != nil], do: role
+  def roles(%__MODULE__{operator: operator, partner_id: partner_id} = user) do
+    flags = [operator: operator, partner_user: partner_id != nil, member: member_ids(user) != []]
+    for {role, true} <- flags, do: role
   end
+
+  @doc "The public ids of the members the user is, in the order they were linked (D67)."
+  @spec member_ids(t()) :: [Ecto.UUID.t()]
+  def member_ids(%__MODULE__{member_links: links}) when is_list(links),
+    do: Enum.map(links, & &1.member_id)
 
   @doc """
   Whether the user manages the partner's settings, such as its API keys and

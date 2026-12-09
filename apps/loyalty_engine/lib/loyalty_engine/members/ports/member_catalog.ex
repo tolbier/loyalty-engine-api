@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
   @moduledoc """
   Outbound port of the operator's views of every member (D49): it lists and
-  fetches members across partners, each with all their enrolments, and counts
-  the enrolments of partners.
+  fetches members across partners, each with all their enrolments, counts the
+  enrolments of partners, and finds the member of an email (D67).
   """
 
   alias LoyaltyEngine.Infrastructure.Page
@@ -25,6 +25,9 @@ defmodule LoyaltyEngine.Members.Ports.MemberCatalog do
 
   @doc "Returns the member with the public id and their enrolments, or `{:error, :not_found}`."
   @callback fetch_member(Ecto.UUID.t()) :: {:ok, Member.t()} | {:error, :not_found}
+
+  @doc "Returns the member with the email, without regard to case, without their enrolments."
+  @callback fetch_member_by_email(String.t()) :: {:ok, Member.t()} | {:error, :not_found}
 
   @doc "Returns the number of enrolments of each given partner that has any."
   @callback count_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => pos_integer()}

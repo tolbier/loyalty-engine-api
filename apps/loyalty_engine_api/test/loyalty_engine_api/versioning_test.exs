@@ -11,6 +11,8 @@ defmodule LoyaltyEngineApi.VersioningTest do
   setup do
     stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
     stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.TokenStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
 
     stub_with_adapter(MemberStore)
     stub_with_adapter(WalletStore)

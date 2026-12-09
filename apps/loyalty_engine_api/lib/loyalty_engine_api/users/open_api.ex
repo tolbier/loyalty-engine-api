@@ -17,8 +17,8 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
               email: %Schema{type: :string, format: :email},
               roles: %Schema{
                 type: :array,
-                items: %Schema{type: :string, enum: ["operator", "partner_user"]},
-                description: "The roles of the user; the partner and member roles come later"
+                items: %Schema{type: :string, enum: ["operator", "partner_user", "member"]},
+                description: "The roles of the user; `member` once they signed in as a member"
               }
             }),
           self_link?: true

@@ -16,6 +16,8 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
   setup do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
     :ok
   end
 

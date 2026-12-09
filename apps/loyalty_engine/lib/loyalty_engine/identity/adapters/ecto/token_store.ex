@@ -4,7 +4,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   sign-in links, invitations (D51), sessions, personal tokens (D42), and demo
   links (D65). It implements the `SignInLinkIssuer`, `InvitationIssuer`,
   `SessionStarter`, `TokenVerifier`, `PersonalTokenManager`, and
-  `DemoLinkManager` ports. Every token is stored by
+  `DemoLinkManager` ports, and stores the users' links to members (D67).
+  Every user it returns has their links loaded. Every token is stored by
   the hash of its secret. Redeeming a link or an invitation deletes it with
   one `DELETE ... RETURNING`, so two requests cannot both use it. A user
   lists and deletes only their own personal tokens. Emails are compared
@@ -20,6 +21,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
 
   import Ecto.Query, only: [from: 2]
 
+  alias LoyaltyEngine.Identity.MemberLink
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Repo
@@ -28,7 +30,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @spec fetch_user_by_email(String.t()) :: {:ok, User.t()} | {:error, :not_found}
   def fetch_user_by_email(email) do
     case Repo.one(from u in User, where: fragment("lower(?)", u.email) == ^String.downcase(email)) do
-      %User{} = user -> {:ok, user}
+      %User{} = user -> {:ok, with_links(user)}
       nil -> {:error, :not_found}
     end
   end
@@ -48,6 +50,17 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @impl true
   @spec redeem_invitation(binary(), DateTime.t()) :: {:ok, User.t()} | {:error, :not_found}
   def redeem_invitation(hash, valid_since), do: redeem(:invitation, hash, valid_since)
+
+  @impl true
+  @spec link_member(User.t(), Ecto.UUID.t()) :: User.t()
+  def link_member(%User{id: user_id} = user, member_id) do
+    Repo.insert!(%MemberLink{user_id: user_id, member_id: member_id},
+      on_conflict: :nothing,
+      conflict_target: :member_id
+    )
+
+    Repo.preload(user, [member_links: by_link()], force: true)
+  end
 
   @impl true
   @spec insert_session(User.t(), binary()) :: :ok
@@ -116,7 +129,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
         select: u
 
     case Repo.one(query) do
-      %User{} = user -> {:ok, user}
+      %User{} = user -> {:ok, with_links(user)}
       nil -> {:error, :not_found}
     end
   end
@@ -152,7 +165,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
     query = from t in valid(context, hash, valid_since), join: u in assoc(t, :user), select: u
 
     case Repo.one(query) do
-      %User{} = user -> {:ok, user}
+      %User{} = user -> {:ok, with_links(user)}
       nil -> {:error, :not_found}
     end
   end
@@ -161,11 +174,15 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
     query = from t in valid(context, hash, valid_since), select: t.user_id
 
     case Repo.delete_all(query) do
-      {1, [user_id]} -> {:ok, Repo.get!(User, user_id)}
+      {1, [user_id]} -> {:ok, User |> Repo.get!(user_id) |> with_links()}
       {0, []} -> {:error, :not_found}
     end
   end
 
   defp owned(%User{id: user_id}),
     do: from(t in UserToken, where: t.user_id == ^user_id and t.context == :personal)
+
+  defp with_links(user), do: Repo.preload(user, member_links: by_link())
+
+  defp by_link, do: from(link in MemberLink, order_by: link.id)
 end

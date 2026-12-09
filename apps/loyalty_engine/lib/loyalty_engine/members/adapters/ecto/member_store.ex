@@ -140,6 +140,17 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
+  @spec fetch_member_by_email(String.t()) :: {:ok, Member.t()} | {:error, :not_found}
+  def fetch_member_by_email(email) do
+    query = from m in Member, where: fragment("lower(?)", m.email) == ^String.downcase(email)
+
+    case Repo.one(query) do
+      %Member{} = member -> {:ok, member}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
   @spec count_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => pos_integer()}
   def count_by_partners(partner_ids) do
     from(e in Enrolment,

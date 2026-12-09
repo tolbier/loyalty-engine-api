@@ -28,15 +28,19 @@ defmodule LoyaltyEngine.Identity.UserTest do
   end
 
   test "[RM_7_5] an operator has the operator role, and another user no role yet" do
-    assert User.roles(%User{operator: true}) == [:operator]
-    assert User.roles(%User{operator: false}) == []
+    assert User.roles(%User{operator: true, member_links: []}) == [:operator]
+    assert User.roles(%User{operator: false, member_links: []}) == []
   end
 
   test "[RM_7_6] a user linked to a partner is a partner user, and can also be an operator" do
     partner = "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
 
-    assert User.roles(%User{partner_id: partner}) == [:partner_user]
-    assert User.roles(%User{operator: true, partner_id: partner}) == [:operator, :partner_user]
+    assert User.roles(%User{partner_id: partner, member_links: []}) == [:partner_user]
+
+    assert User.roles(%User{operator: true, partner_id: partner, member_links: []}) == [
+             :operator,
+             :partner_user
+           ]
   end
 
   test "[RM_7_6] a registration keeps the partner of a partner user" do

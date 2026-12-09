@@ -19,6 +19,8 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   setup do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
     stub_with_adapter(LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore)
     # Rate limits count per email across tests, so each test has its own user.
     email = "ada-#{System.unique_integer([:positive])}@example.com"

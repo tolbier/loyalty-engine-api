@@ -19,6 +19,8 @@ defmodule LoyaltyEngine.Partners.InviteUserTest do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
           Identity.Adapters.Ecto.TokenStore,
+          LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+          LoyaltyEngine.Bridges.MemberIdentities,
           Partners.Adapters.Ecto.PartnerStore
         ],
         do: stub_with_adapter(store)

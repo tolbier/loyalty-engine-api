@@ -41,6 +41,7 @@ config :loyalty_engine, LoyaltyEngine.Audit,
   entry_catalog: LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
 
 config :loyalty_engine, LoyaltyEngine.Identity,
+  member_lookup: LoyaltyEngine.Bridges.MemberIdentities,
   user_registrar: LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
   user_directory: LoyaltyEngine.Identity.Adapters.Ecto.UserStore,
   demo_link_manager: LoyaltyEngine.Identity.Adapters.Ecto.TokenStore,

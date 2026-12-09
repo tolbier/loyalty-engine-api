@@ -2335,11 +2335,12 @@
                 "type": "string"
               },
               "roles": {
-                "description": "The roles of the user; the partner and member roles come later",
+                "description": "The roles of the user; `member` once they signed in as a member",
                 "items": {
                   "enum": [
                     "operator",
-                    "partner_user"
+                    "partner_user",
+                    "member"
                   ],
                   "type": "string"
                 },

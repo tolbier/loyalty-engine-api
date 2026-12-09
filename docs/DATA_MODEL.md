@@ -12,7 +12,7 @@ The domain has six contexts, and each owns its tables:
 | --- | --- | --- |
 | `Members` | `members`, `enrolments` | Step 5.2 for `members`, step 7.7 for `enrolments` |
 | `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
-| `Identity` | `users`, `users_tokens`, `api_keys` | Step 7.5; step 7.8 for `api_keys` |
+| `Identity` | `users`, `users_tokens`, `api_keys`, `user_members` | Step 7.5; step 7.8 for `api_keys`; step 9.3 for `user_members` |
 | `Partners` | `partners` | Step 7.6 |
 | `Audit` | `audit_entries` | Step 7.21 |
 | `Webhooks` | `webhook_endpoints`, `webhook_events`, `webhook_attempts`, and Oban's `oban_jobs` | Step 8.2 |
@@ -310,8 +310,8 @@ never stored (D34).
 ## Identity context
 
 Users sign in with magic links, and their tokens are stored as hashes (D42,
-D44). Since step 7.6 a user can be the staff of one partner; the link to a
-member comes with section 9.
+D44). Since step 7.6 a user can be the staff of one partner, and since step
+9.3 a member, linked at sign-in (D67).
 
 ### User
 
@@ -324,6 +324,18 @@ member comes with section 9.
 | `partner_id` | UUID | Optional, foreign key to `partners.public_id` with restricted deletion; gives the `partner_user` role (D45) |
 | `last_signed_in_at` | timestamp | Optional; set when a session starts, so an operator is `invited` until then (D64) |
 | `inserted_at`, `updated_at` | timestamp | Microseconds, UTC |
+
+### Member link
+
+Since step 9.3, in `user_members`, a user's link to a member of the `Members`
+context, which gives the `member` role (D67).
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | bigint | Internal; orders a user's links |
+| `user_id` | bigint | The user; deleting the user deletes their links |
+| `member_id` | UUID | Foreign key to `members.public_id`, deleted with the member; unique, so a member is at most one user |
+| `inserted_at` | timestamp | When it was linked |
 
 ### User token
 
