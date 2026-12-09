@@ -617,6 +617,40 @@ sequenceDiagram
   for the members with their enrolments, one for their wallets and accounts,
   and one for the partners' names.
 
+### Members' own wallets
+
+Since step 9.2 a signed-in member reads their own balances and movements in
+every partner's program (D67), read only. The `member` pipeline runs `Auth`
+then `RequireMember`, which answers `403` `member_required` to a user without
+the member role. `MemberWallets.Controller` takes the user's members from
+`Identity.member_ids/1`, so there is no id to guess, reads their wallets and
+transactions from `Ledger`, and the partners' names from `Partners`. Its
+resources name the partner, program, and currency, and nothing a partner keeps
+for itself: not its customer reference or the name it enrolled, its external
+references, who recorded a movement, or the other accounts of an entry.
+
+| Route | Facades | Document |
+| --- | --- | --- |
+| `GET /me/wallets` | `Identity`, `Ledger`, `Partners` | `memberAccounts`, oldest first: `partnerName`, `programName`, `currency`, and `balance` |
+| `GET /me/transactions` | `Identity`, `Ledger`, `Partners` | `memberMovements`, newest first and paginated: `kind`, `amount` for the member, signed, `partnerName`, `programName`, `currency`, `reason` of a reversal, and `insertedAt` |
+
+```mermaid
+sequenceDiagram
+  participant C as Member client
+  participant P as Auth and RequireMember
+  participant T as MemberWallets.Controller
+  participant I as Identity
+  participant L as Ledger
+  participant Pa as Partners
+  C->>P: GET /api/v1/me/transactions
+  P-->>C: 401 without credentials, 403 without the member role
+  P->>T: current_user, a member
+  T->>I: member_ids(user)
+  T->>L: list_member_transactions(member_ids, page)
+  T->>Pa: list_partners_by_ids(the programs' partners)
+  T-->>C: 200 memberMovements with pagination
+```
+
 ### Members and Ledger contexts
 
 `LoyaltyEngine.Members` owns members and `LoyaltyEngine.Ledger` owns wallets
@@ -1705,16 +1739,12 @@ flowchart LR
   Key --> Scope
   Scope --> Partner[partner endpoints, scoped to its programs]
   Scope --> Operator[operator endpoints]
-  Scope --> Wallet[member endpoints, section 9]
+  Scope --> Wallet[member's own wallets, since step 9.2]
 ```
 
 - Section 9 serves members (D67); since step 9.3 they sign in, and every
-  role stays in one session.
-- Step 9.2 will serve, read only and under `/api/v1/me`, the member's
-  wallets with a balance per program (`GET /me/wallets`) and their history in
-  every program, newest first and paginated (`GET /me/transactions`). Each
-  balance and movement names its partner, program, and currency, never the
-  partner's `customer_reference` or the name it enrolled.
+  role stays in one session, and since step 9.2 they read their own wallets
+  and movements.
 - A member who was enrolled with another email adds it with
   `POST /me/emails` and verifies it with a link; the user is then linked to
   both members, without merging them, so wallets and ledger stay unchanged.

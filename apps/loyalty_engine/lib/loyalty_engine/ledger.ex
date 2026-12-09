@@ -29,6 +29,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.Programs.ListPrograms
   alias LoyaltyEngine.Ledger.UseCases.Reconciliation.ReconcileLedger
   alias LoyaltyEngine.Ledger.UseCases.Transactions.FetchTransaction
+  alias LoyaltyEngine.Ledger.UseCases.Transactions.ListMemberTransactions
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListPartnerTransactions
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions
   alias LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet
@@ -51,6 +52,9 @@ defmodule LoyaltyEngine.Ledger do
 
   @typedoc "The transactions of a page of the partner's, their total number, and the page."
   @type partner_transaction_listing :: ListPartnerTransactions.listing()
+
+  @typedoc "A page of members' transactions, their total, and the page."
+  @type member_transaction_listing :: ListMemberTransactions.listing()
 
   @typedoc "The wallets of a page, their total number, and the page."
   @type wallet_listing :: ListWallets.listing()
@@ -141,6 +145,18 @@ defmodule LoyaltyEngine.Ledger do
     to: ListPartnerTransactions,
     as: :call
 
+  @doc """
+  Lists the transactions of the members with the public ids in every
+  partner's program, newest first, one page at a time, each loaded as in
+  `fetch_transaction/2`, for the members themselves (D67). Invalid page
+  values return `{:error, :invalid_page}` (D18).
+  """
+  @spec list_member_transactions([Wallet.member_id()], term()) ::
+          {:ok, member_transaction_listing()} | {:error, :invalid_page}
+  defdelegate list_member_transactions(member_ids, page_attrs),
+    to: ListMemberTransactions,
+    as: :call
+
   @doc "The largest amount of one earn or redemption (step 6.16)."
   @spec max_amount() :: pos_integer()
   defdelegate max_amount(), to: MovementRequest
@@ -207,7 +223,8 @@ defmodule LoyaltyEngine.Ledger do
 
   @doc """
   The wallets of each given member with the accounts of every partner's
-  programs, `[]` for a member without any, for the operator (D49).
+  programs, `[]` for a member without any, for the operator (D49) and the
+  members themselves (D67).
   """
   @spec list_wallets_in_every_program([Wallet.member_id()]) ::
           %{Wallet.member_id() => [Wallet.t()]}

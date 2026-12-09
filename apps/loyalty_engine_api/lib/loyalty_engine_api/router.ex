@@ -68,6 +68,11 @@ defmodule LoyaltyEngineApi.Router do
   # The operator's views of every partner and member (D49), the onboarding of
   # partners (D51), the platform's summary (D53), the reconciliation of the
   # ledger (D55), the audit log (D57), and the operators themselves (D64).
+  pipeline :member do
+    plug LoyaltyEngineApi.Auth
+    plug LoyaltyEngineApi.RequireMember
+  end
+
   pipeline :operator do
     plug LoyaltyEngineApi.Auth
     plug LoyaltyEngineApi.RequireOperator
@@ -99,6 +104,13 @@ defmodule LoyaltyEngineApi.Router do
     get "/me/tokens", Users.Controller, :list_tokens
     post "/me/tokens", Users.Controller, :create_token
     delete "/me/tokens/:id", Users.Controller, :revoke_token
+  end
+
+  scope "/api/v1/me", LoyaltyEngineApi do
+    pipe_through [:api, :member]
+
+    get "/wallets", MemberWallets.Controller, :accounts
+    get "/transactions", MemberWallets.Controller, :movements
   end
 
   scope "/api/v1", LoyaltyEngineApi do

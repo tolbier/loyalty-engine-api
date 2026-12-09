@@ -673,6 +673,35 @@
         "title": "Reconciliation",
         "type": "object"
       },
+      "MemberAccountCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberAccount"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links"
+        ],
+        "title": "MemberAccountCollection",
+        "type": "object"
+      },
       "Activity": {
         "additionalProperties": false,
         "description": "A partner's members and net points per program; earned and redeemed are net of reversals",
@@ -1803,6 +1832,73 @@
         "title": "AuditEntry",
         "type": "object"
       },
+      "MemberMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "description": "The points it moved for the member: positive in, negative out",
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "earn",
+                  "redeem",
+                  "reversal"
+                ],
+                "type": "string"
+              },
+              "partnerName": {
+                "type": "string"
+              },
+              "programName": {
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why a reversal was made",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency",
+              "insertedAt",
+              "kind",
+              "partnerName",
+              "programName",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "memberMovements"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "MemberMovement",
+        "type": "object"
+      },
       "OperatorCollection": {
         "additionalProperties": false,
         "properties": {
@@ -2383,6 +2479,52 @@
           "type"
         ],
         "title": "User",
+        "type": "object"
+      },
+      "MemberAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "balance": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "partnerName": {
+                "type": "string"
+              },
+              "programName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "balance",
+              "currency",
+              "partnerName",
+              "programName"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "memberAccounts"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "MemberAccount",
         "type": "object"
       },
       "Readiness": {
@@ -3365,6 +3507,63 @@
         ],
         "title": "PartnerTransactionIncluded"
       },
+      "MemberMovementCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberMovement"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "MemberMovementCollection",
+        "type": "object"
+      },
       "WalletDocument": {
         "additionalProperties": false,
         "properties": {
@@ -3585,6 +3784,97 @@
         "summary": "Check readiness",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/api/v1/me/transactions": {
+      "get": {
+        "callbacks": {},
+        "description": "The signed-in member's movements in every program, newest first, each with\nthe points it moved for the member, signed, and the partner and program.\n",
+        "operationId": "listOwnMovements",
+        "parameters": [
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberMovementCollection"
+                }
+              }
+            },
+            "description": "A page of movements"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the member's own movements",
+        "tags": [
+          "Members' own wallets"
         ]
       }
     },
@@ -6788,6 +7078,78 @@
         "summary": "Create a personal token",
         "tags": [
           "Users"
+        ]
+      }
+    },
+    "/api/v1/me/wallets": {
+      "get": {
+        "callbacks": {},
+        "description": "The signed-in member's balance in every program they have points in, with\nthe partner and program names and the currency, oldest account first.\n",
+        "operationId": "listOwnAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAccountCollection"
+                }
+              }
+            },
+            "description": "The member's balances"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the member's own balances",
+        "tags": [
+          "Members' own wallets"
         ]
       }
     },

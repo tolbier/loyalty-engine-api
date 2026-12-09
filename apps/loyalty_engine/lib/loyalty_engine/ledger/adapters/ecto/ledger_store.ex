@@ -114,6 +114,28 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   def list_partner_transactions(partner_id, page),
     do: {:ok, partner_id |> of_partner() |> newest_first_page(page)}
 
+  # The transactions with an entry in an account of the members' wallets, in
+  # every program, newest first (D67).
+  @impl true
+  @spec list_member_transactions([Ecto.UUID.t()], Page.t()) ::
+          {:ok, Page.result(Transaction.t())}
+  def list_member_transactions(member_ids, page) do
+    query =
+      from t in Transaction,
+        where:
+          t.id in subquery(
+            from e in Entry,
+              join: a in Account,
+              on: a.id == e.account_id,
+              join: w in Wallet,
+              on: w.id == a.wallet_id,
+              where: w.member_id in ^member_ids,
+              select: e.transaction_id
+          )
+
+    {:ok, newest_first_page(query, page)}
+  end
+
   # A page of the transactions, newest first; the id breaks ties between
   # transactions of the same instant, so the pages are stable.
   defp newest_first_page(query, page) do
