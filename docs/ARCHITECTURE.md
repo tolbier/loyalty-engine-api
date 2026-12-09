@@ -1138,12 +1138,12 @@ sequenceDiagram
   participant User as User's inbox
   App->>API: POST /sign-in-links {email}
   API->>API: Throttle: 20 per hour per address, 5 per email
-  API->>Mail: link to SIGN_IN_URL#token=secret, when the user exists
+  API->>Mail: link to SIGN_IN_URL#token=secret, when the user or member exists
   API-->>App: 202, the same answer for any email
   Mail->>User: email with the link
   User->>App: opens /sign-in#token=secret
   App->>API: POST /sessions {token}
-  API->>API: redeem the link token once, store a new session hash
+  API->>API: redeem the link token once, link the member, store a session hash
   API-->>App: 201 user and csrfToken, Set-Cookie le_session
   App->>API: DELETE /sessions/current, cookie and X-CSRF-Token
   API-->>App: 204, cookie deleted
@@ -1165,9 +1165,20 @@ sequenceDiagram
   partners' `ApiKey`s too, with one port per client (D46, D47):
   `ApiKeyManager` for `ManageApiKeys` and `ApiKeyVerifier` for
   `AuthenticateApiKey`, both implemented by `Adapters.Ecto.ApiKeyStore`.
-- **Roles.** `Identity.roles/1` returns `operator` for an operator and
-  `partner_user` for a user linked to a partner by `partner_id`, both when
-  both apply; the member role comes from section 9.
+- **Roles.** `Identity.roles/1` returns `operator` for an operator,
+  `partner_user` for a user linked to a partner by `partner_id`, and, since
+  step 9.3, `member` for a user linked to a member, all that apply.
+  `Identity.member_ids/1` gives the members' public ids. Every user the
+  stores return has their links loaded.
+- **Members' sign-in.** Since step 9.3 (D67), `RequestSignInLink` asks the
+  `MemberLookup` port for the member of an email that has no user; the
+  bridge `Bridges.MemberIdentities` implements it with
+  `Members.fetch_member_by_email/1`, since `Members` depends on `Identity`
+  through `Partners`. A member gets a user of no role, with the member's
+  email, and the link. `SignIn` asks the same port for the member of the
+  user's email and, in the sign-in's transaction, links them through
+  `SessionStarter.link_member/2`, unless they are linked, in
+  `user_members`. A user of any role so gains the member role.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
@@ -1697,12 +1708,8 @@ flowchart LR
   Scope --> Wallet[member endpoints, section 9]
 ```
 
-- Section 9 serves members (D67). A member's user is created at their first
-  sign-in: a link requested for an email that has a member but no user is
-  sent, and opening it creates the user with the `member` role, linked to
-  that member, or links the member to an existing user with that email.
-  `Identity` reaches `Members` through its facade. Every role stays in one
-  session.
+- Section 9 serves members (D67); since step 9.3 they sign in, and every
+  role stays in one session.
 - Step 9.2 will serve, read only and under `/api/v1/me`, the member's
   wallets with a balance per program (`GET /me/wallets`) and their history in
   every program, newest first and paginated (`GET /me/transactions`). Each

@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
   @moduledoc """
   Ecto store of users, which implements the `UserRegistrar`,
   `UserDirectory`, and `OperatorRoster` ports. The unique index on
-  `lower(email)` rejects an email taken in any case.
+  `lower(email)` rejects an email taken in any case. Every user it returns
+  has their links to members loaded (D67).
   """
 
   @behaviour LoyaltyEngine.Identity.Ports.UserRegistrar
@@ -11,6 +12,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
 
   import Ecto.Query, only: [from: 2]
 
+  alias LoyaltyEngine.Identity.MemberLink
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Repo
@@ -20,7 +22,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
           {:ok, User.t()} | {:error, :email_taken | :partner_not_found}
   def register(changeset) do
     case Repo.insert(changeset) do
-      {:ok, user} -> {:ok, user}
+      {:ok, user} -> {:ok, %{user | member_links: []}}
       {:error, %Ecto.Changeset{errors: [email: _unique]}} -> {:error, :email_taken}
       {:error, %Ecto.Changeset{errors: [partner_id: _foreign]}} -> {:error, :partner_not_found}
     end
@@ -32,7 +34,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
     Repo.all(
       from user in User,
         where: user.partner_id == ^partner_id,
-        order_by: [asc: user.inserted_at, asc: user.id]
+        order_by: [asc: user.inserted_at, asc: user.id],
+        preload: [member_links: ^by_link()]
     )
   end
 
@@ -40,7 +43,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
   @spec list_operators() :: [User.t()]
   def list_operators do
     Repo.all(
-      from user in User, where: user.operator, order_by: [asc: user.inserted_at, asc: user.id]
+      from user in User,
+        where: user.operator,
+        order_by: [asc: user.inserted_at, asc: user.id],
+        preload: [member_links: ^by_link()]
     )
   end
 
@@ -54,7 +60,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
       from user in by_email, where: not user.operator and is_nil(user.partner_id), select: user
 
     case Repo.update_all(roleless, set: [operator: true, updated_at: DateTime.utc_now()]) do
-      {1, [user]} -> {:ok, user}
+      {1, [user]} -> {:ok, with_links(user)}
       {0, []} -> if Repo.exists?(by_email), do: {:error, :email_taken}, else: {:error, :not_found}
     end
   end
@@ -66,7 +72,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
       from user in User,
         where: user.public_id in ^public_ids and user.operator,
         order_by: user.id,
-        lock: "FOR UPDATE"
+        lock: "FOR UPDATE",
+        preload: [member_links: ^by_link()]
     )
   end
 
@@ -81,6 +88,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
         set: [operator: false, updated_at: DateTime.utc_now()]
       )
 
-    user
+    with_links(user)
   end
+
+  defp with_links(user), do: Repo.preload(user, member_links: by_link())
+
+  defp by_link, do: from(link in MemberLink, order_by: link.id)
 end

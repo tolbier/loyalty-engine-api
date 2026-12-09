@@ -419,8 +419,8 @@ and its operators read what the demo receiver took, and no read writes.
   balances in every program, their history, and whether they link the
   memberships that partners enrolled with another email.
 - [ ] **9.2** Add the member's own wallet and history endpoints.
-- [ ] **9.3** Create a member's user at their first sign-in, or link an
-  existing user with the same email (D67).
+- [x] **9.3** Let a member sign in: register their user when they request a
+  link, and link the member to the user with that email at sign-in (D67).
 - [ ] **9.4** Let a member add and verify another email to link the members
   enrolled with it (D67).
 

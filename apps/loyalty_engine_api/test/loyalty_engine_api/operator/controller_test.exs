@@ -27,6 +27,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
           Ledger.Adapters.Ecto.LedgerStore,
           Ledger.Adapters.Ecto.OverviewStore,
           LoyaltyEngine.Members.Adapters.Ecto.MemberStore,
+          LoyaltyEngine.Bridges.MemberIdentities,
           LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
         ],
         do: stub_with_adapter(store)

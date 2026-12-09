@@ -6,11 +6,13 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Bridges.MemberIdentities
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
 
@@ -19,7 +21,8 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
   setup :verify_on_exit!
 
   setup do
-    for store <- [UserStore, TokenStore, ApiKeyStore, PartnerStore], do: stub_with_adapter(store)
+    for store <- [UserStore, TokenStore, ApiKeyStore, PartnerStore, MemberStore, MemberIdentities],
+        do: stub_with_adapter(store)
 
     {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
     %{operator: operator, op: token!(operator)}

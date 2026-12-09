@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Members do
   alias LoyaltyEngine.Members.UseCases.BrowseMembers
   alias LoyaltyEngine.Members.UseCases.EnrolMember
   alias LoyaltyEngine.Members.UseCases.FetchMember
+  alias LoyaltyEngine.Members.UseCases.FindMemberByEmail
   alias LoyaltyEngine.Members.UseCases.ListMembers
 
   @typedoc "The public id of the partner an operation acts for."
@@ -79,6 +80,13 @@ defmodule LoyaltyEngine.Members do
   @doc "The number of members each given partner enrolled, `0` for none."
   @spec count_enrolments_by_partners([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => non_neg_integer()}
   defdelegate count_enrolments_by_partners(partner_ids), to: BrowseMembers, as: :count_by_partners
+
+  @doc """
+  The member with the email, without regard to case and without their
+  enrolments, so the member can sign in (D67).
+  """
+  @spec fetch_member_by_email(String.t()) :: {:ok, Member.t()} | {:error, :not_found}
+  defdelegate fetch_member_by_email(email), to: FindMemberByEmail, as: :call
 
   @doc "The number of members of the platform, each counted once, for the operator (D53)."
   @spec count_members() :: non_neg_integer()

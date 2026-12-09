@@ -3151,11 +3151,15 @@ and so be two members with two wallets.
 
 **Decision.**
 
-- **User created at first sign-in.** A link requested for an email that has a
-  member but no user is sent. Opening it creates the user with the `member`
-  role, linked to that member, and verifies the email. A user that already
-  has that email, such as a partner user, is linked to the member and gains
-  the role. `Identity` reaches `Members` through its facade.
+- **User at the first link, member at sign-in.** A link requested for an
+  email that has a member but no user registers a user of no role, with the
+  member's email, and sends the link, since a token belongs to a user. Signing
+  in links the user to the member of their email, in `user_members`, which
+  gives the `member` role; a user that already has that email, such as a
+  partner user, gains it the same way. `Identity` finds the member through a
+  port that a bridge implements with the `Members` facade, because `Members`
+  depends on `Identity` through `Partners`. Revised in step 9.3: the user was
+  to be created when the link is opened.
 - **One session for every role.** The sign-in form does not ask which role
   the person signs in as; the session carries all of them, and the web client
   may only choose the section it opens first.

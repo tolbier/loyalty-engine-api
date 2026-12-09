@@ -11,6 +11,8 @@ defmodule LoyaltyEngine.IdentityTest do
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.SqlConstraints
 
   setup :verify_on_exit!
 
@@ -18,6 +20,8 @@ defmodule LoyaltyEngine.IdentityTest do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
     stub_with_adapter(ApiKeyStore)
+    stub_with_adapter(MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
     :ok
   end
 
@@ -357,5 +361,38 @@ defmodule LoyaltyEngine.IdentityTest do
       assert {again.public_id, Identity.roles(again)} == {grace.public_id, [:operator]}
       assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace@example.com"))
     end
+  end
+
+  test "[RM_9_3] sends a link to a member without a user, whose sign-in creates their member user" do
+    member_id = SqlConstraints.insert_member!("ana@example.com")
+    token = emailed_token(" ANA@example.com ")
+
+    assert {:ok, %{user: user}} = Identity.sign_in(token)
+    assert user.email == "ana@example.com"
+    assert Identity.roles(user) == [:member]
+    assert Identity.member_ids(user) == [member_id]
+  end
+
+  test "[RM_9_3] links a member to the user with their email, who gains the member role" do
+    member_id = SqlConstraints.insert_member!("ada@example.com")
+    {:ok, user} = Identity.register_user(%{email: "ADA@example.com", operator: true})
+    assert Identity.roles(user) == [:operator]
+
+    assert {:ok, %{user: signed_in, session_token: session}} =
+             Identity.sign_in(emailed_token("ada@example.com"))
+
+    assert Identity.roles(signed_in) == [:operator, :member]
+    assert {:ok, authenticated} = Identity.authenticate(:session, session)
+    assert Identity.member_ids(authenticated) == [member_id]
+
+    {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert Identity.member_ids(again) == [member_id]
+  end
+
+  test "[RM_9_3] a user without a member signs in without the member role" do
+    {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
+
+    assert {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert {Identity.roles(user), Identity.member_ids(user)} == {[], []}
   end
 end

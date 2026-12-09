@@ -14,6 +14,8 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   setup do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
     {:ok, %{user: ^user, session_token: session}} = sign_in_directly(user)
     {:ok, user: user, session: session}

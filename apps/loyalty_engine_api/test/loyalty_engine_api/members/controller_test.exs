@@ -22,6 +22,8 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   setup do
     stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.UserStore)
     stub_with_adapter(LoyaltyEngine.Identity.Adapters.Ecto.TokenStore)
+    stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
+    stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
 
     for adapter <- [MemberStore, WalletStore, PartnerStore, EnrolmentMailer],
         do: stub_with_adapter(adapter)

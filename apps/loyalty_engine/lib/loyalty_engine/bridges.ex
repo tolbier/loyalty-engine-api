@@ -6,6 +6,12 @@ defmodule LoyaltyEngine.Bridges do
   """
 
   use Boundary,
-    deps: [LoyaltyEngine.Ledger, LoyaltyEngine.Partners, LoyaltyEngine.Webhooks],
+    deps: [
+      LoyaltyEngine.Identity,
+      LoyaltyEngine.Ledger,
+      LoyaltyEngine.Members,
+      LoyaltyEngine.Partners,
+      LoyaltyEngine.Webhooks
+    ],
     exports: []
 end

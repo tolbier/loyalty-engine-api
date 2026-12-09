@@ -8,7 +8,9 @@ defmodule LoyaltyEngine.Identity do
   the secrets are stored.
   """
 
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [ApiKey, User, UserToken]
+  use Boundary,
+    deps: [LoyaltyEngine.Infrastructure],
+    exports: [ApiKey, User, UserToken, Ports.MemberLookup]
 
   alias LoyaltyEngine.Identity.ApiKey
   alias LoyaltyEngine.Identity.UseCases.Authenticate
@@ -45,6 +47,10 @@ defmodule LoyaltyEngine.Identity do
   @spec roles(User.t()) :: [User.role()]
   defdelegate roles(user), to: User
 
+  @doc "The public ids of the members the user is (D67)."
+  @spec member_ids(User.t()) :: [Ecto.UUID.t()]
+  defdelegate member_ids(user), to: User
+
   @doc """
   Whether the user manages the partner's settings, such as its webhook
   endpoint: its own users and operators (D52).
@@ -53,8 +59,8 @@ defmodule LoyaltyEngine.Identity do
   defdelegate manages_partner?(user, partner_id), to: User
 
   @doc """
-  Emails a sign-in link to the user with this email, without regard to case.
-  It returns `:ok` whether the user exists or not, and when the email cannot
+  Emails a sign-in link to the user with this email, without regard to case,
+  registering one for a member who has none yet (D67). It returns `:ok` whether the user exists or not, and when the email cannot
   be sent, so the answer never reveals who has an account.
   """
   @spec request_sign_in_link(term()) :: :ok | {:error, {:invalid, %{email: :required}}}
@@ -63,7 +69,8 @@ defmodule LoyaltyEngine.Identity do
   @doc """
   Exchanges the token of a sign-in link, valid once for 15 minutes, an
   invitation's, or a demo link's (D65), for a session token valid for 60
-  days, and says which it was.
+  days, and says which it was. It links the user to the member of their
+  email, which gives them the member role (D67).
   """
   @spec sign_in(term()) :: {:ok, SignIn.signed_in()} | {:error, :invalid_link}
   defdelegate sign_in(token), to: SignIn, as: :call
