@@ -1,5 +1,7 @@
 # Loyalty Engine API
 
+![Loyalty Engine](docs/images/logo.svg)
+
 Loyalty Engine is a small multi-partner loyalty-points platform, built to learn
 Phoenix and OTP. Partners, such as shops or brands, run loyalty programs with
 their own point currency; their customers are enrolled as members with a
@@ -46,6 +48,7 @@ endorsed by any loyalty company.
 | Internal API reference, every operation, read only | <https://tolbier.github.io/loyalty-engine-api/> |
 | Internal OpenAPI document | [`openapi.json`](apps/loyalty_engine_api/openapi.json) |
 | The web client's repository | <https://github.com/tolbier/loyalty-engine-web> |
+| The project board, with the roadmap's tickets | <https://github.com/users/tolbier/projects/1> |
 
 ## Documentation
 

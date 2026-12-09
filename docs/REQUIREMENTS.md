@@ -400,6 +400,8 @@ unauthenticated request is rejected.
 - [x] **8.23** Simplify the README to what the project does, its main
   features, its links, and its documents, and move the development guide to
   `docs/DEVELOPMENT.md`.
+- [x] **8.24** Show the web client's Loyalty Engine logo at the top of the
+  README, and link the project board from it.
 
 Acceptance: a partner receives each confirmed movement at least once, with a
 verifiable signature, and a failed operation notifies nothing; it manages its
