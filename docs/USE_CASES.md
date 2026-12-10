@@ -271,6 +271,7 @@ transaction in its programs.
 
 A partner uploads a file with its customers and the operations on them, and
 the system applies it in the background (D68).
+[The imports walkthrough](IMPORTS_WALKTHROUGH.md) follows a file step by step.
 
 - **Input:** a JSON Lines file: first the customers, each with the partner's
   reference, a name, and an email, then the earns and redemptions, each with a

@@ -1,0 +1,571 @@
+# Imports walkthrough
+
+This document follows a partner's file from its upload to the outcome of each
+of its rows, step by step: which modules act, which rows of
+[the data model](DATA_MODEL.md) change, and what happens when something fails.
+[D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
+has the reasons behind the design.
+
+Uploading a file and applying its customers exist today, since steps 10.2 and
+10.3 of [the roadmap](REQUIREMENTS.md).
+[What is still missing](#what-is-still-missing) lists the rest.
+
+## The idea in one minute
+
+A partner sends one file with thousands of customers and operations. The work
+is split in two halves that do not wait for each other:
+
+1. **The upload** checks the file, stores one row per line, and answers at
+   once. Nothing is applied yet.
+2. **The pipeline**, always running in the background, takes the stored rows
+   little by little, applies each one, and writes down its outcome.
+
+```mermaid
+flowchart LR
+  Partner -->|uploads a file| Upload[1. Upload]
+  Upload -->|answers 202 at once| Partner
+  Upload -->|one pending row per line| DB[(import_rows)]
+  DB -->|pending rows| Pipeline[2. Pipeline]
+  Pipeline -->|applied or failed| DB
+  Pipeline -->|enrols and renames customers| Members
+```
+
+The table between them is the queue. Because it is in PostgreSQL, a crash or
+a deployment loses nothing: what is not done is still written there as
+`pending`.
+
+## The pieces
+
+| Piece | Module | In one sentence |
+| --- | --- | --- |
+| Controller | `LoyaltyEngineApi.Imports.Controller` | Reads the request's body, which is the file, and answers |
+| Facade | `LoyaltyEngine.Imports` | The only entrance to the context |
+| Upload | `UseCases.AcceptFile` | Reads a file and stores it as an import |
+| File | `ImportFile`, `ImportRecord` | Know the lines of a file, and the fields of a line |
+| Pipeline | `Pipeline` | Configures Broadway: how many processes, and what each does |
+| Producer | `Pipeline.Producer` | Reads pending rows when the processors ask for them |
+| Row | `UseCases.ApplyRow` | Applies any row, trying again after an unexpected error |
+| Customer | `UseCases.ApplyCustomer` | Enrols or renames a customer through `Members` |
+| Ports | `ImportRecorder`, `RowQueue` | What the context needs from a database |
+| Store | `Adapters.Ecto.ImportStore` | Implements both ports over PostgreSQL |
+
+All but the controller are in `apps/loyalty_engine/lib/loyalty_engine/imports/`.
+
+```mermaid
+flowchart TB
+  subgraph API[loyalty_engine_api]
+    Controller[Imports.Controller]
+  end
+  subgraph Imports[Imports context]
+    Facade[Imports facade] --> AcceptFile
+    AcceptFile --> ImportFile --> ImportRecord
+    AcceptFile --> Recorder([ImportRecorder port])
+    Pipeline --> Producer
+    Producer --> Queue([RowQueue port])
+    Pipeline -->|settles outcomes| Queue
+    Pipeline --> ApplyRow --> ApplyCustomer
+    Store[ImportStore] -. implements .-> Recorder
+    Store -. implements .-> Queue
+  end
+  Controller --> Facade
+  ApplyCustomer --> Members[Members facade]
+  Store --> DB[(PostgreSQL)]
+```
+
+`Imports` enrols no one by itself: it asks the `Members` facade, so an
+imported customer follows the same rules as one enrolled through the API.
+
+## The data model
+
+An upload writes `imports` and `import_rows`. Applying a customer writes the
+same tables as any enrolment: `members`, `wallets`, and `enrolments`.
+
+```mermaid
+erDiagram
+  PARTNERS ||--o{ IMPORTS : uploads
+  IMPORTS ||--|{ IMPORT_ROWS : "has one per line"
+  PARTNERS ||--o{ ENROLMENTS : "has customers"
+  MEMBERS ||--|{ ENROLMENTS : "is a customer by"
+  MEMBERS ||--|| WALLETS : "owns, by public_id"
+  USERS |o--o{ IMPORTS : "acted by"
+  API_KEYS |o--o{ IMPORTS : "acted by"
+  IMPORTS {
+    uuid public_id UK
+    uuid partner_id FK
+    text status "processing, completed"
+    int total_rows
+    uuid acted_by_user_id FK "one of the two"
+    uuid acted_by_api_key_id FK "one of the two"
+  }
+  IMPORT_ROWS {
+    bigint import_id FK
+    int line "unique in its import"
+    text record "customer, operation"
+    text customer_reference
+    jsonb data "the other fields"
+    text status "pending, applied, failed"
+    text reason "only when failed"
+  }
+  ENROLMENTS {
+    uuid partner_id FK
+    bigint member_id FK
+    text customer_reference "unique per partner"
+    text name
+    text email
+  }
+```
+
+No foreign key joins a row to the customer it enrolled. They match by the
+partner and the `customer_reference`.
+
+### The states of a row
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: the file is accepted
+  pending --> applied: its change was made
+  pending --> failed: its change is not possible
+  applied --> [*]
+  failed --> [*]
+```
+
+A row settles once. An outcome is stored only over `pending`, so a later one
+never replaces it. Being inside the pipeline is not a state: to the database
+such a row is still `pending`, which is what makes it safe to lose the
+pipeline at any moment.
+
+### The states of an import
+
+```mermaid
+stateDiagram-v2
+  [*] --> processing: the file is accepted
+  processing --> completed: no row is pending
+  completed --> [*]
+```
+
+Nothing makes the second change yet, so every import stays `processing`.
+
+## The example
+
+The partner Acme uploads this file. It already has the customer `C-2`, Bob,
+with the email `bob@example.com`.
+
+```json
+{"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"}
+{"record":"customer","customerReference":"C-2","name":"Robert","email":"bob@example.com"}
+{"record":"customer","customerReference":"C-3","name":"Eve","email":"not an email"}
+{"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"ACME","amount":100}
+```
+
+The tables below show only the columns that matter.
+
+## Step 1. Upload the file
+
+`POST /api/v1/imports` takes the file as its body, with the content type
+`application/jsonl`. The partner's systems send it with an API key, and its
+users, or an operator acting for the partner, with their own credentials.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Partner
+  participant C as Imports.Controller
+  participant T as AuditTrail
+  participant A as AcceptFile
+  participant F as ImportFile
+  participant S as ImportStore
+  participant DB as PostgreSQL
+  P->>C: POST /api/v1/imports, with the file
+  C->>C: read the body, up to 10 MB
+  C->>T: record_with(import_created, accept the file)
+  T->>DB: BEGIN
+  T->>A: accept_file(partner, content, actor)
+  A->>F: parse(content)
+  F-->>A: 4 rows
+  A->>S: insert_import(import, rows)
+  S->>DB: INSERT 1 import, processing
+  S->>DB: INSERT 4 rows, pending, up to 5,000 at a time
+  S-->>A: import
+  A-->>T: import
+  T->>DB: INSERT the audit entry
+  T->>DB: COMMIT
+  T-->>C: import
+  C-->>P: 202 Accepted, processing, 4 rows
+```
+
+The import, its rows, and the audit entry share one transaction: all of them
+are stored, or none.
+
+`imports`
+
+| id | partner_id | status | total_rows |
+| --- | --- | --- | --- |
+| 1 | Acme | processing | 4 |
+
+`import_rows`
+
+| id | import_id | line | record | customer_reference | status | reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 1 | customer | C-1 | pending | — |
+| 2 | 1 | 2 | customer | C-2 | pending | — |
+| 3 | 1 | 3 | customer | C-3 | pending | — |
+| 4 | 1 | 4 | operation | C-1 | pending | — |
+
+Line 3 has a bad email, and the file is accepted even so: the upload checks
+only the file's shape. Whether a value is acceptable is decided when its row
+is applied, so one bad customer does not reject a file of thousands.
+
+### When the file is rejected
+
+A file whose shape is wrong is rejected whole. Say that line 3 were cut short:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Partner
+  participant C as Imports.Controller
+  participant T as AuditTrail
+  participant A as AcceptFile
+  participant F as ImportFile
+  participant DB as PostgreSQL
+  P->>C: POST /api/v1/imports, with the file
+  C->>T: record_with(import_created, accept the file)
+  T->>DB: BEGIN
+  T->>A: accept_file(partner, content, actor)
+  A->>F: parse(content)
+  F-->>A: line 3 is not JSON
+  A-->>T: error
+  T->>DB: ROLLBACK
+  T-->>C: error
+  C-->>P: 422 invalid_json, line 3
+```
+
+It leaves no trace: no import, no rows, and no audit entry. The partner fixes
+the file and uploads it again. [The architecture](ARCHITECTURE.md#imports) has
+the list of the codes.
+
+## Step 2. The pipeline takes the rows
+
+The pipeline starts with the application and serves every import. It does not
+know when a file arrives: it looks for pending rows.
+
+### What GenStage does: ask before sending
+
+If a process sends work faster than another one does it, the work piles up in
+memory. GenStage turns that around: the **consumer asks** for an amount, its
+demand, and the **producer sends** no more than that.
+
+Here the processors ask and `Pipeline.Producer` sends. With 50,000 rows
+pending, only the few that are about to be applied are in memory. The rest
+wait in PostgreSQL.
+
+When there are fewer rows than demanded, the producer sends what there is,
+remembers how many it owes, and looks again a second later.
+
+### What Broadway does: the rest of the chain
+
+Broadway builds on GenStage. The project gives it a configuration and two
+functions, and it creates and supervises the processes:
+
+```mermaid
+flowchart LR
+  DB[(import_rows)] -->|list_pending| Producer
+  Producer -->|C-1| P1[processor 1]
+  Producer -->|C-2| P2[processor 2]
+  Producer -->|C-3| P3[processor 3]
+  Producer --> P4[processor 4]
+  P1 & P2 & P3 & P4 -->|row and outcome| Batcher
+  Batcher -->|up to 100, or 500 ms| BP[batch processor]
+  BP -->|settle| DB
+  BP -. acknowledge .-> Producer
+```
+
+- **Four processors** apply rows at the same time, one row each. Four is well
+  below the 10 database connections, which the API's requests need too.
+- **Partitions** keep the order. A hash of the partner and the customer
+  reference chooses the processor, so all the rows of `C-1` go to the same one
+  and are applied in the order of the file. Different customers advance at the
+  same time.
+- **The batcher** gathers outcomes, so that 100 rows cost one transaction to
+  settle instead of 100.
+- **The acknowledgement** tells the producer that a row has left the pipeline.
+  Until then the row is *in flight*: still `pending` in the database, so the
+  producer keeps its id to not send it twice.
+
+### A row from end to end
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant DB as PostgreSQL
+  participant Q as Producer
+  participant P as Processor
+  participant R as ApplyRow
+  participant B as Batcher
+  P->>Q: demand, 10 rows
+  Q->>DB: pending rows, not in flight
+  DB-->>Q: rows 1, 2, and 3
+  Note over Q: rows 1, 2, 3 in flight, 7 still owed
+  Q->>P: row 1, and 2 and 3 to others
+  P->>R: call(row 1)
+  R-->>P: applied
+  P->>B: row 1, applied
+  Note over B: waits for 100 rows or 500 ms
+  B->>DB: settle the outcomes, in one transaction
+  B-->>Q: acknowledge rows 1, 2, and 3
+  Note over Q: none in flight
+  loop every second, while rows are owed
+    Q->>DB: pending rows, not in flight
+    DB-->>Q: none
+  end
+```
+
+Row 4 is an operation, which the producer does not take yet.
+
+## Step 3. Apply a customer
+
+`ApplyCustomer` looks for the customer reference among the partner's customers.
+What it finds decides the rest:
+
+```mermaid
+flowchart TB
+  Start[Row of a customer] --> Known{Does the partner have<br/>that reference?}
+  Known -->|no| Enrol[Members.enrol, without a notice]
+  Enrol -->|valid| Applied([applied])
+  Enrol -->|a field is not valid| Invalid([failed: name_required,<br/>email_invalid_format…])
+  Enrol -->|another reference has the email| Taken([failed: already_enrolled])
+  Known -->|yes| Email{Does the row have<br/>another email?}
+  Email -->|yes| Mismatch([failed: email_mismatch])
+  Email -->|no| Name{Does it have a name?}
+  Name -->|no| Applied
+  Name -->|yes| Rename[Members.rename]
+  Rename -->|valid| Applied
+  Rename -->|too long| Long([failed: name_too_long])
+```
+
+A blank name or email counts as missing, and emails are compared without
+regard to case.
+
+### Ada, an unknown customer
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant R as ApplyCustomer
+  participant M as Members
+  participant L as Ledger
+  participant DB as PostgreSQL
+  R->>M: fetch_member_by_reference(Acme, C-1)
+  M->>DB: SELECT the enrolment
+  M-->>R: not found
+  R->>M: enrol(Acme, Ada's data, notify: false)
+  M->>DB: BEGIN
+  M->>DB: INSERT the member, unless the email has one
+  alt the member is new
+    M->>L: open_wallet(member)
+    L->>DB: INSERT the wallet
+  end
+  M->>DB: INSERT the enrolment
+  M->>DB: COMMIT
+  M-->>R: enrolled
+  Note over R: applied
+```
+
+Members are global: if another partner already enrolled `ada@example.com`, the
+enrolment joins that member and their wallet instead of creating them. No
+email is sent, unlike an enrolment through the API, since a file could send
+thousands.
+
+### Bob, a known customer
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant R as ApplyCustomer
+  participant M as Members
+  participant DB as PostgreSQL
+  R->>M: fetch_member_by_reference(Acme, C-2)
+  M->>DB: SELECT the enrolment
+  M-->>R: Bob, bob@example.com
+  R->>R: is the email the same?
+  alt the same, or none in the row
+    R->>M: rename(enrolment, Robert)
+    M->>DB: UPDATE the enrolment's name
+    M-->>R: renamed
+    Note over R: applied
+  else another one
+    Note over R: failed, email_mismatch
+  end
+```
+
+Only the name changes. Another email would be another member, with another
+wallet, and would leave the customer's points behind.
+
+### After the customers
+
+Eve is unknown and her email is not valid, so her row fails, and the others do
+not notice.
+
+`import_rows`
+
+| id | line | record | customer_reference | status | reason |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | customer | C-1 | applied | — |
+| 2 | 2 | customer | C-2 | applied | — |
+| 3 | 3 | customer | C-3 | failed | email_invalid_format |
+| 4 | 4 | operation | C-1 | pending | — |
+
+`enrolments` of Acme
+
+| customer_reference | name | email |
+| --- | --- | --- |
+| C-2 | Robert | `bob@example.com` |
+| C-1 | Ada | `ada@example.com` |
+
+## When something fails
+
+One property makes every case below simple: **applying a customer twice has
+the same result as applying it once**. The second time, the customer is known,
+with the same email and the same name. So when in doubt, the pipeline does the
+row again.
+
+### A row has an unexpected error
+
+Such as a lost database connection. The processor tries three times, waiting
+100 and then 200 ms, and the later rows of that customer wait with it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Processor
+  participant R as ApplyRow
+  participant C as ApplyCustomer
+  P->>R: call(row)
+  R->>C: attempt 1
+  C--xR: unexpected error, logged
+  Note over R: waits 100 ms
+  R->>C: attempt 2
+  C--xR: unexpected error, logged
+  Note over R: waits 200 ms
+  R->>C: attempt 3
+  alt it works
+    C-->>R: applied
+    R-->>P: applied
+  else it fails again
+    C--xR: unexpected error, logged
+    R-->>P: failed, internal_error
+  end
+```
+
+A row that fails for a reason of its own, such as `email_mismatch`, is not
+tried again: it would fail the same way.
+
+### The outcomes cannot be stored
+
+The customer is enrolled, but the database does not take the outcome.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant DB as PostgreSQL
+  participant Q as Producer
+  participant P as Processor
+  participant B as Batcher
+  Q->>P: row 1
+  P->>DB: enrol Ada
+  P->>B: row 1, applied
+  B--xDB: settle, which fails
+  B-->>Q: acknowledge row 1, failed
+  Note over Q,DB: row 1 is no longer in flight, and is still pending
+  Q->>DB: pending customers
+  DB-->>Q: row 1
+  Q->>P: row 1, again
+  P->>DB: Ada is known, nothing changes
+  P->>B: row 1, applied
+  B->>DB: settle
+  B-->>Q: acknowledge row 1
+```
+
+The producer forgets a row whether it went well or not. The database is the
+one that knows what is left to do.
+
+### The database is unavailable
+
+`list_pending` answers `{:error, :unavailable}` instead of raising, and the
+producer looks again a second later. Raising would restart the producer over
+and over, until its supervisors gave up and took the application down.
+
+### A process crashes
+
+```mermaid
+flowchart TB
+  App[LoyaltyEngine.Supervisor] --> Repo
+  App --> PubSub[Phoenix.PubSub]
+  App --> Oban
+  App --> Pipeline[Imports.Pipeline]
+  Pipeline --> PS[producer supervisor] --> Producer
+  Pipeline --> XS[processor supervisor] --> X1[processors 1 to 4]
+  Pipeline --> BS[batchers supervisor] --> Batcher
+  BS --> BP[batch processor]
+  Pipeline --> Terminator[terminator, for the shutdown]
+```
+
+Broadway restarts the process, and those that depend on it when needed. The
+producer loses its memory of the rows in flight and of the demand: the
+processors ask again, and some rows may be sent twice, which does no harm. The
+rows of a customer still go to one processor.
+
+### The application stops
+
+A deployment, or the demo's machine, which stops when no request arrives. The
+pipeline started last, so it stops first, with the database still there:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as Supervisor
+  participant Q as Producer
+  participant P as Processors
+  participant B as Batcher
+  participant DB as PostgreSQL
+  S->>Q: prepare for draining
+  Note over Q: looks for no more rows
+  Q-->>P: no more rows will come
+  P->>B: the outcomes of the rows they have
+  B->>DB: settle
+  B-->>S: done
+  S->>S: stop Oban, PubSub, and the Repo
+  Note over DB: the other rows stay pending until the next start
+```
+
+If it is killed before it ends, the rows it had are pending too.
+
+## Who guarantees what
+
+| Guarantee | How |
+| --- | --- |
+| A file is stored whole or not at all | One transaction |
+| No line is lost | Its row is `pending` until its outcome is stored |
+| A line applied twice enrols one customer | The customer reference is unique per partner, and a known customer is only renamed |
+| A row keeps its first outcome | It settles only when it is `pending` |
+| A customer's rows are applied in order | Partition by partner and customer reference |
+| A bad row does not stop the others | Its outcome is `failed`, with a reason |
+| A large file does not fill the memory | The producer sends only what is demanded |
+| A partner touches only its own customers | The partner is the import's, never the file's |
+| The data of customers stays out of the logs | The row's fields are redacted when it is printed |
+
+Two limits to keep in mind:
+
+- **One instance.** The order by customer holds in one running instance of the
+  API, as the demo has. Two would need a lock first.
+- **One queue.** Every import shares the pipeline, oldest row first, so a large
+  file delays the next ones.
+
+## What is still missing
+
+| Step | What it adds |
+| --- | --- |
+| 10.4 | Applies the operations, once the customers of their file are settled, and completes the import |
+| 10.5 | Shows an import, its progress, and its rows through the API |
+| 10.6 | Notifies the end of an import with one webhook |
+| 10.7 | Verifies the recovery halfway through a file, ledger included |

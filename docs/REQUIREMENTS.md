@@ -482,6 +482,8 @@ pace the database allows.
 - [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and
   check that it ends without losing or duplicating an operation, and that the
   ledger reconciles.
+- [x] **10.8** Document the imports step by step, with their data model and
+  sequence diagrams. Done after step 10.3; the later steps keep it current.
 
 Acceptance: a partner uploads a file and is answered at once, every row ends
 applied or failed with its reason, and neither a crash nor a repeated upload
