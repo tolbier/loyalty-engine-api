@@ -2,7 +2,7 @@
 # DATABASE_URL and SECRET_KEY_BASE, are set with `fly secrets`, never here.
 # Public settings, such as the CORS origins, go in [env].
 app = "loyalty-engine-api"
-primary_region = "cdg"
+primary_region = "fra"
 
 [build]
 
