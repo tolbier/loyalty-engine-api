@@ -1460,7 +1460,8 @@ than once, and the log records an action once per subject.
 Since step 10.2 a partner uploads a file of its customers and operations with
 `POST /api/v1/imports`, as
 [D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
-decides: an API key, a user of the partner, or an operator acting for it. The
+decides: an API key, a user of the partner, or an operator acting for it.
+[The imports walkthrough](IMPORTS_WALKTHROUGH.md) follows a file through it. The
 body is the file, in JSON Lines. The file is stored as an import with a pending
 row per line. Since step 10.3 a pipeline applies its customers; nothing applies
 its operations yet, so they stay pending and the import `processing`.

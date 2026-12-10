@@ -64,6 +64,8 @@ Understand the project:
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
+- [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an
+  uploaded file, with Broadway, step by step.
 - [The design decisions](docs/DECISIONS.md): the reasons behind the design.
 
 Run and operate it:
