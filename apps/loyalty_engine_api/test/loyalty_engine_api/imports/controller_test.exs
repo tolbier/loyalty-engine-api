@@ -146,7 +146,8 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     too_large = String.duplicate(" ", Imports.max_bytes() + 1)
     assert %{"code" => "file_too_large"} = token |> bearer() |> upload(too_large) |> error(413)
 
-    too_long = String.duplicate("{}\n", 50_001)
+    customer = ~s({"record":"customer","customerReference":"C-1"}\n)
+    too_long = String.duplicate(customer, 50_001)
     assert %{"code" => "too_many_lines"} = token |> bearer() |> upload(too_long) |> error(413)
   end
 
@@ -166,6 +167,37 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
            |> put_req_header("content-type", "application/jsonl")
            |> post("/api/v1/imports?name=x", @file_content)
            |> document(400)
+  end
+
+  test "[RM_10_10] opens no transaction for a file it rejects", %{token: token} do
+    transactions = fn content, status ->
+      test = self()
+      handler = {__MODULE__, make_ref()}
+
+      :telemetry.attach(
+        handler,
+        [:loyalty_engine, :infrastructure, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == test, do: send(test, {:query, query})
+        end,
+        nil
+      )
+
+      assert token |> bearer() |> upload(content) |> document(status)
+      :telemetry.detach(handler)
+      Enum.count(queries(), &(&1 == "begin"))
+    end
+
+    assert transactions.(@file_content, 202) == 1
+    assert transactions.(@file_content <> "{", 422) == 0
+  end
+
+  defp queries do
+    receive do
+      {:query, query} -> [query | queries()]
+    after
+      0 -> []
+    end
   end
 
   describe "the partner's imports" do

@@ -255,7 +255,8 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
     test "[RM_10_6] shows the event of a completed import", %{token: token, partner: partner} do
       %{user: user} = user_token!("importer@demo.example", partner_id: partner)
       file = ~s({"record":"customer","customerReference":"C-1"})
-      {:ok, import} = Imports.accept_file(partner, file, {:user, user.public_id})
+      {:ok, rows} = Imports.read_file(file)
+      {:ok, import} = Imports.accept_file(partner, rows, {:user, user.public_id})
       :ok = Webhooks.record_import(import)
 
       assert %{"data" => [%{"attributes" => attributes, "id" => id} | _older]} =

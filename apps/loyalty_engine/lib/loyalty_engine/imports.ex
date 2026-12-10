@@ -23,14 +23,19 @@ defmodule LoyaltyEngine.Imports do
   @type row_listing :: ReviewImports.row_listing()
 
   @doc """
-  Accepts a partner's JSON Lines file, uploaded by the actor, as an import
-  with a pending row per line, or rejects it whole. Only the file's shape is
-  checked: a value that breaks a rule of the members or the ledger is the
-  outcome of its row.
+  Reads a partner's JSON Lines file, or rejects it whole, without the database.
+  Only the file's shape is checked: a value that breaks a rule of the members
+  or the ledger is the outcome of its row.
   """
-  @spec accept_file(Ecto.UUID.t(), binary(), Import.actor()) ::
-          {:ok, Import.t()} | {:error, ImportFile.error()}
-  defdelegate accept_file(partner_id, content, actor), to: AcceptFile, as: :call
+  @spec read_file(binary()) :: {:ok, [ImportFile.row()]} | {:error, ImportFile.error()}
+  defdelegate read_file(content), to: ImportFile, as: :parse
+
+  @doc """
+  Accepts the rows of a partner's file, as `read_file/1` gives them, uploaded
+  by the actor, as an import with its rows pending.
+  """
+  @spec accept_file(Ecto.UUID.t(), [ImportFile.row()], Import.actor()) :: {:ok, Import.t()}
+  defdelegate accept_file(partner_id, rows, actor), to: AcceptFile, as: :call
 
   @doc """
   Lists a page of the partner's imports with their progress, newest first, as

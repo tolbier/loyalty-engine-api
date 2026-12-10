@@ -825,8 +825,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # event_recorder, and delivery_log
     adapters/req/             # WebhookClient: webhook_sender
     adapters/oban/            # DeliveryWorker, the job of one delivery
-  imports.ex                  # facade: accept_file, list_imports,
-                              # fetch_import, list_rows, and the limits (D68)
+  imports.ex                  # facade: read_file, accept_file,
+                              # list_imports, fetch_import, list_rows, and the limits (D68)
   imports/
     import.ex                 # a partner's file and who uploaded it
     row.ex                    # a line of the file and its outcome
@@ -1485,12 +1485,14 @@ body is the file, in JSON Lines. The file is stored as an import with a pending
 row per line. A pipeline applies its customers, since step 10.3, and then its
 operations, since step 10.4, and completes the import when no row is pending.
 
-`Imports.Controller` reads the body, up to 10 MB, and calls
-`Imports.accept_file/3` through the audit trail, which records
-`import_created`. The `AcceptFile` use case reads the file with `ImportFile`,
-which knows the lines and their order, and `ImportRecord`, which knows the
-fields of each, and stores it through the `ImportRecorder` port, that
-`ImportStore` implements.
+`Imports.Controller` reads the body, up to 10 MB, and its rows with
+`Imports.read_file/1`: `ImportFile` knows the lines and their order, and
+`ImportRecord` the fields of each. It reads a line at a time and stops at the
+first that is not valid, so blank lines, or lines over the limit, take no
+memory. Only then it calls `Imports.accept_file/3` through the audit trail,
+which records `import_created`, so a file that is rejected opens no transaction.
+The `AcceptFile` use case stores the rows through the `ImportRecorder` port,
+which `ImportStore` implements.
 
 ```mermaid
 sequenceDiagram
@@ -1502,16 +1504,15 @@ sequenceDiagram
   participant DB as PostgreSQL
   C->>I: POST /api/v1/imports, JSON Lines
   I->>I: read the body, up to 10 MB
-  I->>A: record_with(import_created)
-  A->>DB: begin
-  A->>U: accept_file(partner, content, actor)
-  U->>F: parse(content)
+  I->>F: read_file(content)
   alt a line is not valid
-    F-->>U: the line's number and the reason
-    A->>DB: roll back
+    F-->>I: the line's number and the reason
     I-->>C: 422, naming the line
   else every line is valid
-    F-->>U: rows
+    F-->>I: rows
+    I->>A: record_with(import_created)
+    A->>DB: begin
+    A->>U: accept_file(partner, rows, actor)
     U->>DB: insert the import and its rows, pending
     A->>DB: insert the audit entry, commit
     I-->>C: 202 with the import

@@ -141,7 +141,9 @@ defmodule LoyaltyEngineApi.Imports.Controller do
   def create(conn, _params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, content, conn} <- read_file(conn),
-         {:ok, import} <- accept(conn, content) do
+         # Read before the audit trail opens its transaction.
+         {:ok, rows} <- Imports.read_file(content),
+         {:ok, import} <- accept(conn, rows) do
       Response.send_document(conn, 202, JSON.show(import))
     else
       error -> send_error(conn, error)
@@ -156,11 +158,11 @@ defmodule LoyaltyEngineApi.Imports.Controller do
     end
   end
 
-  defp accept(conn, content) do
+  defp accept(conn, rows) do
     AuditTrail.record_with(
       conn,
       :import_created,
-      fn -> Imports.accept_file(conn.assigns.partner_id, content, conn.assigns.actor) end,
+      fn -> Imports.accept_file(conn.assigns.partner_id, rows, conn.assigns.actor) end,
       &{{:import, &1.public_id}, %{total_rows: &1.total_rows}}
     )
   end
