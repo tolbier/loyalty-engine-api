@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Imports.ImportFile do
   @moduledoc """
   Reads a JSON Lines file of a partner's customers and operations (D68): one
   JSON object per line, the customers before the operations. Blank lines are
-  skipped, but count in the line numbers. A file is read whole or rejected.
+  skipped, but count in the line numbers. A file is read whole or rejected, a
+  line at a time, up to the first one that is not valid.
   """
 
   alias LoyaltyEngine.Imports.ImportRecord
@@ -27,6 +28,7 @@ defmodule LoyaltyEngine.Imports.ImportFile do
 
   @max_bytes 10_000_000
   @max_lines 50_000
+  @spaces ~c" \t\r\v\f"
   @byte_order_mark "﻿"
 
   @doc "The size of the largest file, in bytes."
@@ -40,34 +42,35 @@ defmodule LoyaltyEngine.Imports.ImportFile do
   @doc "The rows of the file, in order, or why it is rejected."
   @spec parse(binary()) :: {:ok, [row()]} | {:error, error()}
   def parse(content) when byte_size(content) > @max_bytes, do: {:error, :file_too_large}
+  def parse(content), do: content |> String.replace_prefix(@byte_order_mark, "") |> read(1, [], 0)
 
-  def parse(content) do
-    case numbered_lines(content) do
-      [] -> {:error, :empty_file}
-      lines when length(lines) > @max_lines -> {:error, :too_many_lines}
-      lines -> rows(lines)
+  # Reads the content from a line of the file on, after the rows before it,
+  # last first, and their count. It skips the spaces before a record, and so
+  # the blank lines, without splitting them.
+  defp read("", _number, [], 0), do: {:error, :empty_file}
+  defp read("", _number, rows, _count), do: {:ok, Enum.reverse(rows)}
+
+  defp read(<<?\n, rest::binary>>, number, rows, count),
+    do: read(rest, number + 1, rows, count)
+
+  defp read(<<space, rest::binary>>, number, rows, count) when space in @spaces,
+    do: read(rest, number, rows, count)
+
+  defp read(_content, _number, _rows, @max_lines), do: {:error, :too_many_lines}
+
+  defp read(content, number, rows, count) do
+    {line, rest} = next_line(content)
+
+    case next_record(line, rows) do
+      {:ok, record} -> read(rest, number + 1, [Map.put(record, :line, number) | rows], count + 1)
+      {:error, reason} -> {:error, {:invalid_line, number, reason}}
     end
   end
 
-  defp numbered_lines(content) do
-    content
-    |> String.replace_prefix(@byte_order_mark, "")
-    |> String.split("\n")
-    |> Enum.with_index(1)
-    |> Enum.reject(fn {line, _number} -> line =~ ~r/\A\s*\z/ end)
-  end
-
-  defp rows(lines) do
-    lines
-    |> Enum.reduce_while({:ok, []}, fn {line, number}, {:ok, rows} ->
-      case next_record(line, rows) do
-        {:ok, record} -> {:cont, {:ok, [Map.put(record, :line, number) | rows]}}
-        {:error, reason} -> {:halt, {:error, {:invalid_line, number, reason}}}
-      end
-    end)
-    |> case do
-      {:ok, rows} -> {:ok, Enum.reverse(rows)}
-      error -> error
+  defp next_line(content) do
+    case :binary.split(content, "\n") do
+      [line, rest] -> {line, rest}
+      [line] -> {line, ""}
     end
   end
 

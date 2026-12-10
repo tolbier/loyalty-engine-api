@@ -18,7 +18,12 @@ defmodule LoyaltyEngine.ImportsTest do
   @operation ~s({"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"PRM","amount":50,"externalReference":"order-7"})
 
   defp accept(lines) when is_list(lines), do: lines |> Enum.join("\n") |> accept()
-  defp accept(content), do: Imports.accept_file(@partner, content, @user)
+  defp accept(content), do: accept(content, @user)
+
+  defp accept(content, actor) do
+    with {:ok, rows} <- Imports.read_file(content),
+         do: Imports.accept_file(@partner, rows, actor)
+  end
 
   # The rows of a file that is accepted.
   defp rows(content) do
@@ -84,7 +89,7 @@ defmodule LoyaltyEngine.ImportsTest do
       {:ok, import}
     end)
 
-    assert {:ok, _import} = Imports.accept_file(@partner, @customer, {:api_key, key})
+    assert {:ok, _import} = accept(@customer, {:api_key, key})
   end
 
   test "[RM_10_2] reads Windows lines and a byte order mark, and skips blank lines, which count" do
@@ -163,5 +168,44 @@ defmodule LoyaltyEngine.ImportsTest do
       line = Jason.encode!(%{"record" => "customer", "customerReference" => "C-1", field => 1})
       assert line_error(line) == {:error, {:invalid_line, 2, {:invalid_field, field}}}
     end
+  end
+
+  # Reads the file in a process that is killed if its heap, which does not
+  # count the file itself, goes over 10 MB.
+  defp read_in_little_memory(content) do
+    test = self()
+    words = div(10_000_000, :erlang.system_info(:wordsize))
+
+    {pid, monitor} =
+      :erlang.spawn_opt(fn -> send(test, {self(), Imports.read_file(content)}) end, [
+        :monitor,
+        max_heap_size: %{size: words, kill: true, error_logger: false}
+      ])
+
+    receive do
+      {^pid, result} -> result
+      {:DOWN, ^monitor, _, _, reason} -> flunk("reading the file ended: #{inspect(reason)}")
+    end
+  end
+
+  test "[RM_10_10] reads millions of blank lines in little memory, and counts them" do
+    blank = String.duplicate("\n", 5_000_000) <> String.duplicate(" \r\n", 1_000_000)
+
+    assert read_in_little_memory(blank) == {:error, :empty_file}
+    assert {:ok, [%{line: 6_000_001}]} = read_in_little_memory(blank <> @customer)
+  end
+
+  test "[RM_10_10] stops reading at the first invalid line, before the lines over the limit" do
+    lines = String.duplicate("x\n", 5_000_000)
+
+    assert read_in_little_memory(lines) == {:error, {:invalid_line, 1, :invalid_json}}
+  end
+
+  test "[RM_10_10] accepts 50,000 lines, with blank ones besides" do
+    content = String.duplicate(@customer <> "\n\n", Imports.max_lines())
+
+    assert {:ok, rows} = Imports.read_file(content)
+    assert length(rows) == 50_000
+    assert Imports.read_file(content <> @customer) == {:error, :too_many_lines}
   end
 end

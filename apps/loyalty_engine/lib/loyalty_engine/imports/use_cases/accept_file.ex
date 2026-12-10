@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Imports.UseCases.AcceptFile do
   @moduledoc """
-  Use case that accepts a partner's file as an import, with a pending row per
-  line (D68). A file that is rejected stores nothing.
+  Use case that accepts a partner's file as an import, with its rows pending
+  (D68).
   """
 
   alias LoyaltyEngine.Imports.Import
@@ -10,14 +10,11 @@ defmodule LoyaltyEngine.Imports.UseCases.AcceptFile do
   alias LoyaltyEngine.Infrastructure.Config
 
   @doc "Stores the import through the `import_recorder` configured for `LoyaltyEngine.Imports`."
-  @spec call(Ecto.UUID.t(), binary(), Import.actor()) ::
-          {:ok, Import.t()} | {:error, ImportFile.error()}
-  def call(partner_id, content, actor) do
-    with {:ok, rows} <- ImportFile.parse(content) do
-      partner_id
-      |> Import.new(actor, length(rows))
-      |> import_recorder().insert_import(rows)
-    end
+  @spec call(Ecto.UUID.t(), [ImportFile.row()], Import.actor()) :: {:ok, Import.t()}
+  def call(partner_id, rows, actor) do
+    partner_id
+    |> Import.new(actor, length(rows))
+    |> import_recorder().insert_import(rows)
   end
 
   @spec import_recorder() :: ImportRecorder.t()

@@ -489,7 +489,7 @@ pace the database allows.
   failed one before the customer's next row runs, so a rejected redemption is
   not applied on a second try, and wait for an unavailable database instead of
   failing the row with `internal_error`. Amend D68.
-- [ ] **10.10** Bound the memory of reading a file: read it a line at a time,
+- [x] **10.10** Bound the memory of reading a file: read it a line at a time,
   stopping at the first invalid line or over the limit, and before the
   transaction of the audit log opens.
 - [ ] **10.11** Recover the rows of a pipeline process that dies alone, whose

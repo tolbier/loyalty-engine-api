@@ -41,7 +41,7 @@ a deployment loses nothing: what is not done is still written there as
 | --- | --- | --- |
 | Controller | `LoyaltyEngineApi.Imports.Controller` | Reads the request, whose body is the file in an upload, and answers |
 | Facade | `LoyaltyEngine.Imports` | The only entrance to the context |
-| Upload | `UseCases.AcceptFile` | Reads a file and stores it as an import |
+| Upload | `UseCases.AcceptFile` | Stores the rows of a file as an import |
 | File | `ImportFile`, `ImportRecord` | Know the lines of a file, and the fields of a line |
 | Pipeline | `Pipeline` | Configures Broadway: how many processes, and what each does |
 | Producer | `Pipeline.Producer` | Reads pending rows when the processors ask for them |
@@ -64,7 +64,7 @@ flowchart TB
     Facade --> ReviewImports
     ReviewImports --> History([ImportHistory port])
     Store -. implements .-> History
-    AcceptFile --> ImportFile --> ImportRecord
+    Facade --> ImportFile --> ImportRecord
     AcceptFile --> Recorder([ImportRecorder port])
     Pipeline --> Producer
     Producer --> Queue([RowQueue port])
@@ -199,11 +199,11 @@ sequenceDiagram
   participant DB as PostgreSQL
   P->>C: POST /api/v1/imports, with the file
   C->>C: read the body, up to 10 MB
+  C->>F: read_file(content)
+  F-->>C: 6 rows
   C->>T: record_with(import_created, accept the file)
   T->>DB: BEGIN
-  T->>A: accept_file(partner, content, actor)
-  A->>F: parse(content)
-  F-->>A: 6 rows
+  T->>A: accept_file(partner, rows, actor)
   A->>S: insert_import(import, rows)
   S->>DB: INSERT 1 import, processing
   S->>DB: INSERT 6 rows, pending, up to 5,000 at a time
@@ -248,25 +248,17 @@ sequenceDiagram
   autonumber
   actor P as Partner
   participant C as Imports.Controller
-  participant T as AuditTrail
-  participant A as AcceptFile
   participant F as ImportFile
-  participant DB as PostgreSQL
   P->>C: POST /api/v1/imports, with the file
-  C->>T: record_with(import_created, accept the file)
-  T->>DB: BEGIN
-  T->>A: accept_file(partner, content, actor)
-  A->>F: parse(content)
-  F-->>A: line 3 is not JSON
-  A-->>T: error
-  T->>DB: ROLLBACK
-  T-->>C: error
+  C->>F: read_file(content)
+  F-->>C: line 3 is not JSON
   C-->>P: 422 invalid_json, line 3
 ```
 
-It leaves no trace: no import, no rows, and no audit entry. The partner fixes
-the file and uploads it again. [The architecture](ARCHITECTURE.md#imports) has
-the list of the codes.
+`ImportFile` reads a line at a time, up to the first that is not valid, and the
+database does not take part. It leaves no trace: no import, no rows, and no
+audit entry. The partner fixes the file and uploads it again. [The
+architecture](ARCHITECTURE.md#imports) has the list of the codes.
 
 ## Step 2. The pipeline takes the rows
 
@@ -799,7 +791,7 @@ If it is killed before it ends, the rows it had are pending too.
 | An outage fails no row | Applying it and storing its outcome wait for the database |
 | A customer's rows are applied in order | Partition by partner and customer reference |
 | A bad row does not stop the others | Its outcome is `failed`, with a reason |
-| A large file does not fill the memory | The producer sends only what is demanded |
+| A large file does not fill the memory | It is read a line at a time, and the producer sends only what is demanded |
 | A partner touches only its own customers | The partner is the import's, never the file's |
 | The data of customers stays out of the logs | The row's fields are redacted when it is printed |
 
