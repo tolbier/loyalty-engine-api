@@ -422,8 +422,15 @@
                 "enum": [
                   "transaction.earned",
                   "transaction.redeemed",
-                  "transaction.reversed"
+                  "transaction.reversed",
+                  "import.completed"
                 ],
+                "type": "string"
+              },
+              "importId": {
+                "description": "The import notified; null unless `import.completed`",
+                "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "insertedAt": {
@@ -444,7 +451,9 @@
                 "type": "string"
               },
               "transactionId": {
+                "description": "The movement notified; null for `import.completed`",
                 "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "updatedAt": {
@@ -455,6 +464,7 @@
             "required": [
               "attempts",
               "eventType",
+              "importId",
               "insertedAt",
               "payload",
               "status",
@@ -2597,8 +2607,15 @@
                 "enum": [
                   "transaction.earned",
                   "transaction.redeemed",
-                  "transaction.reversed"
+                  "transaction.reversed",
+                  "import.completed"
                 ],
+                "type": "string"
+              },
+              "importId": {
+                "description": "The import notified; null unless `import.completed`",
+                "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "insertedAt": {
@@ -2614,7 +2631,9 @@
                 "type": "string"
               },
               "transactionId": {
+                "description": "The movement notified; null for `import.completed`",
                 "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "updatedAt": {
@@ -2624,6 +2643,7 @@
             },
             "required": [
               "eventType",
+              "importId",
               "insertedAt",
               "status",
               "transactionId",

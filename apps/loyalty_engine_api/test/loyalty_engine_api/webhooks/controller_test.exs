@@ -11,6 +11,8 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Imports
+  alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
@@ -21,6 +23,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   alias LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
   alias LoyaltyEngine.Webhooks.Event
 
@@ -38,7 +41,8 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
           WalletStore,
           LedgerStore,
           ProgramStore,
-          EndpointStore
+          EndpointStore,
+          ImportStore
         ],
         do: stub_with_adapter(adapter)
 
@@ -159,30 +163,6 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       %{first: first, second: second}
     end
 
-    test "[RM_8_3] lists the partner's events newest first, with an API key too",
-         %{token: token, second: second} do
-      key = api_key(token)
-
-      listed =
-        key
-        |> bearer()
-        |> get(~p"/api/v1/webhook-events?page[size]=1")
-        |> json_response(200, @media_type)
-
-      assert [%{"type" => "webhookEvents", "id" => "evt_" <> _, "attributes" => attributes}] =
-               listed["data"]
-
-      assert %{
-               "eventType" => "transaction.earned",
-               "status" => "pending",
-               "transactionId" => transaction_id
-             } = attributes
-
-      assert transaction_id == second.public_id
-      assert listed["meta"] == %{"total" => 2}
-      assert listed["links"]["next"] =~ "page[number]=2"
-    end
-
     test "[RM_8_3] shows an event with its payload and attempts", %{token: token, first: first} do
       event = Repo.one!(from(e in Event, where: e.transaction_id == ^first.public_id))
 
@@ -245,6 +225,55 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
                |> bearer()
                |> get(~p"/api/v1/webhook-events")
                |> json_response(200, @media_type)
+    end
+
+    test "[RM_10_6] lists the partner's events newest first, with an API key too",
+         %{token: token, second: second} do
+      key = api_key(token)
+
+      listed =
+        key
+        |> bearer()
+        |> get(~p"/api/v1/webhook-events?page[size]=1")
+        |> json_response(200, @media_type)
+
+      assert [%{"type" => "webhookEvents", "id" => "evt_" <> _, "attributes" => attributes}] =
+               listed["data"]
+
+      assert %{
+               "eventType" => "transaction.earned",
+               "status" => "pending",
+               "transactionId" => transaction_id,
+               "importId" => nil
+             } = attributes
+
+      assert transaction_id == second.public_id
+      assert listed["meta"] == %{"total" => 2}
+      assert listed["links"]["next"] =~ "page[number]=2"
+    end
+
+    test "[RM_10_6] shows the event of a completed import", %{token: token, partner: partner} do
+      %{user: user} = user_token!("importer@demo.example", partner_id: partner)
+      file = ~s({"record":"customer","customerReference":"C-1"})
+      {:ok, import} = Imports.accept_file(partner, file, {:user, user.public_id})
+      :ok = Webhooks.record_import(import)
+
+      assert %{"data" => [%{"attributes" => attributes, "id" => id} | _older]} =
+               token
+               |> bearer()
+               |> get(~p"/api/v1/webhook-events")
+               |> json_response(200, @media_type)
+
+      assert %{"eventType" => "import.completed", "transactionId" => nil} = attributes
+      assert attributes["importId"] == import.public_id
+
+      assert %{"data" => %{"attributes" => %{"payload" => payload}}} =
+               token
+               |> bearer()
+               |> get(~p"/api/v1/webhook-events/#{id}")
+               |> json_response(200, @media_type)
+
+      assert %{"type" => "import.completed", "data" => %{"totalRows" => 1}} = payload
     end
   end
 

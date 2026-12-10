@@ -8,6 +8,8 @@ defmodule LoyaltyEngine.WebhooksTest do
 
   alias LoyaltyEngine.Bridges.MovementWebhooks
   alias LoyaltyEngine.Bridges.PartnerWebhooks
+  alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
+  alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Infrastructure.Transaction
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
@@ -19,6 +21,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
   alias LoyaltyEngine.Partners.Partner
+  alias LoyaltyEngine.SqlConstraints
   alias LoyaltyEngine.Webhooks
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore
@@ -610,6 +613,59 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url, demo_failure_rate: 30})
       assert own.url == @url
       assert Webhooks.demo_failure_rate(own) == 0
+    end
+  end
+
+  describe "the end of an import" do
+    setup :with_endpoint
+
+    defp completed_import(partner) do
+      user =
+        SqlConstraints.insert_user!("importer#{System.unique_integer([:positive])}@x.example")
+
+      row = %{line: 1, record: :customer, customer_reference: "C-1", data: %{}}
+      {:ok, import} = ImportStore.insert_import(Import.new(partner, {:user, user}, 1), [row])
+      %{import | status: :completed, applied_rows: 1}
+    end
+
+    test "[RM_10_6] records one event with its totals and enqueues its delivery", ctx do
+      import = completed_import(ctx.partner)
+      assert :ok = Webhooks.record_import(import)
+      assert :ok = Webhooks.record_import(import)
+
+      assert [%Event{type: :"import.completed", status: :pending} = event] = events()
+      assert event.import_id == import.public_id
+      assert event.transaction_id == nil
+      assert_enqueued(worker: DeliveryWorker, args: %{event_id: event.id})
+      assert [_job] = all_enqueued(worker: DeliveryWorker)
+
+      assert Jason.decode!(event.payload) == %{
+               "id" => event.public_id,
+               "type" => "import.completed",
+               "timestamp" => DateTime.to_iso8601(import.updated_at),
+               "data" => %{
+                 "id" => import.public_id,
+                 "totalRows" => 1,
+                 "appliedRows" => 1,
+                 "failedRows" => 0,
+                 "insertedAt" => DateTime.to_iso8601(import.inserted_at)
+               }
+             }
+    end
+
+    test "[RM_10_6] records nothing for a disabled endpoint", %{partner: partner} do
+      {:ok, _endpoint} = Webhooks.put_endpoint(partner, %{url: @url, enabled: false})
+      assert :ok = Webhooks.record_import(completed_import(partner))
+      assert events() == []
+    end
+
+    test "[RM_10_6] the database rejects an event of the wrong kind", ctx do
+      :ok = Webhooks.record_import(completed_import(ctx.partner))
+
+      for change <- ["type = 'transaction.earned'", "import_id = NULL"] do
+        assert SqlConstraints.error_code("UPDATE webhook_events SET #{change}", []) ==
+                 :check_violation
+      end
     end
   end
 end

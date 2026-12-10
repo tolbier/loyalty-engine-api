@@ -186,7 +186,8 @@ curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY" \
   -H 'Content-Type: application/jsonl' --data-binary @operations.jsonl
 ```
 
-They then follow the import, and see which of its rows failed:
+They then follow the import, whose end sends an `import.completed` webhook, and
+see which of its rows failed:
 
 ```bash
 curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY"

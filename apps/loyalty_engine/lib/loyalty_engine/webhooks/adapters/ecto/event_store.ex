@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   @moduledoc """
   Ecto adapter of the webhook events and their attempts (D62). It records an
-  event with its Oban job in one transaction, which joins the movement's, so
+  event with its Oban job in one transaction, which joins the caller's, so
   the jobs table is the outbox. An attempt locks its event, so two jobs of
   one event number their attempts one after the other, and a `delivered`
   event stays delivered whichever ends first. It also lists a
@@ -27,8 +27,9 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore do
   def insert_event(%Event{} = event) do
     {:ok, :ok} =
       Transaction.run(fn ->
-        # A movement already notified keeps its event: nothing is inserted.
-        case Repo.insert!(event, on_conflict: :nothing, conflict_target: :transaction_id) do
+        # A movement or an import already notified keeps its event: nothing is
+        # inserted.
+        case Repo.insert!(event, on_conflict: :nothing) do
           %Event{id: nil} -> {:ok, :ok}
           %Event{id: id} -> {:ok, enqueue(id)}
         end

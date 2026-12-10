@@ -13,10 +13,9 @@ defmodule LoyaltyEngine.Imports.Pipeline do
 
   alias Broadway.Message
   alias LoyaltyEngine.Imports.Pipeline.Producer
-  alias LoyaltyEngine.Imports.Ports.RowQueue
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyRow
-  alias LoyaltyEngine.Infrastructure.Config
+  alias LoyaltyEngine.Imports.UseCases.SettleRows
 
   @typedoc """
   In milliseconds: how long the producer waits to look for rows again when
@@ -54,10 +53,7 @@ defmodule LoyaltyEngine.Imports.Pipeline do
   @impl true
   @spec handle_batch(atom(), [Message.t()], Broadway.BatchInfo.t(), term()) :: [Message.t()]
   def handle_batch(:default, messages, _batch_info, _context) do
-    :ok = messages |> Enum.map(& &1.data) |> row_queue().settle()
+    :ok = messages |> Enum.map(& &1.data) |> SettleRows.call()
     messages
   end
-
-  @spec row_queue() :: RowQueue.t()
-  defp row_queue, do: Config.fetch!(LoyaltyEngine.Imports, :row_queue)
 end

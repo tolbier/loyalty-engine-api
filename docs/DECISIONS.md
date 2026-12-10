@@ -2856,7 +2856,8 @@ that rolls back, and a partner that is down must receive it later.
 - **Events.** Each movement notifies its partner with one event of a type
   per kind: `transaction.earned`, `transaction.redeemed`, and
   `transaction.reversed`. Other changes, such as enrolments, do not notify
-  yet; a new type can be added without changing these.
+  yet; a new type can be added without changing these. D68 adds
+  `import.completed` in step 10.6.
 - **Payload.** A JSON body with the event's public id (`evt_…`), its `type`,
   its `timestamp`, and `data`: the transaction as `GET
   /api/v1/transactions/:id` renders its attributes, with its public id, its
@@ -3262,7 +3263,12 @@ stopped.
   audit log records the upload, not its rows.
 - **One webhook.** The movements of an import notify no webhook, and
   `import.completed` notifies its end with its totals: 50,000 deliveries would
-  flood the partner.
+  flood the partner. Its `data` has the import's `id`, `totalRows`,
+  `appliedRows`, `failedRows`, and `insertedAt`, and its `timestamp` is when it
+  ended. It names no row: the partner reads the failed ones from the API. It is
+  recorded in the transaction that completes the import, so an import whose end
+  cannot be notified does not end, and its last rows are tried again (step
+  10.6).
 
 **Reason.** Broadway provides demand, ordered partitions, batches, and an
 orderly shutdown, and a producer over a table needs little code. Oban, which

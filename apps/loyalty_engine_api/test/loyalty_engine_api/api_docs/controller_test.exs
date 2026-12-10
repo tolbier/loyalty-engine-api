@@ -76,13 +76,18 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       refute Enum.any?(schemas, &(&1 =~ ~r/AuditEntry|Reconciliation|ApiKey|Token|Session/))
     end
 
-    test "[RM_8_6] describes the webhooks a partner receives, and a guide to them", %{
+    test "[RM_10_6] describes the webhooks a partner receives, and a guide to them", %{
       document: document
     } do
       assert document["openapi"] == "3.1.0"
 
       assert Map.keys(document["webhooks"]) ==
-               ["transaction.earned", "transaction.redeemed", "transaction.reversed"]
+               [
+                 "import.completed",
+                 "transaction.earned",
+                 "transaction.redeemed",
+                 "transaction.reversed"
+               ]
 
       delivery = document["webhooks"]["transaction.earned"]["post"]
       headers = for parameter <- delivery["parameters"], do: parameter["name"]
@@ -92,6 +97,11 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       assert body["properties"]["type"]["enum"] == ["transaction.earned"]
       assert Map.has_key?(body["properties"]["data"]["properties"], "entries")
       assert Map.has_key?(delivery["responses"], "2XX")
+
+      ended = document["webhooks"]["import.completed"]["post"]
+      body = ended["requestBody"]["content"]["application/json"]["schema"]
+      assert body["properties"]["type"]["enum"] == ["import.completed"]
+      assert Map.has_key?(body["properties"]["data"]["properties"], "failedRows")
 
       guide = document["info"]["description"]
 

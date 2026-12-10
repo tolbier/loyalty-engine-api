@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.Bridges do
   use Boundary,
     deps: [
       LoyaltyEngine.Identity,
+      LoyaltyEngine.Imports,
       LoyaltyEngine.Ledger,
       LoyaltyEngine.Members,
       LoyaltyEngine.Partners,

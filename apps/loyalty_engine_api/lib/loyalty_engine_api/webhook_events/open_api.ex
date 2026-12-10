@@ -18,10 +18,26 @@ defmodule LoyaltyEngineApi.WebhookEvents.OpenApi do
             %{
               eventType: %Schema{
                 type: :string,
-                enum: ["transaction.earned", "transaction.redeemed", "transaction.reversed"]
+                enum: [
+                  "transaction.earned",
+                  "transaction.redeemed",
+                  "transaction.reversed",
+                  "import.completed"
+                ]
               },
               status: %Schema{type: :string, enum: ["pending", "delivered", "failed"]},
-              transactionId: %Schema{type: :string, format: :uuid},
+              transactionId: %Schema{
+                type: :string,
+                format: :uuid,
+                nullable: true,
+                description: "The movement notified; null for `import.completed`"
+              },
+              importId: %Schema{
+                type: :string,
+                format: :uuid,
+                nullable: true,
+                description: "The import notified; null unless `import.completed`"
+              },
               insertedAt: timestamp,
               updatedAt: timestamp
             },

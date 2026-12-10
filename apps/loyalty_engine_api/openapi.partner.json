@@ -278,8 +278,15 @@
                 "enum": [
                   "transaction.earned",
                   "transaction.redeemed",
-                  "transaction.reversed"
+                  "transaction.reversed",
+                  "import.completed"
                 ],
+                "type": "string"
+              },
+              "importId": {
+                "description": "The import notified; null unless `import.completed`",
+                "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "insertedAt": {
@@ -300,7 +307,9 @@
                 "type": "string"
               },
               "transactionId": {
+                "description": "The movement notified; null for `import.completed`",
                 "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "updatedAt": {
@@ -311,6 +320,7 @@
             "required": [
               "attempts",
               "eventType",
+              "importId",
               "insertedAt",
               "payload",
               "status",
@@ -1328,8 +1338,15 @@
                 "enum": [
                   "transaction.earned",
                   "transaction.redeemed",
-                  "transaction.reversed"
+                  "transaction.reversed",
+                  "import.completed"
                 ],
+                "type": "string"
+              },
+              "importId": {
+                "description": "The import notified; null unless `import.completed`",
+                "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "insertedAt": {
@@ -1345,7 +1362,9 @@
                 "type": "string"
               },
               "transactionId": {
+                "description": "The movement notified; null for `import.completed`",
                 "format": "uuid",
+                "nullable": true,
                 "type": "string"
               },
               "updatedAt": {
@@ -1355,6 +1374,7 @@
             },
             "required": [
               "eventType",
+              "importId",
               "insertedAt",
               "status",
               "transactionId",
@@ -1916,7 +1936,7 @@
     }
   },
   "info": {
-    "description": "The API of a partner's systems: enrol members, earn, redeem, and reverse\npoints in their wallets, and read their transactions, as a JSON:API\n(`application/vnd.api+json`). Every request sends the partner's API key,\ncreated in the partner panel, as `Authorization: Bearer <key>`. Actions\nthat move points require an `Idempotency-Key` header, and a retry with the\nsame key and request returns the same transaction.\n\nAn error answers with a JSON:API `errors` array. Decide on each error's\n`status`, `code`, and `source.pointer`, which are stable; its `title` and\n`detail` are text for developers and may change.\n\n## Webhooks\n\nEvery earn, redemption, and reversal of the partner's members is sent to\nthe partner's webhook endpoint as an event, `transaction.earned`,\n`transaction.redeemed`, or `transaction.reversed`: a `POST` with a JSON\nbody, described under *Webhooks*, signed as\n[Standard Webhooks](https://www.standardwebhooks.com/) defines.\n\n### Verifying a delivery\n\nEach delivery carries `webhook-id`, the event's id; `webhook-timestamp`,\nwhen it was sent, in Unix seconds; and `webhook-signature`, `v1,` and the\nBase64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>` with the\nsecret's bytes, the Base64 after its `whsec_` prefix. Verify it on the raw\nbody, before parsing it, with a Standard Webhooks library, which most\nlanguages have:\n\n```js\nimport { Webhook } from \"standardwebhooks\";\n\nconst payload = new Webhook(secret).verify(rawBody, headers);\n```\n\nReject a timestamp more than 5 minutes from your clock, which bounds\nreplays, and compare signatures in constant time; the libraries do both.\n\n### Answering\n\nAnswer any `2xx` within 10 seconds to accept the event; any other status,\na timeout, or a connection error fails the attempt. Accept it quickly and\ndo slow work afterwards.\n\n### Retries\n\nA failed attempt is retried 5 seconds, 5 minutes, 30 minutes, 2 hours,\n5 hours, and 10 hours twice later, 8 attempts in about 28 hours, so an\noutage of a day loses nothing. After the last one the event is `failed`.\n`GET /api/v1/webhook-events` lists the events with their status,\n`GET /api/v1/webhook-events/{id}` shows each attempt with its answer or\nerror, and `POST /api/v1/webhook-events/{id}/redelivery` sends a failed\nevent again, under the same id.\n\n### Duplicates and order\n\nDelivery is at least once: an event may arrive twice, with the same\n`webhook-id`, so drop an id already processed. Events may arrive out of\norder; each one's `timestamp` and its transaction's `insertedAt` tell when\nit happened.\n\n### The endpoint and its secret\n\nA partner sets its endpoint, an `https` URL, in the partner panel, which\nshows its `whsec_` secret once; rotating the secret there shows the new\none. Until a partner sets its own URL, its events go to the demo receiver,\nwhich verifies and lists them, so the platform can be tried with no server\nof the partner's. The partner panel can make it fail a percentage of the\ndeliveries at random, to watch the retries.\n",
+    "description": "The API of a partner's systems: enrol members, earn, redeem, and reverse\npoints in their wallets, and read their transactions, as a JSON:API\n(`application/vnd.api+json`). Every request sends the partner's API key,\ncreated in the partner panel, as `Authorization: Bearer <key>`. Actions\nthat move points require an `Idempotency-Key` header, and a retry with the\nsame key and request returns the same transaction.\n\nAn error answers with a JSON:API `errors` array. Decide on each error's\n`status`, `code`, and `source.pointer`, which are stable; its `title` and\n`detail` are text for developers and may change.\n\n## Webhooks\n\nEvery earn, redemption, and reversal of the partner's members is sent to\nthe partner's webhook endpoint as an event, `transaction.earned`,\n`transaction.redeemed`, or `transaction.reversed`: a `POST` with a JSON\nbody, described under *Webhooks*, signed as\n[Standard Webhooks](https://www.standardwebhooks.com/) defines. The\noperations of an import send none: when it ends, with every row applied or\nfailed, one `import.completed` event has its totals, and\n`GET /api/v1/imports/{import_id}/rows` what each row did.\n\n### Verifying a delivery\n\nEach delivery carries `webhook-id`, the event's id; `webhook-timestamp`,\nwhen it was sent, in Unix seconds; and `webhook-signature`, `v1,` and the\nBase64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>` with the\nsecret's bytes, the Base64 after its `whsec_` prefix. Verify it on the raw\nbody, before parsing it, with a Standard Webhooks library, which most\nlanguages have:\n\n```js\nimport { Webhook } from \"standardwebhooks\";\n\nconst payload = new Webhook(secret).verify(rawBody, headers);\n```\n\nReject a timestamp more than 5 minutes from your clock, which bounds\nreplays, and compare signatures in constant time; the libraries do both.\n\n### Answering\n\nAnswer any `2xx` within 10 seconds to accept the event; any other status,\na timeout, or a connection error fails the attempt. Accept it quickly and\ndo slow work afterwards.\n\n### Retries\n\nA failed attempt is retried 5 seconds, 5 minutes, 30 minutes, 2 hours,\n5 hours, and 10 hours twice later, 8 attempts in about 28 hours, so an\noutage of a day loses nothing. After the last one the event is `failed`.\n`GET /api/v1/webhook-events` lists the events with their status,\n`GET /api/v1/webhook-events/{id}` shows each attempt with its answer or\nerror, and `POST /api/v1/webhook-events/{id}/redelivery` sends a failed\nevent again, under the same id.\n\n### Duplicates and order\n\nDelivery is at least once: an event may arrive twice, with the same\n`webhook-id`, so drop an id already processed. Events may arrive out of\norder; each one's `timestamp` tells when it happened.\n\n### The endpoint and its secret\n\nA partner sets its endpoint, an `https` URL, in the partner panel, which\nshows its `whsec_` secret once; rotating the secret there shows the new\none. Until a partner sets its own URL, its events go to the demo receiver,\nwhich verifies and lists them, so the platform can be tried with no server\nof the partner's. The partner panel can make it fail a percentage of the\ndeliveries at random, to watch the retries.\n",
     "title": "Loyalty Engine Partner API",
     "version": "0.1.0"
   },
@@ -4145,6 +4165,118 @@
   "servers": [],
   "tags": [],
   "webhooks": {
+    "import.completed": {
+      "post": {
+        "description": "Sent to the partner's endpoint when it is recorded, signed; see the guide on verifying and answering.",
+        "parameters": [
+          {
+            "description": "The event's id, the same in every attempt: drop one already processed",
+            "in": "header",
+            "name": "webhook-id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When the attempt was sent, in Unix seconds",
+            "in": "header",
+            "name": "webhook-timestamp",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`v1,` and the Base64 HMAC-SHA256 of id.timestamp.body",
+            "in": "header",
+            "name": "webhook-signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "description": "The import, as `GET /api/v1/imports/{id}` renders it",
+                    "properties": {
+                      "appliedRows": {
+                        "description": "The rows applied",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "failedRows": {
+                        "description": "The rows that failed",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "insertedAt": {
+                        "description": "When the file was uploaded",
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "totalRows": {
+                        "description": "The file's customers and operations",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "totalRows",
+                      "appliedRows",
+                      "failedRows",
+                      "insertedAt"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "description": "The event's id, `evt_…`, as `webhook-id`",
+                    "type": "string"
+                  },
+                  "timestamp": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "import.completed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "timestamp",
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "2XX": {
+            "description": "The event is accepted"
+          },
+          "default": {
+            "description": "The attempt failed and is retried"
+          }
+        },
+        "summary": "The end of an import"
+      }
+    },
     "transaction.earned": {
       "post": {
         "description": "Sent to the partner's endpoint when it is recorded, signed; see the guide on verifying and answering.",

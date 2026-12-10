@@ -86,3 +86,30 @@ GET {{baseUrl}}/api/v1/imports/00000000-0000-4000-8000-00000000ffff/rows
 Authorization: Bearer {{apiKey}}
 
 ?? status == 404
+
+### List the event of the import's end
+# Expected: 200 with the import's event, recorded when its row failed, among
+# the newest ones.
+# @sleep 3000
+GET {{baseUrl}}/api/v1/webhook-events?page[size]=5
+Authorization: Bearer {{apiKey}}
+
+{{
+  const { data } = response.parsedBody;
+  exports.importEvent = data.find((event) => event.attributes.importId === upload.data.id);
+}}
+
+?? status == 200
+
+### Show the event with its payload
+# Expected: 200 with the import, no transaction, and the totals of the import.
+GET {{baseUrl}}/api/v1/webhook-events/{{importEvent.id}}
+Authorization: Bearer {{apiKey}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.eventType == import.completed
+?? js response.parsedBody.data.attributes.importId == {{upload.data.id}}
+?? js response.parsedBody.data.attributes.transactionId == null
+?? js response.parsedBody.data.attributes.payload.data.totalRows == 1
+?? js response.parsedBody.data.attributes.payload.data.appliedRows == 0
+?? js response.parsedBody.data.attributes.payload.data.failedRows == 1

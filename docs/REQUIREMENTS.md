@@ -478,7 +478,7 @@ pace the database allows.
   `GET /api/v1/imports/:id/rows`, of any status or of one, a page at a time:
   each with its line, customer, and data, the reason when it failed, and the
   transaction of an applied operation.
-- [ ] **10.6** Send one `import.completed` webhook when an import ends, with its
+- [x] **10.6** Send one `import.completed` webhook when an import ends, with its
   totals, instead of one webhook per operation.
 - [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and
   check that it ends without losing or duplicating an operation, and that the

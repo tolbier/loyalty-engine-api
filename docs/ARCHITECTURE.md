@@ -122,10 +122,11 @@ Each boundary exports its root module. The domain also exports the `Health`,
 facades, so the API may use them, but not internal modules such as `Repo`,
 ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
 `Partners`, `Audit`, `Webhooks`, `Imports`, `Bridges`, `Health`, and
-`Infrastructure` are boundaries too: `Webhooks` depends on `Ledger`, `Members`,
-and `Infrastructure`; `Bridges` on `Ledger` and `Webhooks`, whose facades it
-bridges, and nothing depends on it but the configuration, so `Ledger` does not
-depend on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
+`Infrastructure` are boundaries too: `Webhooks` depends on `Imports`, `Ledger`,
+`Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
+`Members`, `Partners`, and `Webhooks`, whose facades it bridges, and nothing
+depends on it but the configuration, so neither `Ledger` nor `Imports` depends
+on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
 `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
 onboard a partner (D51), `Imports` on `Members`, `Ledger`, and `Infrastructure`,
 `Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Identity`
@@ -133,7 +134,8 @@ exports its `User` and `UserToken` entities, `Ledger` its `Program`, `Wallet`,
 `Transaction`, `Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its
 `Endpoint`, `Event`, `Attempt`, and `Signature`, `Members` its `Member` and
 `Enrolment`, `Partners` its `Partner`, `Audit` its `Entry`, `Imports` its
-`Import` and `Pipeline`, and `Infrastructure` exports `Repo`, `Config`,
+`Import`, `Pipeline`, and its `Ports.CompletionNotifier`, and `Infrastructure`
+exports `Repo`, `Config`,
 `Mailer`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`. The domain
 boundary checks the API application explicitly, so a domain reference to an API
 module is a `Boundary` violation. Violations are compiler warnings, which fail
@@ -205,7 +207,7 @@ from the code, as decided in
   finds them, without the operators' `X-Partner-Id` header nor the session's
   `X-CSRF-Token`, authenticated by the API key alone, and with only the
   schemas they refer to. It is OpenAPI 3.1, the first version with
-  `webhooks`: it adds the three events a partner receives, with their
+  `webhooks`: it adds the four events a partner receives, with their
   signature headers and payload, and its description is the partner's guide
   to them. `GET /api/openapi` renders it, through its own pipeline, and
   `GET /api/docs`, outside the pipelines, serves the Scalar page that loads
@@ -800,19 +802,22 @@ apps/loyalty_engine/lib/loyalty_engine/
     ports/                    # entry_recorder for RecordAction,
                               # entry_catalog for ListEntries
     adapters/ecto/            # EntryStore, implements both ports
-  webhooks.ex                 # facade: record_movement/2, the
+  webhooks.ex                 # facade: record_movement/2,
+                              # record_import/1 (D68), the
                               # endpoint's fetch, put, and
                               # rotate_secret, and the events'
                               # list, fetch, and redeliver (D62)
   webhooks/
     endpoint.ex               # a partner's endpoint, its secret encrypted
-    event.ex                  # one movement's notification, its payload
+    event.ex                  # the notification of a movement or of the
+                              # end of an import, its payload
     attempt.ex                # one delivery attempt, append-only
-    payload.ex                # the JSON body of a movement's event
+    payload.ex                # the JSON body of an event
     signature.ex              # Standard Webhooks headers, HMAC-SHA256,
                               # and the partner's verification
     use_cases/                # manage_endpoint.ex, review_events.ex,
-                              # record_movement.ex, deliver_event.ex
+                              # record_movement.ex, record_import.ex,
+                              # record_event.ex, deliver_event.ex
     ports/                    # endpoint_registrar, event_history,
                               # event_recorder, delivery_log,
                               # webhook_sender
@@ -833,12 +838,15 @@ apps/loyalty_engine/lib/loyalty_engine/
     pipeline/producer.ex      # reads the pending rows on demand
     use_cases/                # accept_file.ex, apply_row.ex,
                               # apply_customer.ex, apply_operation.ex,
-                              # review_imports.ex
-    ports/                    # import_recorder, row_queue, import_history
+                              # settle_rows.ex, review_imports.ex
+    ports/                    # import_recorder, row_queue, import_history,
+                              # completion_notifier
     adapters/ecto/            # ImportStore: import_recorder, row_queue,
                               # import_history
   bridges.ex                  # boundary of the bridges between contexts
   bridges/
+    import_webhooks.ex        # the imports' completion_notifier, through
+                              # Webhooks.record_import/1 (D68)
     movement_webhooks.ex      # the ledger's movement_notifier, through
                               # Webhooks.record_movement/2 (D62)
   infrastructure/encrypted_binary.ex # Ecto type encrypted with
@@ -1327,6 +1335,13 @@ and a rolled-back one has neither. The unique index on the event's
 transaction makes a retried request, which returns its stored transaction,
 insert nothing and enqueue nothing.
 
+Since step 10.6 the end of an import notifies too, with `import.completed`, and
+its operations do not (D68). `Bridges.ImportWebhooks` implements the imports'
+`CompletionNotifier` port with `Webhooks.record_import/1`, whose payload has the
+import's totals. Both use cases record through `RecordEvent`, which asks for the
+endpoint. An event refers to its transaction or to its import, and a unique
+index on each keeps one event of either.
+
 ```mermaid
 sequenceDiagram
   participant U as EarnPoints
@@ -1443,20 +1458,21 @@ Since step 8.3 the API manages them (D62):
 | `POST /api/v1/webhook-events/:id/redelivery` | `redeliverWebhookEvent` | The partner's API key too | `202`, the event `pending` again, or `409` `not_failed` |
 
 The endpoint's routes run `partner_users_scoped`, so an API key gets `403`
-`api_key_not_allowed`: a key that leaked must not send the partner's events
-to another URL. The controller then asks `Identity.manages_partner?/2`, as
-the API keys' use case does, so a user of no partner gets `403`
-`partner_user_required`. The events' routes run `partner_scoped`, so a
-partner's systems list them, see why a delivery failed, and redeliver it.
-The resource `webhookEndpoints` has the partner's id, since a partner has
-one, and `webhookEvents` the event's `evt_…` id, with its type as
-`eventType`, since JSON:API reserves `type`. Another partner's event answers
-`404`. A redelivery sets the failed event back to `pending` and inserts its
-new Oban job in one transaction, after locking the event, so two requests
-enqueue one job. Each change records its action in the audit log each time,
-with the subject `{type, :each_time}`, whose id `Audit` makes since step
-8.16: a partner changes its one endpoint, and may redeliver an event, more
-than once, and the log records an action once per subject.
+`api_key_not_allowed`: a key that leaked must not send the partner's events to
+another URL. The controller then asks `Identity.manages_partner?/2`, as the API
+keys' use case does, so a user of no partner gets `403` `partner_user_required`.
+The events' routes run `partner_scoped`, so a partner's systems list them, see
+why a delivery failed, and redeliver it. Each event has the `transactionId` or
+the `importId` of what it notifies, and the other is null. The resource
+`webhookEndpoints` has the partner's id, since a partner has one, and
+`webhookEvents` the event's `evt_…` id, with its type as `eventType`, since
+JSON:API reserves `type`. Another partner's event answers `404`. A redelivery
+sets the failed event back to `pending` and inserts its new Oban job in one
+transaction, after locking the event, so two requests enqueue one job. Each
+change records its action in the audit log each time, with the subject `{type,
+:each_time}`, whose id `Audit` makes since step 8.16: a partner changes its one
+endpoint, and may redeliver an event, more than once, and the log records an
+action once per subject.
 
 ### Imports
 
@@ -1530,7 +1546,8 @@ flowchart LR
   Producer --> P4[processor 4]
   P1 & P2 & P3 & P4 -->|ApplyRow| Facades[Members and Ledger facades]
   P1 & P2 & P3 & P4 -->|outcomes| Batcher[batcher, up to 100 or 500 ms]
-  Batcher -->|settle in one transaction| DB
+  Batcher -->|SettleRows, in one transaction| DB
+  Batcher -->|the imports it ends| Notifier[CompletionNotifier port]
   Batcher -. acknowledges .-> Producer
 ```
 
@@ -1543,10 +1560,12 @@ flowchart LR
 - A processor calls the `ApplyRow` use case, which tries an unexpected error
   three times in place, and then fails the row with `internal_error`. One
   processor takes all the rows of a customer, in their order.
-- The batcher stores the outcomes, and completes the imports left without
-  pending rows, in one transaction. If it cannot, the rows are acknowledged all
-  the same and stay pending, so the producer reads them again, and applying
-  them twice changes nothing.
+- The batcher calls the `SettleRows` use case, which, in one transaction, stores
+  the outcomes, completes the imports left without pending rows, and notifies
+  each through the `CompletionNotifier` port, which records its
+  `import.completed` webhook event since step 10.6. If it cannot, the rows are
+  acknowledged all the same and stay pending, so the producer reads them again,
+  and applying them twice changes nothing.
 
 `ApplyCustomer` looks for the customer reference among the partner's
 enrolments with `Members.fetch_member_by_reference/2`. It enrols an unknown one
@@ -1855,7 +1874,7 @@ its operation declares for that status (D40).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The import pipeline from pending rows to outcomes, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

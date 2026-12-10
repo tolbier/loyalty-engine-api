@@ -97,7 +97,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       import = insert!([customer(1), customer(2), customer(3)])
       [first, second, third] = pending(10, [])
 
-      assert :ok = ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
+      assert {:ok, _completed} =
+               ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
 
       assert [%Row{id: id}] = pending(10, [])
       assert id == third.id
@@ -115,8 +116,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       insert!([customer(1)])
       [row] = pending(1, [])
 
-      :ok = ImportStore.settle([{row, :applied}])
-      :ok = ImportStore.settle([{row, {:failed, "internal_error"}}])
+      {:ok, _completed} = ImportStore.settle([{row, :applied}])
+      {:ok, _completed} = ImportStore.settle([{row, {:failed, "internal_error"}}])
 
       assert %Row{status: :applied, reason: nil} = Repo.get!(Row, row.id)
     end
@@ -136,7 +137,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert [%Row{id: id}] = pending(10, [customer.id])
       assert id == other.id
 
-      :ok = ImportStore.settle([{customer, {:failed, "email_required"}}])
+      {:ok, _completed} = ImportStore.settle([{customer, {:failed, "email_required"}}])
       assert [%Row{line: 2, record: :operation}, %Row{line: 1}] = pending(10, [])
     end
 
@@ -151,7 +152,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
         ])
 
       transaction_id = Ecto.UUID.load!(transaction_id)
-      :ok = ImportStore.settle([{row, {:applied, transaction_id}}])
+      {:ok, _completed} = ImportStore.settle([{row, {:applied, transaction_id}}])
 
       assert %Row{status: :applied, transaction_id: ^transaction_id} = Repo.get!(Row, row.id)
     end
@@ -171,10 +172,10 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     other = insert!([customer(1)])
     [first, second, _other] = pending(10, [])
 
-    :ok = ImportStore.settle([{first, :applied}])
+    {:ok, _completed} = ImportStore.settle([{first, :applied}])
     assert Repo.get!(Import, import.id).status == :processing
 
-    :ok = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
+    {:ok, _completed} = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
     assert %Import{status: :completed, updated_at: updated_at} = Repo.get!(Import, import.id)
     assert DateTime.after?(updated_at, import.updated_at)
     assert Repo.get!(Import, other.id).status == :processing
@@ -187,7 +188,9 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       old = insert!([customer(1), customer(2), customer(3)])
       new = insert!([customer(1)])
       [first, second | _rest] = pending(10, [])
-      :ok = ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
+
+      {:ok, _completed} =
+        ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
 
       assert %{entries: [%Import{applied_rows: 0, failed_rows: 0} = listed], total: 2} =
                ImportStore.list_imports(@partner, page(1, 1))
@@ -204,7 +207,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     test "[RM_10_5] has an import of its own with its progress, and not another's" do
       %Import{id: id, public_id: public_id} = insert!([customer(1), customer(2)])
       [row, _other] = pending(10, [])
-      :ok = ImportStore.settle([{row, :applied}])
+      {:ok, _completed} = ImportStore.settle([{row, :applied}])
 
       assert {:ok, %Import{id: ^id, applied_rows: 1, failed_rows: 0}} =
                ImportStore.fetch_import(@partner, public_id)
@@ -217,7 +220,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       import = insert!([customer(1), customer(2), row(3)])
       insert!([customer(1)])
       [_first, second | _rest] = pending(10, [])
-      :ok = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
+      {:ok, _completed} = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
 
       assert %{entries: [%Row{line: 1}, %Row{line: 2}], total: 3} =
                ImportStore.list_rows(import, %{}, page(1, 2))
@@ -231,5 +234,20 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert %{entries: [], total: 0} =
                ImportStore.list_rows(import, %{status: :applied}, page(1, 9))
     end
+  end
+
+  test "[RM_10_6] settling the last rows of an import returns it once, with its totals" do
+    import = insert!([customer(1), customer(2), customer(3)])
+    insert!([customer(1)])
+    [first, second, third, _other] = pending(10, [])
+
+    assert ImportStore.settle([{first, :applied}]) == {:ok, []}
+
+    last = [{second, {:failed, "email_mismatch"}}, {third, :applied}]
+    assert {:ok, [%Import{status: :completed} = completed]} = ImportStore.settle(last)
+
+    assert completed.id == import.id
+    assert %Import{total_rows: 3, applied_rows: 2, failed_rows: 1} = completed
+    assert ImportStore.settle(last) == {:ok, []}
   end
 end

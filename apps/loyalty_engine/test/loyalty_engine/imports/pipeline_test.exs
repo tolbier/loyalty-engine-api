@@ -8,7 +8,9 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import Mox
 
+  alias LoyaltyEngine.Bridges.ImportWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
+  alias LoyaltyEngine.Imports.CompletionNotifierMock
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Pipeline
   alias LoyaltyEngine.Imports.Row
@@ -21,6 +23,9 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
   alias LoyaltyEngine.SqlConstraints
+  alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
+  alias LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore
+  alias LoyaltyEngine.Webhooks.Event
 
   setup :set_mox_global
 
@@ -29,6 +34,8 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   setup do
     for adapter <- [ImportStore, MemberStore, WalletStore, LedgerStore, PartnerStore],
         do: stub_with_adapter(adapter)
+
+    stub(CompletionNotifierMock, :notify, fn %Import{} -> :ok end)
 
     %{partner: Partners.demo_partner_id()}
   end
@@ -239,5 +246,56 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
 
     assert balance(partner, "C-1") == [70]
     assert SqlConstraints.count("transactions") == 2
+  end
+
+  test "[RM_10_6] an import records one event, when it ends, and none of its operations", %{
+    partner: partner
+  } do
+    for adapter <- [ImportWebhooks, EndpointStore, EventStore], do: stub_with_adapter(adapter)
+
+    import =
+      import!(partner, [
+        customer(1, "C-1", "ada@example.com"),
+        operation(2, "C-1", "op-1", "earn", 100),
+        operation(3, "C-1", "op-2", "redeem", 101)
+      ])
+
+    with_pipeline(fn ->
+      assert_outcomes(import, [
+        {:applied, nil},
+        {:applied, nil},
+        {:failed, "insufficient_balance"}
+      ])
+    end)
+
+    assert [%Event{type: :"import.completed"} = event] = Repo.all(Event)
+    assert event.import_id == import.public_id
+
+    assert %{"data" => %{"totalRows" => 3, "appliedRows" => 2, "failedRows" => 1}} =
+             Jason.decode!(event.payload)
+  end
+
+  test "[RM_10_6] an import whose end is not notified does not end, and is tried again", %{
+    partner: partner
+  } do
+    import = import!(partner, [customer(1, "C-1", "ada@example.com")])
+    test = self()
+
+    CompletionNotifierMock
+    |> expect(:notify, fn _import ->
+      send(test, :not_notified)
+      raise "no endpoint"
+    end)
+    |> expect(:notify, fn _import -> :ok end)
+
+    log =
+      capture_log(fn ->
+        with_pipeline(fn -> assert_outcomes(import, [{:applied, nil}]) end)
+      end)
+
+    assert_received :not_notified
+    assert log =~ "no endpoint"
+    verify!(CompletionNotifierMock)
+    assert Repo.get!(Import, import.id).status == :completed
   end
 end
