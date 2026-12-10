@@ -16,11 +16,11 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints do
   @type error :: {:invalid, MovementRequest.errors()} | PointsMover.redeem_error()
 
   @doc "Redeems through the `points_mover` configured for `LoyaltyEngine.Ledger`."
-  @spec call(Ecto.UUID.t(), term(), RequestFields.actor()) ::
+  @spec call(Ecto.UUID.t(), term(), RequestFields.actor(), NotifiedMovement.opts()) ::
           {:ok, Transaction.t()} | {:error, error()}
-  def call(partner_id, attrs, actor \\ nil) do
+  def call(partner_id, attrs, actor \\ nil, opts \\ []) do
     with {:ok, request} <- RequestFields.put_actor(MovementRequest.parse(:redeem, attrs), actor) do
-      NotifiedMovement.run(partner_id, fn -> points_mover().redeem(partner_id, request) end)
+      NotifiedMovement.run(partner_id, fn -> points_mover().redeem(partner_id, request) end, opts)
     end
   end
 

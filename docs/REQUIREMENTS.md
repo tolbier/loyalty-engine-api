@@ -467,7 +467,7 @@ pace the database allows.
   without sending a notice, and update only the name of a known one, failing
   the row with `email_mismatch` when its email differs. A failed row does not
   stop the others.
-- [ ] **10.4** Apply the operations through the Ledger, once all the customers
+- [x] **10.4** Apply the operations through the Ledger, once all the customers
   of their file are settled and in order for each customer. The partner's
   `operationId` is the idempotency key, so uploading a file again duplicates
   nothing. An operation on a customer that is neither enrolled nor enrolled by

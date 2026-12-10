@@ -6,8 +6,8 @@ of its rows, step by step: which modules act, which rows of
 [D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
 has the reasons behind the design.
 
-Uploading a file and applying its customers exist today, since steps 10.2 and
-10.3 of [the roadmap](REQUIREMENTS.md).
+Uploading a file and applying its rows exist today, since steps 10.2 to 10.4 of
+[the roadmap](REQUIREMENTS.md).
 [What is still missing](#what-is-still-missing) lists the rest.
 
 ## The idea in one minute
@@ -28,6 +28,7 @@ flowchart LR
   DB -->|pending rows| Pipeline[2. Pipeline]
   Pipeline -->|applied or failed| DB
   Pipeline -->|enrols and renames customers| Members
+  Pipeline -->|earns and redeems points| Ledger
 ```
 
 The table between them is the queue. Because it is in PostgreSQL, a crash or
@@ -46,6 +47,7 @@ a deployment loses nothing: what is not done is still written there as
 | Producer | `Pipeline.Producer` | Reads pending rows when the processors ask for them |
 | Row | `UseCases.ApplyRow` | Applies any row, trying again after an unexpected error |
 | Customer | `UseCases.ApplyCustomer` | Enrols or renames a customer through `Members` |
+| Operation | `UseCases.ApplyOperation` | Earns or redeems points through `Ledger` |
 | Ports | `ImportRecorder`, `RowQueue` | What the context needs from a database |
 | Store | `Adapters.Ecto.ImportStore` | Implements both ports over PostgreSQL |
 
@@ -63,27 +65,34 @@ flowchart TB
     Pipeline --> Producer
     Producer --> Queue([RowQueue port])
     Pipeline -->|settles outcomes| Queue
-    Pipeline --> ApplyRow --> ApplyCustomer
+    Pipeline --> ApplyRow
+    ApplyRow --> ApplyCustomer
+    ApplyRow --> ApplyOperation
     Store[ImportStore] -. implements .-> Recorder
     Store -. implements .-> Queue
   end
   Controller --> Facade
   ApplyCustomer --> Members[Members facade]
+  ApplyOperation --> Members
+  ApplyOperation --> Ledger[Ledger facade]
   Store --> DB[(PostgreSQL)]
 ```
 
-`Imports` enrols no one by itself: it asks the `Members` facade, so an
-imported customer follows the same rules as one enrolled through the API.
+`Imports` enrols no one and moves no points by itself: it asks the `Members`
+and `Ledger` facades, so a row follows the same rules as a request to the API.
 
 ## The data model
 
 An upload writes `imports` and `import_rows`. Applying a customer writes the
-same tables as any enrolment: `members`, `wallets`, and `enrolments`.
+same tables as any enrolment: `members`, `wallets`, and `enrolments`. Applying
+an operation writes those of any movement, which
+[the ledger walkthrough](LEDGER_WALKTHROUGH.md) explains.
 
 ```mermaid
 erDiagram
   PARTNERS ||--o{ IMPORTS : uploads
   IMPORTS ||--|{ IMPORT_ROWS : "has one per line"
+  TRANSACTIONS |o--o{ IMPORT_ROWS : "is what an operation did"
   PARTNERS ||--o{ ENROLMENTS : "has customers"
   MEMBERS ||--|{ ENROLMENTS : "is a customer by"
   MEMBERS ||--|| WALLETS : "owns, by public_id"
@@ -105,6 +114,7 @@ erDiagram
     jsonb data "the other fields"
     text status "pending, applied, failed"
     text reason "only when failed"
+    uuid transaction_id FK "only of an applied operation"
   }
   ENROLMENTS {
     uuid partner_id FK
@@ -116,7 +126,8 @@ erDiagram
 ```
 
 No foreign key joins a row to the customer it enrolled. They match by the
-partner and the `customer_reference`.
+partner and the `customer_reference`. Several rows may have one transaction, when
+a file is uploaded again.
 
 ### The states of a row
 
@@ -143,7 +154,8 @@ stateDiagram-v2
   completed --> [*]
 ```
 
-Nothing makes the second change yet, so every import stays `processing`.
+It is completed even when some of its rows failed, together with the outcome
+of its last row.
 
 ## The example
 
@@ -155,6 +167,8 @@ with the email `bob@example.com`.
 {"record":"customer","customerReference":"C-2","name":"Robert","email":"bob@example.com"}
 {"record":"customer","customerReference":"C-3","name":"Eve","email":"not an email"}
 {"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"ACME","amount":100}
+{"record":"operation","customerReference":"C-1","operationId":"op-2","type":"redeem","currency":"ACME","amount":30}
+{"record":"operation","customerReference":"C-3","operationId":"op-3","type":"earn","currency":"ACME","amount":50}
 ```
 
 The tables below show only the columns that matter.
@@ -181,16 +195,16 @@ sequenceDiagram
   T->>DB: BEGIN
   T->>A: accept_file(partner, content, actor)
   A->>F: parse(content)
-  F-->>A: 4 rows
+  F-->>A: 6 rows
   A->>S: insert_import(import, rows)
   S->>DB: INSERT 1 import, processing
-  S->>DB: INSERT 4 rows, pending, up to 5,000 at a time
+  S->>DB: INSERT 6 rows, pending, up to 5,000 at a time
   S-->>A: import
   A-->>T: import
   T->>DB: INSERT the audit entry
   T->>DB: COMMIT
   T-->>C: import
-  C-->>P: 202 Accepted, processing, 4 rows
+  C-->>P: 202 Accepted, processing, 6 rows
 ```
 
 The import, its rows, and the audit entry share one transaction: all of them
@@ -200,7 +214,7 @@ are stored, or none.
 
 | id | partner_id | status | total_rows |
 | --- | --- | --- | --- |
-| 1 | Acme | processing | 4 |
+| 1 | Acme | processing | 6 |
 
 `import_rows`
 
@@ -210,6 +224,8 @@ are stored, or none.
 | 2 | 1 | 2 | customer | C-2 | pending | — |
 | 3 | 1 | 3 | customer | C-3 | pending | — |
 | 4 | 1 | 4 | operation | C-1 | pending | — |
+| 5 | 1 | 5 | operation | C-1 | pending | — |
+| 6 | 1 | 6 | operation | C-3 | pending | — |
 
 Line 3 has a bad email, and the file is accepted even so: the upload checks
 only the file's shape. Whether a value is acceptable is decided when its row
@@ -320,7 +336,10 @@ sequenceDiagram
   end
 ```
 
-Row 4 is an operation, which the producer does not take yet.
+Rows 4 to 6 are operations, which wait while a customer of their file is
+pending. Once the first three rows settle, the same loop finds them. Until
+then the database does not offer them: the producer needs no memory of which
+phase each file is in.
 
 ## Step 3. Apply a customer
 
@@ -413,7 +432,7 @@ not notice.
 | 1 | 1 | customer | C-1 | applied | — |
 | 2 | 2 | customer | C-2 | applied | — |
 | 3 | 3 | customer | C-3 | failed | email_invalid_format |
-| 4 | 4 | operation | C-1 | pending | — |
+| 4 to 6 | 4 to 6 | operation | C-1, C-1, C-3 | pending | — |
 
 `enrolments` of Acme
 
@@ -422,12 +441,143 @@ not notice.
 | C-2 | Robert | `bob@example.com` |
 | C-1 | Ada | `ada@example.com` |
 
+## Step 4. Apply an operation
+
+With the customers settled, the producer takes the operations. Rows 4 and 5
+are Ada's, so one processor applies both, and the earn comes before the
+redemption that spends it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant R as ApplyOperation
+  participant M as Members
+  participant L as Ledger
+  participant DB as PostgreSQL
+  R->>M: fetch_member_by_reference(Acme, C-1)
+  alt the partner has no such customer
+    M-->>R: not found
+    Note over R: failed, unknown_customer
+  else it has
+    M-->>R: Ada
+    R->>L: list_wallets_by_members(Acme, Ada)
+    L-->>R: Ada's wallet
+    R->>L: earn_points(Acme, 100 ACME, actor, notify: false)
+    L->>DB: BEGIN
+    L->>DB: INSERT the transaction, unless its key has one
+    alt the key is new
+      L->>DB: INSERT its entries and UPDATE the balance
+      L->>DB: COMMIT
+      L-->>R: the new transaction
+      Note over R: applied, with the transaction
+    else the key has the same operation
+      L->>DB: COMMIT, with nothing changed
+      L-->>R: the first transaction
+      Note over R: applied, with the first transaction
+    else the key has another operation
+      L->>DB: ROLLBACK
+      L-->>R: idempotency_key_reused
+      Note over R: failed, idempotency_key_reused
+    end
+  end
+```
+
+Three things differ from a movement made through the API:
+
+- **The idempotency key** is `import:<partner>:<operationId>`, such as
+  `import:Acme:op-1`, so the partner's own id identifies an operation in every
+  file it uploads.
+- **The actor** is whoever uploaded the file.
+- **No webhook** is sent: a file could cause thousands.
+
+A redemption of more points than the customer has fails with
+`insufficient_balance`, as it does through the API.
+
+### After the operations
+
+Eve was not enrolled, so there is no customer to give her points to.
+
+`import_rows`
+
+| id | line | record | customer_reference | status | reason | transaction_id |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | 4 | operation | C-1 | applied | — | t1 |
+| 5 | 5 | operation | C-1 | applied | — | t2 |
+| 6 | 6 | operation | C-3 | failed | unknown_customer | — |
+
+`transactions`
+
+| public_id | type | idempotency_key |
+| --- | --- | --- |
+| t1 | earn | `import:Acme:op-1` |
+| t2 | redeem | `import:Acme:op-2` |
+
+Ada's balance is 70 ACME. No row is pending, so the import is complete.
+
+`imports`
+
+| id | partner_id | status | total_rows |
+| --- | --- | --- | --- |
+| 1 | Acme | completed | 6 |
+
+## Step 5. Complete the import
+
+Storing the outcomes of the last rows also completes their import, in the same
+transaction:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Batcher
+  participant S as ImportStore
+  participant DB as PostgreSQL
+  B->>S: settle the outcomes
+  S->>DB: BEGIN
+  S->>DB: UPDATE the rows that are pending
+  S->>DB: lock the imports of those rows
+  S->>DB: UPDATE the imports without pending rows, completed
+  S->>DB: COMMIT
+  S-->>B: ok
+```
+
+The lock is for two processes that settle the last rows of an import at the
+same time: without it, each would see the other's rows still pending, and
+neither would complete it.
+
+## The same file again
+
+A partner that is not sure whether its file arrived can upload it again. It is
+a new import, with its own rows, and it changes nothing:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Partner
+  participant I as Imports
+  participant M as Members
+  participant L as Ledger
+  P->>I: the same file
+  I-->>P: 202 Accepted, a new import
+  I->>M: Ada, C-1
+  M-->>I: known, with the same email and name
+  Note over I: applied, nothing changed
+  I->>L: earn 100 ACME, key import:Acme:op-1
+  L-->>I: t1, which already exists
+  Note over I: applied, with t1
+```
+
+This is also how to fix rows that failed: correct them in the file, and upload
+all of it. Those already applied stay as they are. An operation that was
+applied keeps its `operationId` for ever, and using it for another one fails
+with `idempotency_key_reused`.
+
 ## When something fails
 
-One property makes every case below simple: **applying a customer twice has
-the same result as applying it once**. The second time, the customer is known,
-with the same email and the same name. So when in doubt, the pipeline does the
-row again.
+One property makes every case below simple: **applying a row twice has the
+same result as applying it once**. The second time, the customer is known, with
+the same email and name, and the operation's key has its transaction. So when
+in doubt, the pipeline does the row again. The examples use a customer, and an
+operation behaves alike.
 
 ### A row has an unexpected error
 
@@ -477,7 +627,7 @@ sequenceDiagram
   B--xDB: settle, which fails
   B-->>Q: acknowledge row 1, failed
   Note over Q,DB: row 1 is no longer in flight, and is still pending
-  Q->>DB: pending customers
+  Q->>DB: pending rows
   DB-->>Q: row 1
   Q->>P: row 1, again
   P->>DB: Ada is known, nothing changes
@@ -547,6 +697,8 @@ If it is killed before it ends, the rows it had are pending too.
 | A file is stored whole or not at all | One transaction |
 | No line is lost | Its row is `pending` until its outcome is stored |
 | A line applied twice enrols one customer | The customer reference is unique per partner, and a known customer is only renamed |
+| An operation applied twice moves points once | Its idempotency key is unique in the ledger |
+| No operation goes before the customers of its file | It is not taken while one of them is pending |
 | A row keeps its first outcome | It settles only when it is `pending` |
 | A customer's rows are applied in order | Partition by partner and customer reference |
 | A bad row does not stop the others | Its outcome is `failed`, with a reason |
@@ -565,7 +717,6 @@ Two limits to keep in mind:
 
 | Step | What it adds |
 | --- | --- |
-| 10.4 | Applies the operations, once the customers of their file are settled, and completes the import |
 | 10.5 | Shows an import, its progress, and its rows through the API |
 | 10.6 | Notifies the end of an import with one webhook |
 | 10.7 | Verifies the recovery halfway through a file, ledger included |

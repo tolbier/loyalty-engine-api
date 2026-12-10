@@ -13,11 +13,15 @@ defmodule LoyaltyEngine.Imports.Ports.RowQueue do
   @doc """
   Returns the pending rows that can be applied, each with its import, oldest
   first, up to a limit and leaving out those with the given ids, or
-  `{:error, :unavailable}` when they cannot be read now.
+  `{:error, :unavailable}` when they cannot be read now. An operation cannot
+  while a customer of its import is pending.
   """
   @callback list_pending(limit :: pos_integer(), except :: [pos_integer()]) ::
               {:ok, [Row.t()]} | {:error, :unavailable}
 
-  @doc "Stores the outcomes of rows, together; a row already settled keeps its own."
+  @doc """
+  Stores the outcomes of rows, together, and completes the imports left
+  without pending rows. A row already settled keeps its own outcome.
+  """
   @callback settle([{Row.t(), Outcome.t()}]) :: :ok
 end

@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRow do
   alias LoyaltyEngine.Imports.Outcome
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyCustomer
+  alias LoyaltyEngine.Imports.UseCases.ApplyOperation
 
   @attempts 3
   @pause_ms 100
@@ -38,4 +39,5 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRow do
   end
 
   defp apply_record(%Row{record: :customer} = row), do: ApplyCustomer.call(row)
+  defp apply_record(%Row{record: :operation} = row), do: ApplyOperation.call(row)
 end

@@ -10,6 +10,8 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyRow
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
@@ -20,9 +22,12 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
   setup :verify_on_exit!
 
-  # The enrolment notifier's double has no stub, so a notice fails the test.
+  # The doubles that notify an enrolment and a movement have no stub, so a
+  # notice fails its row.
   setup do
-    for adapter <- [MemberStore, WalletStore, PartnerStore], do: stub_with_adapter(adapter)
+    for adapter <- [MemberStore, WalletStore, LedgerStore, PartnerStore],
+        do: stub_with_adapter(adapter)
+
     :ok
   end
 
@@ -115,5 +120,93 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     stub_with_adapter(MemberStore)
 
     assert capture_log(fn -> assert ada() == :applied end) =~ "boom"
+  end
+
+  describe "an operation" do
+    setup do
+      :applied = ada()
+
+      %{
+        user: SqlConstraints.insert_user!("importer@example.com"),
+        data: %{
+          "operation_id" => "op-1",
+          "type" => "earn",
+          "currency" => "DEMO",
+          "amount" => 100,
+          "external_reference" => "order-7"
+        }
+      }
+    end
+
+    defp apply_operation(context, changes \\ %{}, reference \\ "C-1", actor \\ nil) do
+      ApplyRow.call(%Row{
+        id: 2,
+        import: Import.new(Partners.demo_partner_id(), actor || {:user, context.user}, 1),
+        record: :operation,
+        customer_reference: reference,
+        data: Map.merge(context.data, changes)
+      })
+    end
+
+    test "[RM_10_4] moves the customer's points as the actor of the import, notifying nothing",
+         context do
+      assert {:applied, id} = apply_operation(context)
+
+      user = context.user
+      partner = Partners.demo_partner_id()
+
+      assert {:ok,
+              %{
+                type: :earn,
+                idempotency_key: key,
+                external_reference: "order-7",
+                acted_by_user_id: ^user,
+                acted_by_api_key_id: nil
+              }} = Ledger.fetch_transaction(partner, id)
+
+      assert key == "import:#{partner}:op-1"
+
+      assert {:applied, redemption} =
+               apply_operation(context, %{"operation_id" => "op-2", "type" => "redeem"})
+
+      assert {:ok, %{type: :redeem}} = Ledger.fetch_transaction(partner, redemption)
+    end
+
+    test "[RM_10_4] records the API key that uploaded the file", context do
+      key = SqlConstraints.insert_api_key!()
+
+      assert {:applied, id} = apply_operation(context, %{}, "C-1", {:api_key, key})
+
+      assert {:ok, %{acted_by_user_id: nil, acted_by_api_key_id: ^key}} =
+               Ledger.fetch_transaction(Partners.demo_partner_id(), id)
+    end
+
+    test "[RM_10_4] applied again gives its first transaction", context do
+      assert {:applied, id} = apply_operation(context)
+      assert apply_operation(context) == {:applied, id}
+      assert SqlConstraints.count("transactions") == 1
+    end
+
+    test "[RM_10_4] fails when its id was another operation's", context do
+      {:applied, _id} = apply_operation(context)
+
+      assert apply_operation(context, %{"amount" => 5}) == {:failed, "idempotency_key_reused"}
+    end
+
+    test "[RM_10_4] fails on a customer the partner does not have", context do
+      assert apply_operation(context, %{}, "C-9") == {:failed, "unknown_customer"}
+    end
+
+    test "[RM_10_4] fails with the reason the ledger rejects it", context do
+      for {changes, reason} <- [
+            {%{"type" => "redeem"}, "insufficient_balance"},
+            {%{"currency" => "NOPE"}, "program_not_found"},
+            {%{"amount" => 0}, "amount_not_positive"},
+            {%{"amount" => 10 ** 30}, "amount_too_large"},
+            {%{"external_reference" => String.duplicate("x", 256)}, "external_reference_too_long"}
+          ] do
+        assert apply_operation(context, changes) == {:failed, reason}
+      end
+    end
   end
 end
