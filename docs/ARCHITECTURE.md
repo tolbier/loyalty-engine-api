@@ -720,7 +720,8 @@ apps/loyalty_engine/lib/loyalty_engine/
       enrolment_notifier.ex   # for EnrolMember, by email
     adapters/ecto/            # MemberStore, implements the store ports
     adapters/swoosh/          # EnrolmentMailer, the notifier
-  ledger.ex                   # facade: open_wallet/1, reconcile/0, and,
+  ledger.ex                   # facade: open_wallet/1, fetch_wallet_id/1,
+                              # reconcile/0, and,
                               # scoped by partner_id first (D45),
                               # fetch_wallet/2, list_wallets/3,
                               # list_wallets_by_members/2, earn_points/2,
@@ -751,6 +752,7 @@ apps/loyalty_engine/lib/loyalty_engine/
       wallets/
         open_wallet.ex
         fetch_wallet.ex       # by the wallet's public id
+        fetch_wallet_id.ex    # only the id, by the member's
         list_wallets.ex       # by the member's public id
         list_wallets_by_members.ex  # of several members, with one query
       movements/
@@ -1068,6 +1070,7 @@ flowchart LR
   Ledger --> LW[ListWallets] -->|list_wallets_by_member| WDirectory[Ports.WalletDirectory]
   Ledger --> LWM[ListWalletsByMembers] -->|list_wallets_by_members| WDirectory
   Ledger --> FW[FetchWallet] -->|fetch public_id| WDirectory
+  Ledger --> FWI[FetchWalletId] -->|fetch_id member_public_id| WDirectory
 ```
 
 | Operation | Result |
@@ -1076,6 +1079,7 @@ flowchart LR
 | `Members.fetch_member(partner_id, member_public_id)` | `{:ok, enrolment}`, or `{:error, :not_found}` for a member the partner did not enrol |
 | `Ledger.list_wallets(member_public_id, page)` | `{:ok, %{entries: wallets, total: total, page: page, member_id: id}}`, `{:error, :invalid_page}`, or `{:error, :not_found}` for an id that is not a UUID; an unknown member has no wallets |
 | `Ledger.fetch_wallet(public_id)` | `{:ok, wallet}`, or `{:error, :not_found}` |
+| `Ledger.fetch_wallet_id(member_public_id)` | `{:ok, wallet_public_id}`, without loading its accounts, or `{:error, :not_found}` |
 | `Ledger.list_wallets_by_members(member_public_ids)` | `%{member_public_id => [wallet]}`, with `[]` for a member without wallets |
 
 - `Infrastructure.Page.new/1` validates the page: `number` from 1, `size` from

@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
   alias LoyaltyEngine.Members.MemberDirectoryMock
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.QueryLog
   alias LoyaltyEngine.SqlConstraints
 
   setup :verify_on_exit!
@@ -218,6 +219,13 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
           ] do
         assert apply_operation(context, changes) == {:failed, reason}
       end
+    end
+
+    test "[RM_10_13] finds its wallet without loading its accounts or programs", context do
+      sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
+
+      # Those before the transaction that moves the points.
+      assert Enum.take_while(sources, & &1) == ["enrolments", "members", "wallets"]
     end
   end
 end

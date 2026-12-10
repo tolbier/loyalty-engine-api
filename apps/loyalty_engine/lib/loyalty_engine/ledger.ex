@@ -3,8 +3,8 @@ defmodule LoyaltyEngine.Ledger do
   Public facade of the ledger context, which owns the partners' programs,
   the members' wallets, and their points movements.
 
-  Every operation but opening a wallet and the reconciliation acts for one
-  partner, given first by its public id (D45). It reaches only the partner's
+  Every operation but opening a wallet, looking up its id, and the
+  reconciliation acts for one partner, given first by its public id (D45). It reaches only the partner's
   programs: a currency, a transaction, or an account of another partner's
   program is not found, and a wallet shows only the accounts of the partner's
   programs.
@@ -34,6 +34,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListPartnerTransactions
   alias LoyaltyEngine.Ledger.UseCases.Transactions.ListTransactions
   alias LoyaltyEngine.Ledger.UseCases.Wallets.FetchWallet
+  alias LoyaltyEngine.Ledger.UseCases.Wallets.FetchWalletId
   alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWallets
   alias LoyaltyEngine.Ledger.UseCases.Wallets.ListWalletsByMembers
   alias LoyaltyEngine.Ledger.UseCases.Wallets.OpenWallet
@@ -175,6 +176,14 @@ defmodule LoyaltyEngine.Ledger do
   @doc "Fetches a wallet by public id, or returns `{:error, :not_found}`."
   @spec fetch_wallet(partner_id(), term()) :: {:ok, Wallet.t()} | {:error, :not_found}
   defdelegate fetch_wallet(partner_id, public_id), to: FetchWallet, as: :call
+
+  @doc """
+  Looks up the public id of the wallet of the member with the given public id,
+  or returns `{:error, :not_found}`. It loads neither the wallet nor its
+  accounts.
+  """
+  @spec fetch_wallet_id(Wallet.member_id()) :: {:ok, Ecto.UUID.t()} | {:error, :not_found}
+  defdelegate fetch_wallet_id(member_id), to: FetchWalletId, as: :call
 
   @doc """
   Lists the wallets of the member with the given public id, one page at a

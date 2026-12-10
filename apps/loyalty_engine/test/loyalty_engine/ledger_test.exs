@@ -276,4 +276,15 @@ defmodule LoyaltyEngine.LedgerTest do
                 page: page
               }}
   end
+
+  test "[RM_10_13] looks up the public id of a member's wallet" do
+    member = "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f"
+    wallet = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
+
+    expect(WalletDirectoryMock, :fetch_id, fn ^member -> {:ok, wallet} end)
+    assert Ledger.fetch_wallet_id(member) == {:ok, wallet}
+
+    expect(WalletDirectoryMock, :fetch_id, fn ^member -> {:error, :not_found} end)
+    assert Ledger.fetch_wallet_id(member) == {:error, :not_found}
+  end
 end

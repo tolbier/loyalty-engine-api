@@ -12,6 +12,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   alias LoyaltyEngine.Ledger.Adapters.Ecto.OverviewStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Ledger.Wallet
+  alias LoyaltyEngine.QueryLog
 
   @insert_wallet "INSERT INTO wallets (public_id, member_id, inserted_at) " <>
                    "VALUES (gen_random_uuid(), $1, now())"
@@ -143,5 +144,16 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
     assert wallet.accounts |> Enum.map(&{&1.program.currency, &1.balance}) ==
              [{"OVDEMO", 5}, {"OVGLOB", 7}]
+  end
+
+  test "[RM_10_13] looks up only the public id of a member's wallet", %{member_id: member_id} do
+    {:ok, wallet} = WalletStore.open(member_id)
+    {:ok, _other} = WalletStore.open(insert_member!("other@example.com"))
+
+    assert QueryLog.sources(fn ->
+             assert WalletStore.fetch_id(member_id) == {:ok, wallet.public_id}
+           end) == ["wallets"]
+
+    assert WalletStore.fetch_id(Ecto.UUID.generate()) == {:error, :not_found}
   end
 end

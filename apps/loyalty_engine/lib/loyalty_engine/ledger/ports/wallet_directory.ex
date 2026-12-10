@@ -1,9 +1,9 @@
 defmodule LoyaltyEngine.Ledger.Ports.WalletDirectory do
   @moduledoc """
   Outbound port of the use cases that read a partner's wallets: one wallet by
-  public id, the wallets of one member a page at a time, and those of several
-  members at once. A member has one wallet today (D16); the contract does not
-  depend on it.
+  public id, the wallets of one member a page at a time, those of several
+  members at once, and only the public id of a member's. A member has one
+  wallet today (D16); only that last one depends on it.
   """
 
   alias LoyaltyEngine.Infrastructure.Page
@@ -14,6 +14,9 @@ defmodule LoyaltyEngine.Ledger.Ports.WalletDirectory do
 
   @doc "Returns the wallet with the public id, or `{:error, :not_found}`."
   @callback fetch(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Wallet.t()} | {:error, :not_found}
+
+  @doc "Returns the public id of the member's wallet, or `{:error, :not_found}`."
+  @callback fetch_id(Wallet.member_id()) :: {:ok, Ecto.UUID.t()} | {:error, :not_found}
 
   @doc """
   Returns the wallets of the member with the public id, in a stable order by
