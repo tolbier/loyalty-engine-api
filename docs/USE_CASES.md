@@ -54,7 +54,7 @@ flowchart LR
 
   Issuance -- "1. Earn 100" --> Wallet
   Wallet -- "3. Redeem 30" --> Redemption
-  Wallet -- "8. Expire 20" --> Expiration
+  Wallet -- "9. Expire 20" --> Expiration
   Wallet -. "4. Reverse an earn" .-> Issuance
   Redemption -. "4. Reverse a redemption" .-> Wallet
 ```
@@ -115,9 +115,9 @@ separate app and sign-in per audience planned in step 6.1.
 
 | Section | Serves | Use cases | Starts with |
 | --- | --- | --- | --- |
-| Partner | Partner staff | 1 to 4, 6, 7 | Section 6, as the demo partner without sign-in; sign-in from section 7 |
-| Operator | Operators | 5, 6, 10 | Section 7, when there are partners and programs to manage |
-| Wallet | Members | 2, 9, 11 | Section 9 |
+| Partner | Partner staff | 1 to 4, 6 to 8 | Section 6, as the demo partner without sign-in; sign-in from section 7 |
+| Operator | Operators | 5, 6, 11 | Section 7, when there are partners and programs to manage |
+| Wallet | Members | 2, 10, 12 | Section 9 |
 
 The current client of members and wallets grows into the partner section.
 
@@ -139,10 +139,11 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 5 | Reconcile the ledger | Operator, system | Invariants of the whole ledger | 6.12, 7.20; implemented |
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
 | 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
-| 8 | Expire points | System | Time-based rules, scheduled jobs | Section 10 |
-| 9 | Exchange points between programs | Member | Several currencies in one transaction, rates | 12.1, 12.2 |
-| 10 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 12.3 |
-| 11 | Follow movements in real time | Member client | Events published after commit | Section 12 |
+| 8 | Import operations in bulk | Partner, operator | Ordered, resumable processing of many operations | Section 10 |
+| 9 | Expire points | System | Time-based rules, scheduled jobs | Section 11 |
+| 10 | Exchange points between programs | Member | Several currencies in one transaction, rates | 12.1, 12.2 |
+| 11 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 12.3 |
+| 12 | Follow movements in real time | Member client | Events published after commit | Section 13 |
 
 ### 0. Register a member
 
@@ -266,7 +267,26 @@ transaction in its programs.
   verify the signature and discard duplicates.
 - **Entries:** none.
 
-### 8. Expire points
+### 8. Import operations in bulk
+
+A partner uploads a file with its customers and the operations on them, and
+the system applies it in the background (D68).
+
+- **Input:** a JSON Lines file: first the customers, each with the partner's
+  reference, a name, and an email, then the earns and redemptions, each with a
+  customer reference and the partner's own operation id.
+- **Flow:** the file is accepted whole or rejected whole. Each unknown customer
+  is enrolled and each known one renamed, then each operation is applied as use
+  case 1 or 3. When all the rows have an outcome, the partner is notified once.
+- **Rules:** no operation is applied before the customers of its file. A row
+  that fails does not stop the others, and a file uploaded again applies no
+  operation twice.
+- **Errors:** of a row, an email other than the known customer's, a customer
+  who is neither enrolled nor enrolled by the file, and the errors of use cases
+  0, 1, and 3.
+- **Entries:** those of use cases 1 and 3.
+
+### 9. Expire points
 
 The system removes points that a program's rules consider expired.
 
@@ -280,7 +300,7 @@ The system removes points that a program's rules consider expired.
   | `wallet:ada:acme` | ACME | −20 |
   | `program:acme:expiration` | ACME | +20 |
 
-### 9. Exchange points between programs
+### 10. Exchange points between programs
 
 A member converts points of one program into points of another, at a rate the
 programs agree on.
@@ -301,7 +321,7 @@ programs agree on.
   | `program:beta:issuance` | BETA | −50 |
   | `wallet:ada:beta` | BETA | +50 |
 
-### 10. Settle exchanges between programs
+### 11. Settle exchanges between programs
 
 The source program owes the target program for the points the target issued in
 exchanges. An operator or a scheduled job records what each program owes and
@@ -312,7 +332,7 @@ reconciles it.
   exchanges it covers.
 - **Entries:** step 12.3 decides them.
 
-### 11. Follow movements in real time
+### 12. Follow movements in real time
 
 A member's client subscribes to the movements of a wallet and receives each
 confirmed transaction.

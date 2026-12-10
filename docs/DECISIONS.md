@@ -3192,3 +3192,100 @@ and so be two members with two wallets.
   every magic link (D42).
 - A person with two members sees two wallets; merging them would rewrite the
   ledger and is left out.
+
+## D68. Import a partner's file with one Broadway pipeline over PostgreSQL
+
+**Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it.
+
+**Context.** A partner that joins the platform, or that closes its tills at
+night, has thousands of customers and operations to send. One request each is
+slow for it, and applying them all within one request would hold the
+connection, and could leave the work half done with no record of where it
+stopped.
+
+**Decision.**
+
+- **One endpoint, from the API or the web.** A partner's systems upload the file
+  with an API key, and its users, or an operator acting for the partner (D60),
+  from the web client with their session. Both use `POST /api/v1/imports`, with
+  the same rules.
+- **JSON Lines.** The body of `POST /api/v1/imports` is the file itself, with
+  `Content-Type: application/jsonl`, one JSON object per line. Each has a
+  `record`, `customer` or `operation`, and a `customerReference`. A customer
+  may have a `name` and an `email`, both needed to enrol it. An operation has
+  an `operationId`, a `type`, `earn` or `redeem`, a `currency`, an `amount`,
+  and an optional `externalReference`. Every other route keeps requiring
+  JSON:API (D17).
+- **Rejected whole or accepted whole.** The upload checks only the file's
+  shape: valid JSON, known records with their fields of the right type, the
+  customers before the operations, an `operationId` of 1 to 200 printable ASCII
+  characters, at least one line, and at most 10 MB and 50,000 lines. A file
+  that fails stores nothing and answers `413` for its size and `422`
+  otherwise, naming the line. The `Members` and `Ledger` rules, such as an
+  email's format or a positive amount, are each row's outcome instead.
+- **Rows are the queue.** An accepted file becomes an `imports` row and one
+  `import_rows` row per line, in one transaction with its audit entry (D57),
+  and answers `202`. The file is not kept. A row is `pending`, `applied`, or
+  `failed` with a reason code. An import is `processing` until none of its rows
+  is pending, and then `completed`, even when some failed.
+- **One pipeline.** `Imports.Pipeline`, a Broadway pipeline supervised by the
+  application after the `Repo` and Oban, serves every import, so a large one
+  delays those behind it. Its GenStage producer reads pending rows, oldest
+  first, as the processors demand them, and looks again every second when none
+  are left. Four processors, well below the pool of 10 connections, call the
+  `Members` and `Ledger` facades, and a batcher stores the outcomes.
+- **Order.** The producer releases no operation of an import while one of its
+  customers is pending, which is all that the two phases need. Rows are
+  partitioned by partner and customer reference, so one processor applies a
+  customer's rows in the order of the file, and a redemption does not overtake
+  the earn that pays for it.
+- **Customers.** An unknown reference is enrolled with `notify: false`. A known
+  one changes only its name; a missing name or email changes nothing, and an
+  email other than the one the partner gave, without regard to case, fails the
+  row with `email_mismatch`. The operations of a customer whose enrolment
+  failed fail with `unknown_customer`.
+- **Operations.** The idempotency key of a movement (D28) is
+  `import:<partner id>:<operationId>`, with the partner because keys are unique
+  across the ledger. Uploading a file again makes a new import whose operations
+  answer their original transactions and move nothing. A repeated
+  `operationId` with other data fails with `idempotency_key_reused`.
+- **Recovery.** Postgres holds the progress and the processes hold none worth
+  keeping. After a crash or a deployment the producer reads the rows still
+  pending, and a row applied but not yet stored as such is applied again
+  without effect. An unexpected error is tried three times in place, so the
+  customer's later rows wait, and then fails the row with `internal_error`; the
+  partner uploads the file again.
+- **Who acts.** The import keeps the actor that uploaded it, a partner's user,
+  an operator, or an API key, and its movements record that actor (D52). The
+  audit log records the upload, not its rows.
+- **One webhook.** The movements of an import notify no webhook, and
+  `import.completed` notifies its end with its totals: 50,000 deliveries would
+  flood the partner.
+
+**Reason.** Broadway provides demand, ordered partitions, batches, and an
+orderly shutdown, and a producer over a table needs little code. Oban, which
+keeps the webhooks, would serve too, but a job per row stores every row twice,
+and its open-source version does not order jobs by customer; a job per file
+would need this concurrency written by hand. Rows in PostgreSQL survive a
+deployment, which a file on the machine's disk does not, and need no file
+storage service. JSON Lines suits two kinds of record, where a CSV would have
+columns empty in each, and is read a line at a time as well. Changing an
+email would move the customer to another member and wallet and leave their
+points behind, so a file cannot do it.
+
+**Consequences.**
+
+- A spreadsheet cannot produce the file directly; a CSV reader could later
+  produce the same rows.
+- The order by customer holds in one instance of the API, as the demo runs. Two
+  would apply every operation once, thanks to the idempotency key, but could
+  swap those of a customer; running several needs a lock first.
+- The demo's machine stops when no request arrives, so an import may pause and
+  continue at the next request. The web client's polling keeps it awake.
+- The producer queries once a second while idle.
+- The rows keep customers' names and emails, as the enrolments do, and nothing
+  deletes them yet.
+- `Ledger` needs an option that skips the notification of a movement, and
+  `Members` a use case that renames an enrolment.
+- The asynchronous batches of section 15 may become unnecessary; that section
+  is reviewed when its turn comes.

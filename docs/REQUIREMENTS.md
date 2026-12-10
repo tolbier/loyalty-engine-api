@@ -456,9 +456,9 @@ PostgreSQL keeps every row and its outcome, and one supervised Broadway
 pipeline, with its own GenStage producer, processes the pending rows at the
 pace the database allows.
 
-- [ ] **10.1** Record the decision: the file's format and limits, the states of
-  an import and its rows, the pipeline's supervision and recovery, and why
-  Broadway rather than Oban, which keeps the webhooks. Add its use case.
+- [x] **10.1** Record the decision (D68): the file's format and limits, the
+  states of an import and its rows, the pipeline's supervision and recovery, and
+  why Broadway rather than Oban, which keeps the webhooks. Add its use case.
 - [ ] **10.2** Accept a file, `POST /api/v1/imports`, from a partner's user, an
   operator managing the partner, or an API key: store its rows as pending and
   answer `202`. Reject the whole file when a line is not a valid record, a
