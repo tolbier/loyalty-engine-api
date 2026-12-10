@@ -53,6 +53,10 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   end
 
   @impl true
+  @spec rename(Ecto.Changeset.t()) :: {:ok, Enrolment.t()}
+  def rename(changeset), do: {:ok, Repo.update!(changeset)}
+
+  @impl true
   @spec list_enrolments(Ecto.UUID.t(), Page.t()) :: Page.result(Enrolment.t())
   def list_enrolments(partner_id, page) do
     entries =
@@ -76,6 +80,21 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
         join: m in assoc(e, :member),
         where: m.public_id == ^member_id,
         preload: [member: m]
+
+    case Repo.one(query) do
+      %Enrolment{} = enrolment -> {:ok, enrolment}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @impl true
+  @spec fetch_enrolment_by_reference(Ecto.UUID.t(), String.t()) ::
+          {:ok, Enrolment.t()} | {:error, :not_found}
+  def fetch_enrolment_by_reference(partner_id, reference) do
+    query =
+      from e in of_partner(partner_id),
+        where: e.customer_reference == ^reference,
+        preload: :member
 
     case Repo.one(query) do
       %Enrolment{} = enrolment -> {:ok, enrolment}

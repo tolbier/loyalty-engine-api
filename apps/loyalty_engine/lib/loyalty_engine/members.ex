@@ -20,6 +20,7 @@ defmodule LoyaltyEngine.Members do
   alias LoyaltyEngine.Members.UseCases.FetchMember
   alias LoyaltyEngine.Members.UseCases.FindMemberByEmail
   alias LoyaltyEngine.Members.UseCases.ListMembers
+  alias LoyaltyEngine.Members.UseCases.RenameMember
 
   @typedoc "The public id of the partner an operation acts for."
   @type partner_id :: Ecto.UUID.t()
@@ -53,6 +54,24 @@ defmodule LoyaltyEngine.Members do
   """
   @spec fetch_member(partner_id(), term()) :: {:ok, Enrolment.t()} | {:error, :not_found}
   defdelegate fetch_member(partner_id, member_id), to: FetchMember, as: :call
+
+  @doc """
+  Fetches the partner's enrolment with the customer reference, or returns
+  `{:error, :not_found}` when the partner has no such customer.
+  """
+  @spec fetch_member_by_reference(partner_id(), term()) ::
+          {:ok, Enrolment.t()} | {:error, :not_found}
+  defdelegate fetch_member_by_reference(partner_id, customer_reference),
+    to: FetchMember,
+    as: :by_reference
+
+  @doc """
+  Changes the name the partner gives its customer, or returns
+  `{:error, {:invalid, errors}}` with the error code of the name.
+  """
+  @spec rename(Enrolment.t(), term()) ::
+          {:ok, Enrolment.t()} | {:error, {:invalid, Enrolment.errors()}}
+  defdelegate rename(enrolment, name), to: RenameMember, as: :call
 
   @doc """
   Lists the partner's enrolments of the members with the public ids, in the

@@ -216,4 +216,29 @@ defmodule LoyaltyEngine.MembersTest do
 
     assert Members.list_members_by_ids(@partner_id, [@member.public_id, "42"]) == [@enrolment]
   end
+
+  test "[RM_10_3] fetches the member of a partner's customer reference, trimmed" do
+    expect(MemberDirectoryMock, :fetch_enrolment_by_reference, fn @partner_id, "C-1" ->
+      {:ok, @enrolment}
+    end)
+
+    assert Members.fetch_member_by_reference(@partner_id, " C-1 ") == {:ok, @enrolment}
+  end
+
+  test "[RM_10_3] finds no member for a partner or a reference of another type" do
+    assert Members.fetch_member_by_reference("nope", "C-1") == {:error, :not_found}
+    assert Members.fetch_member_by_reference(@partner_id, 1) == {:error, :not_found}
+  end
+
+  test "[RM_10_3] renames a partner's customer, or says why not" do
+    expect(MemberEnrollerMock, :rename, fn %Ecto.Changeset{changes: %{name: "Grace"}} ->
+      {:ok, %{@enrolment | name: "Grace"}}
+    end)
+
+    assert {:ok, %Enrolment{name: "Grace"}} = Members.rename(@enrolment, " Grace ")
+    assert Members.rename(@enrolment, " ") == {:error, {:invalid, %{name: :required}}}
+
+    assert Members.rename(@enrolment, String.duplicate("x", 101)) ==
+             {:error, {:invalid, %{name: :too_long}}}
+  end
 end

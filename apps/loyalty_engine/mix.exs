@@ -52,7 +52,9 @@ defmodule LoyaltyEngine.MixProject do
       {:jason, "~> 1.2"},
       {:swoosh, "~> 1.30"},
       {:req, "~> 0.5"},
-      {:oban, "~> 2.20"}
+      {:oban, "~> 2.20"},
+      {:broadway, "~> 1.2"},
+      {:gen_stage, "~> 1.2"}
     ]
   end
 

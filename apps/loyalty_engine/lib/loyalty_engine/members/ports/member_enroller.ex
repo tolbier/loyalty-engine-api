@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Members.Ports.MemberEnroller do
   @moduledoc """
   Outbound port of the client that enrols a partner's customers: it links the
-  global member with the customer's email and stores the enrolment. Both join the caller's
-  transaction.
+  global member with the customer's email, stores the enrolment, and changes its name. Each joins the
+  caller's transaction.
   """
 
   alias LoyaltyEngine.Members.Enrolment
@@ -30,4 +30,7 @@ defmodule LoyaltyEngine.Members.Ports.MemberEnroller do
   `{:error, :already_enrolled}` when the partner already enrolled the member.
   """
   @callback enrol(Ecto.Changeset.t(), Member.t()) :: {:ok, Enrolment.t()} | {:error, error()}
+
+  @doc "Stores a valid name changeset of an enrolment, and returns the enrolment."
+  @callback rename(Ecto.Changeset.t()) :: {:ok, Enrolment.t()}
 end

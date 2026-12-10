@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Members.UseCases.FetchMember do
   @moduledoc """
   Use case that fetches a member a partner enrolled, or several, by the
-  members' public ids. An id that is not a UUID cannot belong to a member, so
+  members' public ids, or one by the partner's customer reference. An id that is not a UUID cannot belong to a member, so
   it is not found without a lookup.
   """
 
@@ -17,6 +17,15 @@ defmodule LoyaltyEngine.Members.UseCases.FetchMember do
          {:ok, member_uuid} <- PublicId.cast(member_id),
          do: member_directory().fetch_enrolment(partner_uuid, member_uuid)
   end
+
+  @doc "Fetches the partner's enrolment with the customer reference, trimmed."
+  @spec by_reference(term(), term()) :: {:ok, Enrolment.t()} | {:error, :not_found}
+  def by_reference(partner_id, reference) when is_binary(reference) do
+    with {:ok, partner_uuid} <- PublicId.cast(partner_id),
+         do: member_directory().fetch_enrolment_by_reference(partner_uuid, String.trim(reference))
+  end
+
+  def by_reference(_partner_id, _reference), do: {:error, :not_found}
 
   @doc """
   Lists the partner's enrolments of the members with the public ids through

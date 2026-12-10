@@ -308,4 +308,27 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
                email: "ADA"
              })
   end
+
+  describe "a partner's customer reference" do
+    test "[RM_10_3] finds the partner's enrolment, with its member, and no other's" do
+      partner = Partners.demo_partner_id()
+      %Enrolment{id: id} = enrol!(partner, "C-1", "ada@example.com")
+      enrol!(insert_partner!("Acme Store"), "C-2", "ada@example.com")
+
+      assert {:ok, %Enrolment{id: ^id, member: %Member{email: "ada@example.com"}}} =
+               MemberStore.fetch_enrolment_by_reference(partner, "C-1")
+
+      assert MemberStore.fetch_enrolment_by_reference(partner, "C-2") == {:error, :not_found}
+    end
+
+    test "[RM_10_3] renames the customer" do
+      partner = Partners.demo_partner_id()
+      changeset = partner |> enrol!("C-1", "ada@example.com") |> Enrolment.name_changeset("Grace")
+
+      assert {:ok, %Enrolment{name: "Grace"}} = MemberStore.rename(changeset)
+
+      assert {:ok, %Enrolment{name: "Grace"}} =
+               MemberStore.fetch_enrolment_by_reference(partner, "C-1")
+    end
+  end
 end
