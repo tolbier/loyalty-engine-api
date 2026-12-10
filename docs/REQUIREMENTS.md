@@ -485,10 +485,25 @@ pace the database allows.
   ledger reconciles.
 - [x] **10.8** Document the imports step by step, with their data model and
   sequence diagrams. Done after step 10.3; the later steps keep it current.
+- [ ] **10.9** Keep each row's outcome through a crash or an outage: store a
+  failed one before the customer's next row runs, so a rejected redemption is
+  not applied on a second try, and wait for an unavailable database instead of
+  failing the row with `internal_error`. Amend D68.
+- [ ] **10.10** Bound the memory of reading a file: read it a line at a time,
+  stopping at the first invalid line or over the limit, and before the
+  transaction of the audit log opens.
+- [ ] **10.11** Recover the rows of a pipeline process that dies alone, whose
+  producer goes on excluding them as in flight: start the whole pipeline again.
+- [ ] **10.12** Keep the progress of an import as two counters in `imports`,
+  updated as its rows settle, instead of counting its rows at each read.
+- [ ] **10.13** Look up only the public id of an operation's wallet, without
+  loading its accounts and programs.
+- [ ] **10.14** Delete only the recovery test's own rows when it ends, and tidy
+  the comments and module documentation that the review found misplaced.
 
 Acceptance: a partner uploads a file and is answered at once, every row ends
-applied or failed with its reason, and neither a crash nor a repeated upload
-applies an operation twice.
+applied or failed with its reason, neither a crash nor a repeated upload applies
+an operation twice, and a crash changes no outcome.
 
 ### 11. Expire points
 
