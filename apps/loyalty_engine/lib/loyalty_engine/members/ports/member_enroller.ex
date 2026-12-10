@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Members.Ports.MemberEnroller do
   @moduledoc """
   Outbound port of the client that enrols a partner's customers: it links the
-  global member with the customer's email, stores the enrolment, and changes its name. Each joins the
-  caller's transaction.
+  global member with the customer's email, stores the enrolment, and
+  changes its name. Each joins the caller's transaction.
   """
 
   alias LoyaltyEngine.Members.Enrolment

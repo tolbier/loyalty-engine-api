@@ -498,7 +498,7 @@ pace the database allows.
   updated as its rows settle, instead of counting its rows at each read.
 - [x] **10.13** Look up only the public id of an operation's wallet, without
   loading its accounts and programs.
-- [ ] **10.14** Delete only the recovery test's own rows when it ends, and tidy
+- [x] **10.14** Delete only the recovery test's own rows when it ends, and tidy
   the comments and module documentation that the review found misplaced.
 - [ ] **10.15** Limit the length of a line of an import file to 10,000 bytes, and
   reject a file with a longer one, naming the line, so that a single line of

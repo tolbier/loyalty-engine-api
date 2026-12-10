@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Imports.Ports.RowQueue do
   @moduledoc """
-  Outbound port of `Imports.Pipeline` and `SettleRows` (D68): the rows of every import as a
-  queue, whose pending ones are taken in order and then settled.
+  Outbound port of `Imports.Pipeline` and `SettleRows` (D68): the rows of
+  every import as a queue, whose pending ones are taken in order and then
+  settled.
   """
 
   alias LoyaltyEngine.Imports.Import

@@ -37,9 +37,6 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   alias LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore
   alias LoyaltyEngine.Webhooks.Event
 
-  @tables ~w(webhook_events oban_jobs import_rows imports entries transactions accounts
-             programs enrolments wallets members webhook_endpoints users partners)
-
   @customers 5
   # Of each customer: an earn of 10 and a redemption of 7, in turns. A
   # redemption that overtook its earn could find too few points.
@@ -55,21 +52,9 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   setup do
     Sandbox.mode(Repo, :auto)
-    last_ids = Map.new(@tables, &{&1, last_id(&1)})
-
-    on_exit(fn ->
-      delete_rows_after(last_ids)
-      Sandbox.mode(Repo, :manual)
-    end)
-
+    on_exit(fn -> Sandbox.mode(Repo, :manual) end)
     stub_with_adapters()
-    number = System.unique_integer([:positive])
-    {:ok, %{public_id: partner}} = Partners.register(%{name: "Recovery #{number}"})
-    currency = String.slice("R#{number}", 0, 10)
-    {:ok, _program} = Ledger.create_program(partner, %{name: "Points", currency: currency})
-    user = SqlConstraints.insert_user!("recovery#{number}@example.com")
-
-    %{partner: partner, actor: {:user, user}, currency: currency}
+    partner!()
   end
 
   for {moment, description} <- [
@@ -102,7 +87,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
          partner: partner,
          currency: currency
        } = context do
-    ada = %{customer_reference: "C-3", name: "Ada", email: "recovery-ada@example.com"}
+    ada = %{customer_reference: "C-3", name: "Ada", email: "ada-#{currency}@recovery.example"}
     {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
 
     # With no points yet, the redemption is rejected. The points that the next
@@ -156,7 +141,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   test "[RM_10_11] a redemption rejected is not applied when the producer dies and reads it again",
        %{partner: partner, currency: currency} = context do
-    ada = %{customer_reference: "C-3", name: "Ada", email: "recovery-ada@example.com"}
+    ada = %{customer_reference: "C-3", name: "Ada", email: "ada-#{currency}@recovery.example"}
     {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
 
     # While the first operation stalls, the processor has the others.
@@ -185,6 +170,34 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     # None of them is applied later either.
     Process.sleep(200)
     assert balance(partner, "C-3") == 11
+  end
+
+  test "[RM_10_14] deletes only its own rows", %{currency: currency} = context do
+    import = import!(context, file(currency))
+    other = partner!()
+    other_import = import!(other, file(other.currency))
+    start_pipeline()
+    await_completion(import)
+    await_completion(other_import)
+
+    delete_rows(context)
+
+    assert_applied_once(other.partner, other_import)
+    assert Repo.get(Import, import.id) == nil
+    assert {:ok, %{total: 0}} = Members.list_members(context.partner, %{})
+  end
+
+  # A partner with a program and a user, whose rows, and those of their
+  # customers, are deleted when the test ends. Their names are of no other run.
+  defp partner! do
+    currency = "R" <> Base.encode16(:crypto.strong_rand_bytes(4))
+    {:ok, %{public_id: partner}} = Partners.register(%{name: "Recovery #{currency}"})
+    user = SqlConstraints.insert_user!("#{currency}@recovery.example")
+    context = %{partner: partner, actor: {:user, user}, currency: currency}
+    on_exit(fn -> delete_rows(context) end)
+
+    {:ok, _program} = Ledger.create_program(partner, %{name: "Points", currency: currency})
+    context
   end
 
   # Every operation of the file was applied, once.
@@ -218,7 +231,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   # A file of customers and then their operations, those of each one mixed
   # with the others'.
   defp file(currency) do
-    customers = for number <- 1..@customers, do: customer(number)
+    customers = for number <- 1..@customers, do: customer(number, currency)
 
     operations =
       for turn <- 1..@operations, number <- 1..@customers, do: operation(number, turn, currency)
@@ -232,11 +245,11 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     import
   end
 
-  defp customer(number) do
+  defp customer(number, currency) do
     %{
       record: :customer,
       customer_reference: "C-#{number}",
-      data: %{name: "Ada", email: "recovery-customer#{number}@example.com"}
+      data: %{name: "Ada", email: "customer#{number}-#{currency}@recovery.example"}
     }
   end
 
@@ -376,17 +389,39 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     account.balance
   end
 
-  defp last_id(table) do
-    %{rows: [[id]]} = Repo.query!("SELECT coalesce(max(id), 0) FROM #{table}")
-    id
-  end
-
   # The ledger rejects deletes by trigger, so this turns the triggers off for
   # its own transaction, which needs a superuser, as the test database's is.
-  defp delete_rows_after(last_ids) do
+  defp delete_rows(%{partner: partner, actor: {:user, user}}) do
+    partner = Ecto.UUID.dump!(partner)
+
+    accounts =
+      "SELECT a.id FROM accounts a JOIN programs p ON p.id = a.program_id AND p.partner_id = $1"
+
+    events = "SELECT id FROM webhook_events WHERE partner_id = $1"
+    imports = "SELECT id FROM imports WHERE partner_id = $1"
+    members = "SELECT member_id FROM enrolments WHERE partner_id = $1"
+
     Repo.transaction(fn ->
       Repo.query!("SET LOCAL session_replication_role = replica")
-      for {table, id} <- last_ids, do: Repo.query!("DELETE FROM #{table} WHERE id > $1", [id])
+
+      for delete <- [
+            "oban_jobs WHERE (args->>'event_id')::bigint IN (#{events})",
+            "webhook_events WHERE partner_id = $1",
+            "webhook_endpoints WHERE partner_id = $1",
+            "import_rows WHERE import_id IN (#{imports})",
+            "imports WHERE partner_id = $1",
+            "transactions WHERE id IN (SELECT transaction_id FROM entries WHERE account_id IN (#{accounts}))",
+            "entries WHERE account_id IN (#{accounts})",
+            "accounts WHERE id IN (#{accounts})",
+            "programs WHERE partner_id = $1",
+            "wallets WHERE member_id IN (SELECT public_id FROM members WHERE id IN (#{members}))",
+            "members WHERE id IN (#{members})",
+            "enrolments WHERE partner_id = $1",
+            "partners WHERE public_id = $1"
+          ],
+          do: Repo.query!("DELETE FROM #{delete}", [partner])
+
+      Repo.query!("DELETE FROM users WHERE public_id = $1", [Ecto.UUID.dump!(user)])
     end)
   end
 end

@@ -12,11 +12,11 @@ defmodule LoyaltyEngineApi.Endpoint do
   # Before the router, so preflight requests do not reach it.
   plug Corsica, LoyaltyEngineApi.Cors.corsica_options()
 
-  # Before the parsers, so a body that is not JSON:API is rejected undecoded.
   # A stand-in for a partner's server, outside the API (step 8.5).
   plug LoyaltyEngineApi.DemoReceiver
 
-  # An import's body is its file, which the parsers pass to the controller (D68).
+  # Before the parsers, so a body that is not JSON:API is rejected undecoded. An
+  # import's body is its file, which the parsers pass to the controller (D68).
   plug LoyaltyEngineApi.JsonApi.ContentType,
     exceptions: %{{"POST", "/api/v1/imports"} => "application/jsonl"}
 
