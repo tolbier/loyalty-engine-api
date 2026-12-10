@@ -460,8 +460,9 @@ attempts stay.
 | --- | --- | --- |
 | `public_id` | string | `evt_` and a UUID, sent as `webhook-id` in every attempt |
 | `partner_id` | reference | The partner notified |
-| `transaction_id` | reference | Unique: one event per movement |
-| `type` | string | `transaction.earned`, `transaction.redeemed`, or `transaction.reversed` |
+| `transaction_id` | reference, nullable | The movement notified; unique: one event per movement |
+| `import_id` | reference, nullable | The import notified, since step 10.6; unique: one event per import |
+| `type` | string | `transaction.earned`, `transaction.redeemed`, `transaction.reversed`, or `import.completed` |
 | `payload` | binary | The JSON body, built once and sent unchanged |
 | `status` | string | `pending`, `delivered`, or `failed` |
 | `inserted_at`, `updated_at` | timestamps | |
@@ -482,14 +483,18 @@ attempts stay.
 
 - A committed movement of a partner with an enabled endpoint has exactly one
   event and one Oban job, inserted in its transaction; a rolled-back movement
-  has neither.
+  has neither, and an import's has none.
+- An import that ends while its partner's endpoint is enabled has exactly one
+  event, inserted in the transaction that completes it.
+- An event has an import when its type is `import.completed`, and otherwise a
+  transaction, never both: the constraint `subject_is_of_type` checks it.
 - An event is `delivered` once an attempt got a `2xx`, and `failed` after its
   last attempt failed; a redelivery sets it back to `pending`.
 - Every attempt of an event signs the same payload with its own timestamp.
 - A statement trigger rejects any update, delete, or truncate of
   `webhook_attempts`.
 - Endpoints and events reference their partner, and events their
-  transaction, by public id, with `ON DELETE RESTRICT`.
+  transaction or import, by public id, with `ON DELETE RESTRICT`.
 
 ## Imports context
 

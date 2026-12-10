@@ -1,9 +1,10 @@
 defmodule LoyaltyEngine.Imports.Ports.RowQueue do
   @moduledoc """
-  Outbound port of `Imports.Pipeline` (D68): the rows of every import as a
+  Outbound port of `Imports.Pipeline` and `SettleRows` (D68): the rows of every import as a
   queue, whose pending ones are taken in order and then settled.
   """
 
+  alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Outcome
   alias LoyaltyEngine.Imports.Row
 
@@ -21,7 +22,8 @@ defmodule LoyaltyEngine.Imports.Ports.RowQueue do
 
   @doc """
   Stores the outcomes of rows, together, and completes the imports left
-  without pending rows. A row already settled keeps its own outcome.
+  without pending rows, which it returns with their progress. A row already
+  settled keeps its own outcome.
   """
-  @callback settle([{Row.t(), Outcome.t()}]) :: :ok
+  @callback settle([{Row.t(), Outcome.t()}]) :: {:ok, [Import.t()]}
 end

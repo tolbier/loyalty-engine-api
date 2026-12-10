@@ -69,16 +69,13 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
   end
 
   @impl true
-  @spec settle([{Row.t(), Outcome.t()}]) :: :ok
+  @spec settle([{Row.t(), Outcome.t()}]) :: {:ok, [Import.t()]}
   def settle(outcomes) do
-    {:ok, :settled} =
-      Repo.transact(fn ->
-        outcomes |> Enum.map(&values/1) |> settle_rows()
-        outcomes |> Enum.map(fn {row, _outcome} -> row.import_id end) |> complete_imports()
-        {:ok, :settled}
-      end)
-
-    :ok
+    Repo.transact(fn ->
+      outcomes |> Enum.map(&values/1) |> settle_rows()
+      completed = outcomes |> Enum.map(fn {row, _} -> row.import_id end) |> complete_imports()
+      {:ok, put_progress(completed)}
+    end)
   end
 
   defp values({%Row{id: id}, :applied}), do: values(id, "applied", nil, nil)
@@ -112,13 +109,17 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
       from i in Import, where: i.id in ^ids, order_by: i.id, select: i.id, lock: "FOR UPDATE"
     )
 
-    Repo.update_all(
-      from(i in Import,
-        as: :import,
-        where: i.id in ^ids and i.status == :processing and not exists(pending_rows())
-      ),
-      set: [status: :completed, updated_at: DateTime.utc_now()]
-    )
+    {_count, completed} =
+      Repo.update_all(
+        from(i in Import,
+          as: :import,
+          where: i.id in ^ids and i.status == :processing and not exists(pending_rows()),
+          select: i
+        ),
+        set: [status: :completed, updated_at: DateTime.utc_now()]
+      )
+
+    completed
   end
 
   defp pending_rows do
@@ -169,6 +170,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
 
   # The rows are counted after the imports are read, so a completed import
   # has all of its rows counted.
+  defp put_progress([]), do: []
+
   defp put_progress(imports) do
     ids = Enum.map(imports, & &1.id)
 

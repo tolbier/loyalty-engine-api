@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Webhooks.Ports.EventRecorder do
   @moduledoc """
-  Outbound port of `RecordMovement`: it records a movement's event and
-  enqueues its delivery, in the transaction of the movement (D62).
+  Outbound port of `RecordEvent`: it records an event and enqueues its
+  delivery, in the transaction of what it notifies (D62).
   """
 
   alias LoyaltyEngine.Webhooks.Event
@@ -11,7 +11,8 @@ defmodule LoyaltyEngine.Webhooks.Ports.EventRecorder do
 
   @doc """
   Records the event and enqueues its delivery, both or neither. A movement
-  already notified, such as a retried request, records nothing new.
+  or an import already notified, such as by a retried request, records nothing
+  new.
   """
   @callback insert_event(Event.t()) :: :ok
 end

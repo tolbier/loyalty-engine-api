@@ -43,7 +43,10 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   the partner's webhook endpoint as an event, `transaction.earned`,
   `transaction.redeemed`, or `transaction.reversed`: a `POST` with a JSON
   body, described under *Webhooks*, signed as
-  [Standard Webhooks](https://www.standardwebhooks.com/) defines.
+  [Standard Webhooks](https://www.standardwebhooks.com/) defines. The
+  operations of an import send none: when it ends, with every row applied or
+  failed, one `import.completed` event has its totals, and
+  `GET /api/v1/imports/{import_id}/rows` what each row did.
 
   ### Verifying a delivery
 
@@ -83,8 +86,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
 
   Delivery is at least once: an event may arrive twice, with the same
   `webhook-id`, so drop an id already processed. Events may arrive out of
-  order; each one's `timestamp` and its transaction's `insertedAt` tell when
-  it happened.
+  order; each one's `timestamp` tells when it happened.
 
   ### The endpoint and its secret
 
@@ -208,15 +210,16 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   defp webhooks do
     Map.new(
       [
-        {"transaction.earned", "An earn of points"},
-        {"transaction.redeemed", "A redemption of points"},
-        {"transaction.reversed", "A reversal of an earn or a redemption"}
+        {"transaction.earned", "An earn of points", transaction_schema()},
+        {"transaction.redeemed", "A redemption of points", transaction_schema()},
+        {"transaction.reversed", "A reversal of an earn or a redemption", transaction_schema()},
+        {"import.completed", "The end of an import", import_schema()}
       ],
-      fn {type, summary} -> {type, %{"post" => delivery(type, summary)}} end
+      fn {type, summary, data} -> {type, %{"post" => delivery(type, summary, data)}} end
     )
   end
 
-  defp delivery(type, summary) do
+  defp delivery(type, summary, data) do
     %{
       "summary" => summary,
       "description" =>
@@ -231,7 +234,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
       ],
       "requestBody" => %{
         "required" => true,
-        "content" => %{"application/json" => %{"schema" => event_schema(type)}}
+        "content" => %{"application/json" => %{"schema" => event_schema(type, data)}}
       },
       "responses" => %{
         "2XX" => %{"description" => "The event is accepted"},
@@ -249,49 +252,74 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
       "schema" => %{"type" => "string"}
     }
 
-  defp event_schema(type) do
+  defp event_schema(type, data) do
+    %{
+      "type" => "object",
+      "required" => ["id", "type", "timestamp", "data"],
+      "properties" => %{
+        "id" => %{"type" => "string", "description" => "The event's id, `evt_…`, as `webhook-id`"},
+        "type" => %{"type" => "string", "enum" => [type]},
+        "timestamp" => %{"type" => "string", "format" => "date-time"},
+        "data" => data
+      }
+    }
+  end
+
+  defp transaction_schema do
     string = %{"type" => "string"}
     uuid = %{"type" => "string", "format" => "uuid"}
     nullable = &%{"type" => [&1, "null"]}
 
     %{
       "type" => "object",
-      "required" => ["id", "type", "timestamp", "data"],
+      "description" => "The transaction, as `GET /api/v1/transactions/{id}` renders it",
+      "required" => ["id", "kind", "insertedAt", "entries"],
       "properties" => %{
-        "id" => Map.put(string, "description", "The event's id, `evt_…`, as `webhook-id`"),
-        "type" => %{"type" => "string", "enum" => [type]},
-        "timestamp" => %{"type" => "string", "format" => "date-time"},
-        "data" => %{
-          "type" => "object",
-          "description" => "The transaction, as `GET /api/v1/transactions/{id}` renders it",
-          "required" => ["id", "kind", "insertedAt", "entries"],
-          "properties" => %{
-            "id" => uuid,
-            "kind" => %{"type" => "string", "enum" => ["earn", "redeem", "reversal"]},
-            "reason" => nullable.("string"),
-            "externalReference" => nullable.("string"),
-            "insertedAt" => %{"type" => "string", "format" => "date-time"},
-            "reverses" => %{
-              "type" => ["string", "null"],
-              "format" => "uuid",
-              "description" => "The id of the reversed transaction, for a reversal"
-            },
-            "member" => %{
-              "type" => ["object", "null"],
-              "properties" => %{"id" => uuid, "customerReference" => string}
-            },
-            "entries" => %{
-              "type" => "array",
-              "items" => %{
-                "type" => "object",
-                "properties" => %{
-                  "account" => uuid,
-                  "currency" => string,
-                  "amount" => %{"type" => "integer"}
-                }
-              }
+        "id" => uuid,
+        "kind" => %{"type" => "string", "enum" => ["earn", "redeem", "reversal"]},
+        "reason" => nullable.("string"),
+        "externalReference" => nullable.("string"),
+        "insertedAt" => %{"type" => "string", "format" => "date-time"},
+        "reverses" => %{
+          "type" => ["string", "null"],
+          "format" => "uuid",
+          "description" => "The id of the reversed transaction, for a reversal"
+        },
+        "member" => %{
+          "type" => ["object", "null"],
+          "properties" => %{"id" => uuid, "customerReference" => string}
+        },
+        "entries" => %{
+          "type" => "array",
+          "items" => %{
+            "type" => "object",
+            "properties" => %{
+              "account" => uuid,
+              "currency" => string,
+              "amount" => %{"type" => "integer"}
             }
           }
+        }
+      }
+    }
+  end
+
+  defp import_schema do
+    count = &%{"type" => "integer", "minimum" => 0, "description" => &1}
+
+    %{
+      "type" => "object",
+      "description" => "The import, as `GET /api/v1/imports/{id}` renders it",
+      "required" => ["id", "totalRows", "appliedRows", "failedRows", "insertedAt"],
+      "properties" => %{
+        "id" => %{"type" => "string", "format" => "uuid"},
+        "totalRows" => count.("The file's customers and operations"),
+        "appliedRows" => count.("The rows applied"),
+        "failedRows" => count.("The rows that failed"),
+        "insertedAt" => %{
+          "type" => "string",
+          "format" => "date-time",
+          "description" => "When the file was uploaded"
         }
       }
     }

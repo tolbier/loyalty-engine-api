@@ -44,6 +44,7 @@ config :loyalty_engine, LoyaltyEngine.Imports,
   import_recorder: LoyaltyEngine.Imports.Adapters.Ecto.ImportStore,
   import_history: LoyaltyEngine.Imports.Adapters.Ecto.ImportStore,
   row_queue: LoyaltyEngine.Imports.Adapters.Ecto.ImportStore,
+  completion_notifier: LoyaltyEngine.Bridges.ImportWebhooks,
   # Whether the application starts the pipeline that applies the rows.
   start_pipeline: true
 

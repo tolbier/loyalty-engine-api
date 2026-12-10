@@ -187,7 +187,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     # Settles the import's customer, and then its operation as applied.
     defp settle_rows do
       {:ok, [customer]} = ImportStore.list_pending(10, [])
-      :ok = ImportStore.settle([{customer, :applied}])
+      {:ok, _completed} = ImportStore.settle([{customer, :applied}])
 
       key = "imports-#{System.unique_integer([:positive])}"
       SqlConstraints.insert_transaction!(key)
@@ -197,7 +197,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
 
       transaction_id = Ecto.UUID.load!(transaction_id)
       {:ok, [operation]} = ImportStore.list_pending(10, [])
-      :ok = ImportStore.settle([{operation, {:applied, transaction_id}}])
+      {:ok, _completed} = ImportStore.settle([{operation, {:applied, transaction_id}}])
       transaction_id
     end
 
@@ -250,13 +250,13 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
              } = show.()["data"]["attributes"]
 
       {:ok, [customer]} = ImportStore.list_pending(10, [])
-      :ok = ImportStore.settle([{customer, :applied}])
+      {:ok, _completed} = ImportStore.settle([{customer, :applied}])
       {:ok, [operation]} = ImportStore.list_pending(10, [])
 
       assert %{"status" => "processing", "pendingRows" => 1, "appliedRows" => 1} =
                show.()["data"]["attributes"]
 
-      :ok = ImportStore.settle([{operation, {:failed, "program_not_found"}}])
+      {:ok, _completed} = ImportStore.settle([{operation, {:failed, "program_not_found"}}])
 
       assert %{
                "status" => "completed",
@@ -309,7 +309,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     test "[RM_10_5] lists the rows of a status, keeping it in the links", context do
       %{id: id, token: token} = context
       {:ok, [customer]} = ImportStore.list_pending(10, [])
-      :ok = ImportStore.settle([{customer, {:failed, "email_mismatch"}}])
+      {:ok, _completed} = ImportStore.settle([{customer, {:failed, "email_mismatch"}}])
 
       rows = fn status ->
         token

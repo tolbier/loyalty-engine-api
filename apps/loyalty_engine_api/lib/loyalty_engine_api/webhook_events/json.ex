@@ -45,6 +45,7 @@ defmodule LoyaltyEngineApi.WebhookEvents.JSON do
         eventType: Atom.to_string(event.type),
         status: Atom.to_string(event.status),
         transactionId: event.transaction_id,
+        importId: event.import_id,
         insertedAt: event.inserted_at,
         updatedAt: event.updated_at
       }

@@ -1,20 +1,28 @@
 defmodule LoyaltyEngine.Webhooks do
   @moduledoc """
   Public facade of the webhooks context (D62), which notifies each partner of
-  its movements: every earn, redemption, and reversal records an event in the
-  movement's transaction, and Oban delivers it, signed, to the partner's
-  endpoint, retrying until it is delivered or its attempts run out.
+  its movements and of the end of its imports (D68). Each earn, redemption,
+  reversal, and completed import records an event in its transaction, and Oban
+  delivers it, signed, to the partner's endpoint, retrying until it is
+  delivered or its attempts run out. The movements of an import record none.
   """
 
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Ledger, LoyaltyEngine.Members],
+    deps: [
+      LoyaltyEngine.Imports,
+      LoyaltyEngine.Infrastructure,
+      LoyaltyEngine.Ledger,
+      LoyaltyEngine.Members
+    ],
     exports: [Endpoint, Event, Attempt, Signature]
 
+  alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Event
   alias LoyaltyEngine.Webhooks.Signature
   alias LoyaltyEngine.Webhooks.UseCases.ManageEndpoint
+  alias LoyaltyEngine.Webhooks.UseCases.RecordImport
   alias LoyaltyEngine.Webhooks.UseCases.RecordMovement
   alias LoyaltyEngine.Webhooks.UseCases.ReviewEvents
 
@@ -29,6 +37,15 @@ defmodule LoyaltyEngine.Webhooks do
   """
   @spec record_movement(Ecto.UUID.t(), Transaction.t()) :: :ok
   defdelegate record_movement(partner_id, transaction), to: RecordMovement, as: :call
+
+  @doc """
+  Records the event of a partner's completed import, with its progress, and
+  enqueues its delivery, in the caller's database transaction. A partner
+  without an enabled endpoint records nothing, and an import already recorded
+  records nothing new.
+  """
+  @spec record_import(Import.t()) :: :ok
+  defdelegate record_import(import), to: RecordImport, as: :call
 
   @doc """
   Creates the endpoint of a partner being registered, at the demo receiver,

@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.Imports do
 
   use Boundary,
     deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Ledger, LoyaltyEngine.Members],
-    exports: [Import, Pipeline]
+    exports: [Import, Pipeline, Ports.CompletionNotifier]
 
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile

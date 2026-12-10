@@ -7,7 +7,7 @@ of its rows, step by step: which modules act, which rows of
 has the reasons behind the design.
 
 Uploading a file, applying its rows, and following it exist today, since steps
-10.2 to 10.5 of [the roadmap](REQUIREMENTS.md).
+10.2 to 10.6 of [the roadmap](REQUIREMENTS.md).
 [What is still missing](#what-is-still-missing) lists the rest.
 
 ## The idea in one minute
@@ -68,7 +68,9 @@ flowchart TB
     AcceptFile --> Recorder([ImportRecorder port])
     Pipeline --> Producer
     Producer --> Queue([RowQueue port])
-    Pipeline -->|settles outcomes| Queue
+    Pipeline -->|settles outcomes| SettleRows
+    SettleRows --> Queue
+    SettleRows --> Notifier([CompletionNotifier port])
     Pipeline --> ApplyRow
     ApplyRow --> ApplyCustomer
     ApplyRow --> ApplyOperation
@@ -79,6 +81,8 @@ flowchart TB
   ApplyCustomer --> Members[Members facade]
   ApplyOperation --> Members
   ApplyOperation --> Ledger[Ledger facade]
+  Bridge[Bridges.ImportWebhooks] -. implements .-> Notifier
+  Bridge --> Webhooks[Webhooks facade]
   Store --> DB[(PostgreSQL)]
 ```
 
@@ -492,7 +496,8 @@ Three things differ from a movement made through the API:
   `import:Acme:op-1`, so the partner's own id identifies an operation in every
   file it uploads.
 - **The actor** is whoever uploaded the file.
-- **No webhook** is sent: a file could cause thousands.
+- **No webhook** is sent: a file could cause thousands. The import sends one
+  when it ends.
 
 A redemption of more points than the customer has fails with
 `insufficient_balance`, as it does through the API.
@@ -526,27 +531,59 @@ Ada's balance is 70 ACME. No row is pending, so the import is complete.
 
 ## Step 5. Complete the import
 
-Storing the outcomes of the last rows also completes their import, in the same
-transaction:
+Storing the outcomes of the last rows also completes their import and records
+its webhook event, in the same transaction:
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant B as Batcher
+  participant U as SettleRows
   participant S as ImportStore
+  participant W as Bridges.ImportWebhooks, Webhooks facade
   participant DB as PostgreSQL
-  B->>S: settle the outcomes
-  S->>DB: BEGIN
+  B->>U: the outcomes
+  U->>DB: BEGIN
+  U->>S: settle(outcomes)
   S->>DB: UPDATE the rows that are pending
   S->>DB: lock the imports of those rows
   S->>DB: UPDATE the imports without pending rows, completed
-  S->>DB: COMMIT
-  S-->>B: ok
+  S->>DB: count the applied and failed rows of those completed
+  S-->>U: the imports completed
+  loop each import completed
+    U->>W: notify(import)
+    W->>DB: INSERT the import.completed event and its delivery job
+  end
+  U->>DB: COMMIT
+  U-->>B: ok
 ```
 
 The lock is for two processes that settle the last rows of an import at the
 same time: without it, each would see the other's rows still pending, and
 neither would complete it.
+
+Only one transaction takes an import from `processing` to `completed`, so it
+has one event, whose totals tell the partner that it ended:
+
+```json
+{
+  "id": "evt_5f0e3a52-0f0b-4c39-9d8c-0a4f5d1f7c11",
+  "type": "import.completed",
+  "timestamp": "2026-12-10T10:00:02.481920Z",
+  "data": {
+    "id": "9b2f7c1e-6f0d-4f6e-8a55-2d1c3b4a5e6f",
+    "totalRows": 6,
+    "appliedRows": 4,
+    "failedRows": 2,
+    "insertedAt": "2026-12-10T10:00:00.120334Z"
+  }
+}
+```
+
+Oban delivers it, signed, like any other event, and an endpoint that is disabled
+records none. Were recording it to fail, nothing of the transaction would be
+stored: the last rows would stay pending and be tried again, without effect on
+the points.
 
 ## Step 6. Follow the import
 
@@ -757,5 +794,4 @@ Two limits to keep in mind:
 
 | Step | What it adds |
 | --- | --- |
-| 10.6 | Notifies the end of an import with one webhook |
 | 10.7 | Verifies the recovery halfway through a file, ledger included |

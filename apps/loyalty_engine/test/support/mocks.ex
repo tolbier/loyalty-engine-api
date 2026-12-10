@@ -44,6 +44,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Imports.Ports.ImportRecorder,
     LoyaltyEngine.Imports.Ports.ImportHistory,
     LoyaltyEngine.Imports.Ports.RowQueue,
+    LoyaltyEngine.Imports.Ports.CompletionNotifier,
     LoyaltyEngine.Audit.Ports.EntryRecorder,
     LoyaltyEngine.Audit.Ports.EntryCatalog,
     LoyaltyEngine.Webhooks.Ports.EndpointRegistrar,
