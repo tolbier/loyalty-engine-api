@@ -13,6 +13,8 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   alias LoyaltyEngine.Imports.Pipeline
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.RowQueueMock
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
@@ -22,9 +24,10 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
 
   setup :set_mox_global
 
-  # The enrolment notifier's double has no stub, so a notice fails the test.
+  # The doubles that notify an enrolment and a movement have no stub, so a
+  # notice fails its row.
   setup do
-    for adapter <- [ImportStore, MemberStore, WalletStore, PartnerStore],
+    for adapter <- [ImportStore, MemberStore, WalletStore, LedgerStore, PartnerStore],
         do: stub_with_adapter(adapter)
 
     %{partner: Partners.demo_partner_id()}
@@ -37,6 +40,22 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
       customer_reference: reference,
       data: %{name: name, email: email}
     }
+  end
+
+  defp operation(line, reference, id, type, amount) do
+    %{
+      line: line,
+      record: :operation,
+      customer_reference: reference,
+      data: %{operation_id: id, type: type, currency: "DEMO", amount: amount}
+    }
+  end
+
+  # The balance of the partner's customer, in its only program.
+  defp balance(partner, reference) do
+    {:ok, %{member: %{public_id: id}}} = Members.fetch_member_by_reference(partner, reference)
+    %{^id => [wallet]} = Ledger.list_wallets_by_members(partner, [id])
+    Enum.map(wallet.accounts, & &1.balance)
   end
 
   defp import!(partner, rows) do
@@ -88,34 +107,6 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert SqlConstraints.count("wallets") == 1
   end
 
-  test "[RM_10_3] a failed row does not stop the others, and the operations wait", %{
-    partner: partner
-  } do
-    operation = %{
-      line: 4,
-      record: :operation,
-      customer_reference: "C-1",
-      data: %{operation_id: "op-1", type: "earn", currency: "DEMO", amount: 5}
-    }
-
-    import =
-      import!(partner, [
-        customer(1, "C-1", "ada@example.com"),
-        customer(2, "C-2", "nope"),
-        customer(3, "C-3", "bob@example.com"),
-        operation
-      ])
-
-    with_pipeline(fn ->
-      assert_outcomes(import, [
-        {:applied, nil},
-        {:failed, "email_invalid_format"},
-        {:applied, nil},
-        {:pending, nil}
-      ])
-    end)
-  end
-
   test "[RM_10_3] applies the rows of a customer in the order of the file", %{partner: partner} do
     names = for n <- 1..30, do: "Name #{n}"
 
@@ -162,5 +153,91 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
       second = import!(partner, [customer(1, "C-2", "bob@example.com")])
       assert_outcomes(second, [{:applied, nil}])
     end)
+  end
+
+  test "[RM_10_4] an operation waits for the customers of its file", %{partner: partner} do
+    import =
+      import!(partner, [
+        customer(1, "C-1", "ada@example.com"),
+        customer(2, "C-2", "bob@example.com"),
+        operation(3, "C-1", "op-1", "earn", 100)
+      ])
+
+    # What is pending when the operation is first taken from the queue.
+    test = self()
+
+    stub(RowQueueMock, :list_pending, fn limit, except ->
+      {:ok, rows} = ImportStore.list_pending(limit, except)
+
+      if Enum.any?(rows, &(&1.record == :operation)),
+        do: send(test, {:released, outcomes(import)})
+
+      {:ok, rows}
+    end)
+
+    with_pipeline(fn -> assert_outcomes(import, List.duplicate({:applied, nil}, 3)) end)
+
+    assert_received {:released, [{:applied, nil}, {:applied, nil}, {:pending, nil}]}
+  end
+
+  test "[RM_10_4] applies the operations of a customer in order, and completes the import", %{
+    partner: partner
+  } do
+    import =
+      import!(partner, [
+        customer(1, "C-1", "ada@example.com"),
+        operation(2, "C-1", "op-1", "earn", 100),
+        operation(3, "C-1", "op-2", "redeem", 70),
+        operation(4, "C-1", "op-3", "earn", 20),
+        operation(5, "C-1", "op-4", "redeem", 50)
+      ])
+
+    with_pipeline(fn -> assert_outcomes(import, List.duplicate({:applied, nil}, 5)) end)
+
+    assert balance(partner, "C-1") == [0]
+    assert Repo.get!(Import, import.id).status == :completed
+  end
+
+  test "[RM_10_4] a failed row does not stop the others", %{partner: partner} do
+    import =
+      import!(partner, [
+        customer(1, "C-1", "ada@example.com"),
+        customer(2, "C-2", "nope"),
+        operation(3, "C-1", "op-1", "redeem", 1),
+        operation(4, "C-2", "op-2", "earn", 5),
+        operation(5, "C-1", "op-3", "earn", 10)
+      ])
+
+    with_pipeline(fn ->
+      assert_outcomes(import, [
+        {:applied, nil},
+        {:failed, "email_invalid_format"},
+        {:failed, "insufficient_balance"},
+        {:failed, "unknown_customer"},
+        {:applied, nil}
+      ])
+    end)
+
+    assert balance(partner, "C-1") == [10]
+    assert Repo.get!(Import, import.id).status == :completed
+  end
+
+  test "[RM_10_4] the same file uploaded again moves no points", %{partner: partner} do
+    rows = [
+      customer(1, "C-1", "ada@example.com"),
+      operation(2, "C-1", "op-1", "earn", 100),
+      operation(3, "C-1", "op-2", "redeem", 30)
+    ]
+
+    first = import!(partner, rows)
+    second = import!(partner, rows)
+
+    with_pipeline(fn ->
+      for import <- [first, second],
+          do: assert_outcomes(import, List.duplicate({:applied, nil}, 3))
+    end)
+
+    assert balance(partner, "C-1") == [70]
+    assert SqlConstraints.count("transactions") == 2
   end
 end

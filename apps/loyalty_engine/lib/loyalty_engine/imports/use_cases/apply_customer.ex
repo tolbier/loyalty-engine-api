@@ -54,11 +54,6 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
     do: String.downcase(known) == String.downcase(email)
 
   defp outcome({:ok, %Enrolment{}}), do: :applied
-  defp outcome({:error, {:invalid, errors}}), do: {:failed, invalid_reason(errors)}
+  defp outcome({:error, {:invalid, errors}}), do: Outcome.invalid(errors, @fields)
   defp outcome({:error, :already_enrolled}), do: {:failed, "already_enrolled"}
-
-  defp invalid_reason(errors) do
-    field = Enum.find(@fields, &is_map_key(errors, &1))
-    "#{field}_#{errors[field]}"
-  end
 end

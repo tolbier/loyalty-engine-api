@@ -178,7 +178,8 @@ curl -i -X POST http://localhost:4000/api/v1/webhook-events/evt_.../redelivery \
 ```
 
 They also upload a file of customers and operations, one JSON object per line,
-whose customers are then enrolled, or renamed, in the background:
+whose customers are enrolled, or renamed, and then whose operations are applied,
+in the background:
 
 ```bash
 curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY" \

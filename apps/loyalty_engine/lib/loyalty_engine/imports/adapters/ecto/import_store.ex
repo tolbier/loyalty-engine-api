@@ -42,8 +42,10 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
     {:ok,
      Repo.all(
        from r in Row,
+         as: :row,
          join: i in assoc(r, :import),
-         where: r.status == :pending and r.record == :customer and r.id not in ^except,
+         where: r.status == :pending and r.id not in ^except,
+         where: r.record == :customer or not exists(pending_customers()),
          order_by: r.id,
          limit: ^limit,
          preload: [import: i]
@@ -54,27 +56,71 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
       {:error, :unavailable}
   end
 
+  # The customers still pending of the import of a row.
+  defp pending_customers do
+    from c in Row,
+      where:
+        c.import_id == parent_as(:row).import_id and c.status == :pending and
+          c.record == :customer,
+      select: 1
+  end
+
   @impl true
   @spec settle([{Row.t(), Outcome.t()}]) :: :ok
   def settle(outcomes) do
-    ids_by_outcome =
-      Enum.group_by(outcomes, fn {_row, outcome} -> outcome end, fn {row, _outcome} -> row.id end)
-
     {:ok, :settled} =
       Repo.transact(fn ->
-        Enum.each(ids_by_outcome, fn {outcome, ids} ->
-          Repo.update_all(
-            from(r in Row, where: r.id in ^ids and r.status == :pending),
-            set: changes(outcome)
-          )
-        end)
-
+        outcomes |> Enum.map(&values/1) |> settle_rows()
+        outcomes |> Enum.map(fn {row, _outcome} -> row.import_id end) |> complete_imports()
         {:ok, :settled}
       end)
 
     :ok
   end
 
-  defp changes(:applied), do: [status: :applied]
-  defp changes({:failed, reason}), do: [status: :failed, reason: reason]
+  defp values({%Row{id: id}, :applied}), do: values(id, "applied", nil, nil)
+
+  defp values({%Row{id: id}, {:applied, transaction_id}}),
+    do: values(id, "applied", nil, transaction_id)
+
+  defp values({%Row{id: id}, {:failed, reason}}), do: values(id, "failed", reason, nil)
+
+  defp values(id, status, reason, transaction_id),
+    do: %{id: id, status: status, reason: reason, transaction_id: transaction_id}
+
+  defp settle_rows(values) do
+    types = %{id: :integer, status: :string, reason: :string, transaction_id: Ecto.UUID}
+
+    Repo.update_all(
+      from(r in Row,
+        join: v in values(values, types),
+        on: v.id == r.id,
+        where: r.status == :pending,
+        update: [set: [status: v.status, reason: v.reason, transaction_id: v.transaction_id]]
+      ),
+      []
+    )
+  end
+
+  # The imports are locked first, so of two processes that settle the last
+  # rows of one, the second sees the rows of the first.
+  defp complete_imports(ids) do
+    Repo.all(
+      from i in Import, where: i.id in ^ids, order_by: i.id, select: i.id, lock: "FOR UPDATE"
+    )
+
+    Repo.update_all(
+      from(i in Import,
+        as: :import,
+        where: i.id in ^ids and i.status == :processing and not exists(pending_rows())
+      ),
+      set: [status: :completed, updated_at: DateTime.utc_now()]
+    )
+  end
+
+  defp pending_rows do
+    from r in Row,
+      where: r.import_id == parent_as(:import).id and r.status == :pending,
+      select: 1
+  end
 end

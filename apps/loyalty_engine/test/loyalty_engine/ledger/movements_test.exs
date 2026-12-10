@@ -206,4 +206,20 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       assert {:ok, _reversal} = Ledger.reverse_transaction(@partner, attrs, {:api_key, @key})
     end
   end
+
+  test "[RM_10_4] moves points without notifying them when asked not to" do
+    transaction = %Transaction{type: :earn}
+    expect(PointsMoverMock, :earn, fn @partner, _request -> {:ok, transaction} end)
+    expect(PointsMoverMock, :redeem, fn @partner, _request -> {:ok, transaction} end)
+
+    attrs = %{
+      wallet_id: Ecto.UUID.generate(),
+      currency: "DEMO",
+      amount: 100,
+      idempotency_key: "order-42"
+    }
+
+    assert Ledger.earn_points(@partner, attrs, nil, notify: false) == {:ok, transaction}
+    assert Ledger.redeem_points(@partner, attrs, nil, notify: false) == {:ok, transaction}
+  end
 end

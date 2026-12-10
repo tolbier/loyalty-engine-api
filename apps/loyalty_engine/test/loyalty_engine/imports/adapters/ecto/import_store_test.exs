@@ -11,7 +11,10 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   @partner "00000000-0000-4000-8000-000000000001"
 
   defp new_import(total_rows) do
-    actor = {:user, SqlConstraints.insert_user!("importer@example.com")}
+    actor =
+      {:user,
+       SqlConstraints.insert_user!("importer#{System.unique_integer([:positive])}@example.com")}
+
     Import.new(@partner, actor, total_rows)
   end
 
@@ -116,5 +119,63 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
 
       assert %Row{status: :applied, reason: nil} = Repo.get!(Row, row.id)
     end
+  end
+
+  describe "the operations of the queue" do
+    test "[RM_10_4] wait while a customer of their import is pending, and only of theirs" do
+      insert!([customer(1), row(2)])
+      free = insert!([row(1)])
+
+      assert [%Row{line: 1, record: :customer} = customer, %Row{record: :operation} = other] =
+               pending(10, [])
+
+      assert other.import_id == free.id
+
+      # A customer taken from the queue is pending until it settles.
+      assert [%Row{id: id}] = pending(10, [customer.id])
+      assert id == other.id
+
+      :ok = ImportStore.settle([{customer, {:failed, "email_required"}}])
+      assert [%Row{line: 2, record: :operation}, %Row{line: 1}] = pending(10, [])
+    end
+
+    test "[RM_10_4] settle with their transaction" do
+      insert!([row(1)])
+      [row] = pending(1, [])
+      SqlConstraints.insert_transaction!("import-store-test")
+
+      %{rows: [[transaction_id]]} =
+        Repo.query!("SELECT public_id FROM transactions WHERE idempotency_key = $1", [
+          "import-store-test"
+        ])
+
+      transaction_id = Ecto.UUID.load!(transaction_id)
+      :ok = ImportStore.settle([{row, {:applied, transaction_id}}])
+
+      assert %Row{status: :applied, transaction_id: ^transaction_id} = Repo.get!(Row, row.id)
+    end
+
+    test "[RM_10_4] the database rejects an applied operation without its transaction" do
+      %Import{id: id} = insert!([row(1)])
+
+      assert SqlConstraints.error_code(
+               "UPDATE import_rows SET status = 'applied' WHERE import_id = $1",
+               [id]
+             ) == :check_violation
+    end
+  end
+
+  test "[RM_10_4] an import is completed when its last row settles, and no other is" do
+    import = insert!([customer(1), customer(2)])
+    other = insert!([customer(1)])
+    [first, second, _other] = pending(10, [])
+
+    :ok = ImportStore.settle([{first, :applied}])
+    assert Repo.get!(Import, import.id).status == :processing
+
+    :ok = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
+    assert %Import{status: :completed, updated_at: updated_at} = Repo.get!(Import, import.id)
+    assert DateTime.after?(updated_at, import.updated_at)
+    assert Repo.get!(Import, other.id).status == :processing
   end
 end

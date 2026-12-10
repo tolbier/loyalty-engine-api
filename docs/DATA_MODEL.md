@@ -519,9 +519,12 @@ and stored since step 10.2. The uploaded file itself is not kept.
 | `data` | JSON map | The record's other fields: a customer's `name` and `email`, or an operation's `operation_id`, `type`, `currency`, `amount`, and `external_reference` |
 | `status` | string | `pending`, `applied`, or `failed` |
 | `reason` | string, nullable | The code of why it failed |
+| `transaction_id` | reference, nullable | The transaction of an applied operation, by its public id |
 
 A partial index on the pending rows, since step 10.3, finds the next ones of
-every import in order. A row goes from `pending` to `applied` or `failed` once.
+every import in order, and since step 10.4 another finds the imports with
+pending customers, whose operations wait. A row goes from `pending` to `applied`
+or `failed` once.
 
 ### Imports invariants
 
@@ -530,6 +533,8 @@ every import in order. A row goes from `pending` to `applied` or `failed` once.
 | An import and all its rows are stored together or not at all | `ImportStore` inserts them in one transaction | Transaction atomicity |
 | An import has one actor | `Import.new/3` takes it | Check `imports_one_actor` |
 | A row has a reason exactly when it failed | A new row is pending, without one | Check `import_rows_reason_when_failed` |
+| An applied operation, and no other row, has its transaction | `ApplyOperation` returns it | Check `import_rows_transaction_when_applied` |
+| An import is completed when none of its rows is pending | `ImportStore` completes it as it settles them, with the import locked | |
 | A file has at least one row | `ImportFile` rejects an empty file | Check `imports_total_rows_positive` |
 | An import belongs to an existing partner and actor | The request's, from the API's scope | Foreign keys with restricted deletion |
 

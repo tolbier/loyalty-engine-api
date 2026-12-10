@@ -1871,7 +1871,7 @@
     "/api/v1/imports": {
       "post": {
         "callbacks": {},
-        "description": "Stores the rows of a JSON Lines file as pending, or rejects the file whole\nwhen a line is not valid, a customer comes after an operation, or it has\nover 10 MB or 50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters.\n",
+        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid, a customer comes after an operation, or it has over 10 MB or\n50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters, so uploading it\nagain applies nothing twice.\n",
         "operationId": "createImport",
         "parameters": [],
         "requestBody": {

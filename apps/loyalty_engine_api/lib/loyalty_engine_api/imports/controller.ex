@@ -25,10 +25,12 @@ defmodule LoyaltyEngineApi.Imports.Controller do
     operation_id: "createImport",
     summary: "Import a file of customers and operations",
     description: """
-    Stores the rows of a JSON Lines file as pending, or rejects the file whole
-    when a line is not valid, a customer comes after an operation, or it has
-    over 10 MB or 50,000 lines. An `operationId` identifies an operation among
-    the partner's, with 1 to 200 printable ASCII characters.
+    Stores the rows of a JSON Lines file and applies them in the background,
+    the customers before the operations, or rejects the file whole when a line
+    is not valid, a customer comes after an operation, or it has over 10 MB or
+    50,000 lines. An `operationId` identifies an operation among
+    the partner's, with 1 to 200 printable ASCII characters, so uploading it
+    again applies nothing twice.
     """,
     parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),

@@ -127,9 +127,9 @@ and `Infrastructure`; `Bridges` on `Ledger` and `Webhooks`, whose facades it
 bridges, and nothing depends on it but the configuration, so `Ledger` does not
 depend on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
 `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
-onboard a partner (D51), `Imports` on `Members` and `Infrastructure`, `Ledger`,
-`Identity`, `Audit`, and `Health` only on `Infrastructure`, `Identity` exports
-its `User` and `UserToken` entities, `Ledger` its `Program`, `Wallet`,
+onboard a partner (D51), `Imports` on `Members`, `Ledger`, and `Infrastructure`,
+`Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Identity`
+exports its `User` and `UserToken` entities, `Ledger` its `Program`, `Wallet`,
 `Transaction`, `Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its
 `Endpoint`, `Event`, `Attempt`, and `Signature`, `Members` its `Member` and
 `Enrolment`, `Partners` its `Partner`, `Audit` its `Entry`, `Imports` its
@@ -831,7 +831,7 @@ apps/loyalty_engine/lib/loyalty_engine/
     pipeline.ex               # Broadway pipeline that applies the rows
     pipeline/producer.ex      # reads the pending rows on demand
     use_cases/                # accept_file.ex, apply_row.ex,
-                              # apply_customer.ex
+                              # apply_customer.ex, apply_operation.ex
     ports/                    # import_recorder, row_queue
     adapters/ecto/            # ImportStore: import_recorder, row_queue
   bridges.ex                  # boundary of the bridges between contexts
@@ -1302,7 +1302,7 @@ sequenceDiagram
 Since step 8.2 every movement notifies its partner's webhook endpoint (D62).
 The movement use cases, `EarnPoints`, `RedeemPoints`, and
 `ReverseTransaction`, run the `PointsMover` call through
-`NotifiedMovement.run/2`: in one `Infrastructure.Transaction`, it moves the
+`NotifiedMovement.run/3`: in one `Infrastructure.Transaction`, it moves the
 points and, when the movement succeeds, calls the ledger's `MovementNotifier`
 port with the partner and the transaction. A rejected movement notifies
 nothing, and a notification that fails rolls the movement back.
@@ -1463,8 +1463,8 @@ Since step 10.2 a partner uploads a file of its customers and operations with
 decides: an API key, a user of the partner, or an operator acting for it.
 [The imports walkthrough](IMPORTS_WALKTHROUGH.md) follows a file through it. The
 body is the file, in JSON Lines. The file is stored as an import with a pending
-row per line. Since step 10.3 a pipeline applies its customers; nothing applies
-its operations yet, so they stay pending and the import `processing`.
+row per line. A pipeline applies its customers, since step 10.3, and then its
+operations, since step 10.4, and completes the import when no row is pending.
 
 `Imports.Controller` reads the body, up to 10 MB, and calls
 `Imports.accept_file/3` through the audit trail, which records
@@ -1525,7 +1525,7 @@ flowchart LR
   Producer --> P2[processor 2]
   Producer --> P3[processor 3]
   Producer --> P4[processor 4]
-  P1 & P2 & P3 & P4 -->|ApplyRow, ApplyCustomer| Members[Members facade]
+  P1 & P2 & P3 & P4 -->|ApplyRow| Facades[Members and Ledger facades]
   P1 & P2 & P3 & P4 -->|outcomes| Batcher[batcher, up to 100 or 500 ms]
   Batcher -->|settle in one transaction| DB
   Batcher -. acknowledges .-> Producer
@@ -1535,11 +1535,13 @@ flowchart LR
   through the `RowQueue` port, which `ImportStore` implements. With none left,
   or with the database unavailable, it looks again a second later. It is also
   the acknowledger of its messages, so it knows which rows are in the pipeline,
-  still pending in the database, and leaves them out.
+  still pending in the database, and leaves them out. It takes no operation of
+  an import while a customer of it is pending.
 - A processor calls the `ApplyRow` use case, which tries an unexpected error
   three times in place, and then fails the row with `internal_error`. One
   processor takes all the rows of a customer, in their order.
-- The batcher stores the outcomes. If it cannot, the rows are acknowledged all
+- The batcher stores the outcomes, and completes the imports left without
+  pending rows, in one transaction. If it cannot, the rows are acknowledged all
   the same and stay pending, so the producer reads them again, and applying
   them twice changes nothing.
 
@@ -1547,7 +1549,15 @@ flowchart LR
 enrolments with `Members.fetch_member_by_reference/2`. It enrols an unknown one
 with `Members.enrol/3`, without a notice, and changes only the name of a known
 one, with `Members.rename/2`; a missing or blank name or email changes nothing.
-A row fails with one of these reasons:
+
+`ApplyOperation` finds the customer's wallet through `Members` and `Ledger`, and
+calls `Ledger.earn_points/4` or `Ledger.redeem_points/4` as the actor that
+uploaded the file, with `notify: false`, so it records no webhook event. The
+idempotency key is `import:<partner id>:<operationId>`: an operation applied or
+uploaded again answers its first transaction and moves no points. The row keeps
+the public id of its transaction.
+
+A row fails with one of these reasons. Those of a customer:
 
 | Reason | When |
 | --- | --- |
@@ -1556,7 +1566,19 @@ A row fails with one of these reasons:
 | `name_required`, `email_required` | An unknown customer comes without it |
 | `name_too_long`, `customer_reference_too_long` | Over 100 characters |
 | `email_invalid_format` | The email is not one |
-| `internal_error` | An unexpected error, three times |
+
+Those of an operation:
+
+| Reason | When |
+| --- | --- |
+| `unknown_customer` | The partner has no such customer, as when its enrolment failed |
+| `insufficient_balance` | A redemption of more points than the customer has |
+| `program_not_found` | The partner has no program with that currency |
+| `idempotency_key_reused` | Its `operationId` was another operation's |
+| `amount_not_positive`, `amount_too_large` | The amount is not from 1 to 1,000,000,000 |
+| `external_reference_too_long` | Over 255 characters |
+
+And `internal_error`, of either, an unexpected error three times.
 
 ### CORS
 
@@ -1814,7 +1836,7 @@ its operation declares for that status (D40).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The import pipeline from pending rows to outcomes, a row whose outcome is not stored, and each result of a customer, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:integration` | The import pipeline from pending rows to outcomes, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, and each reason to reject it, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

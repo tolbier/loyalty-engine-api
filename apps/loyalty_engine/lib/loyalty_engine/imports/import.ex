@@ -45,6 +45,11 @@ defmodule LoyaltyEngine.Imports.Import do
   def new(partner_id, actor, total_rows),
     do: put_actor(%__MODULE__{partner_id: partner_id, total_rows: total_rows}, actor)
 
+  @doc "Who uploaded the import."
+  @spec actor(t()) :: actor()
+  def actor(%__MODULE__{acted_by_user_id: nil, acted_by_api_key_id: id}), do: {:api_key, id}
+  def actor(%__MODULE__{acted_by_user_id: id}), do: {:user, id}
+
   defp put_actor(import, {:user, id}), do: %{import | acted_by_user_id: id}
   defp put_actor(import, {:api_key, id}), do: %{import | acted_by_api_key_id: id}
 end

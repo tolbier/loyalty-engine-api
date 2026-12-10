@@ -22,6 +22,7 @@ defmodule LoyaltyEngine.Ledger do
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Ledger.UseCases.Activity.SummarizeActivity
   alias LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints
+  alias LoyaltyEngine.Ledger.UseCases.Movements.NotifiedMovement
   alias LoyaltyEngine.Ledger.UseCases.Movements.RedeemPoints
   alias LoyaltyEngine.Ledger.UseCases.Movements.ReverseTransaction
   alias LoyaltyEngine.Ledger.UseCases.Overview.BrowseLedger
@@ -43,6 +44,9 @@ defmodule LoyaltyEngine.Ledger do
 
   @typedoc "Who records a movement (D52); `nil` for the platform's own tasks."
   @type actor :: LoyaltyEngine.Ledger.RequestFields.actor()
+
+  @typedoc "Options of an earn or a redemption."
+  @type movement_opts :: NotifiedMovement.opts()
 
   @typedoc "The programs of a page, their total number, and the page."
   @type program_listing :: ListPrograms.listing()
@@ -72,11 +76,14 @@ defmodule LoyaltyEngine.Ledger do
   optional `:external_reference`. It records the transaction, its entries,
   and the balance together, or nothing. A retry with the same key and request
   returns the original transaction and earns nothing (D28). The transaction
-  records the `actor` that earned the points (D52).
+  records the `actor` that earned the points (D52). The movement is notified,
+  as to the partner's webhooks, unless `notify: false`.
   """
-  @spec earn_points(partner_id(), term(), actor()) ::
+  @spec earn_points(partner_id(), term(), actor(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, EarnPoints.error()}
-  defdelegate earn_points(partner_id, attrs, actor \\ nil), to: EarnPoints, as: :call
+  defdelegate earn_points(partner_id, attrs, actor \\ nil, opts \\ []),
+    to: EarnPoints,
+    as: :call
 
   @doc """
   Redeems points of a wallet in the program of the given currency, with the
@@ -84,11 +91,14 @@ defmodule LoyaltyEngine.Ledger do
   and the debit together, or nothing; it returns
   `{:error, :insufficient_balance}` when the balance does not cover the amount,
   and never makes it negative. A retry with the same key and request returns
-  the original transaction and redeems nothing (D28).
+  the original transaction and redeems nothing (D28). It is notified as an
+  earn is.
   """
-  @spec redeem_points(partner_id(), term(), actor()) ::
+  @spec redeem_points(partner_id(), term(), actor(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
-  defdelegate redeem_points(partner_id, attrs, actor \\ nil), to: RedeemPoints, as: :call
+  defdelegate redeem_points(partner_id, attrs, actor \\ nil, opts \\ []),
+    to: RedeemPoints,
+    as: :call
 
   @doc """
   Reverses an earn or a redemption with a compensating transaction, with the

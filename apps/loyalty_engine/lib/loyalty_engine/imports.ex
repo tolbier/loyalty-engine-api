@@ -3,11 +3,11 @@ defmodule LoyaltyEngine.Imports do
   Public facade of the imports context (D68), which takes a partner's file of
   customers and operations on them. Accepting a file stores its rows as
   pending, and `Imports.Pipeline` applies its customers through the `Members`
-  facade.
+  facade and then its operations through the `Ledger` facade.
   """
 
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Members],
+    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Ledger, LoyaltyEngine.Members],
     exports: [Import, Pipeline]
 
   alias LoyaltyEngine.Imports.Import
