@@ -1913,7 +1913,8 @@ triggers turned off for that transaction only.
 Since step 10.7 the imports' `RecoveryTest` commits for real too, with the
 sandbox in its `:auto` mode, so each process has its own connection: the test
 kills the pipeline's processes while they use them, and PostgreSQL rolls their
-transactions back. It deletes every row committed since it started.
+transactions back. Each test uses its own partner, and since step 10.14 deletes
+only the rows of that partner and its customers.
 
 ```mermaid
 sequenceDiagram

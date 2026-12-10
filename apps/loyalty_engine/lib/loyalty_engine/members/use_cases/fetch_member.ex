@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Members.UseCases.FetchMember do
   @moduledoc """
   Use case that fetches a member a partner enrolled, or several, by the
-  members' public ids, or one by the partner's customer reference. An id that is not a UUID cannot belong to a member, so
-  it is not found without a lookup.
+  members' public ids, or one by the partner's customer reference. An id that
+  is not a UUID cannot belong to a member, so it is not found without a lookup.
   """
 
   alias LoyaltyEngine.Infrastructure.Config

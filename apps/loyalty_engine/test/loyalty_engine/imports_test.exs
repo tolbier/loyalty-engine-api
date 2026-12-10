@@ -93,7 +93,7 @@ defmodule LoyaltyEngine.ImportsTest do
   end
 
   test "[RM_10_2] reads Windows lines and a byte order mark, and skips blank lines, which count" do
-    content = "﻿" <> @customer <> "\r\n\r\n" <> @operation <> "\r\n"
+    content = "\uFEFF" <> @customer <> "\r\n\r\n" <> @operation <> "\r\n"
 
     assert [%{line: 1, record: :customer}, %{line: 3, record: :operation}] = rows(content)
   end

@@ -29,7 +29,7 @@ defmodule LoyaltyEngine.Imports.ImportFile do
   @max_bytes 10_000_000
   @max_lines 50_000
   @spaces ~c" \t\r\v\f"
-  @byte_order_mark "﻿"
+  @byte_order_mark "\uFEFF"
 
   @doc "The size of the largest file, in bytes."
   @spec max_bytes() :: pos_integer()
