@@ -52,4 +52,19 @@ defmodule LoyaltyEngine.Identity.UserTest do
     assert User.error_codes(User.registration_changeset(%{email: "a@b.co", partner_id: "42"})) ==
              %{partner_id: :invalid_format}
   end
+
+  test "[RM_9_8] validates an email alone as in a registration, anything but a string as missing" do
+    valid = User.email_changeset("  ada@example.com ")
+
+    assert valid.valid?
+    assert Ecto.Changeset.get_field(valid, :email) == "ada@example.com"
+
+    for missing <- [nil, " ", 42, %{}] do
+      assert User.error_codes(User.email_changeset(missing)) == %{email: :required}
+    end
+
+    for malformed <- ["ada", "ada\0@example.com"] do
+      assert User.error_codes(User.email_changeset(malformed)) == %{email: :invalid_format}
+    end
+  end
 end

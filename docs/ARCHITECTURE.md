@@ -1240,7 +1240,8 @@ sequenceDiagram
   to the member of that email, if any, with `LinkMember`. A member may be
   linked to several users, one per user who verified its email; members are
   never merged. Since step 9.7 storing a token first deletes every expired
-  verification token, so the email of an unopened link is not kept.
+  verification token, so the email of an unopened link is not kept. Since
+  step 9.8 `User` validates the email by the same rules as a registration's.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
