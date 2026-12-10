@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Identity.UseCases.AddEmail do
   @moduledoc """
   Use case that sends a link to verify another email of a user (D67). It
-  stores the hash of a new token with the email and sends the link, the
+  stores the hash of a new token with the email, deleting the expired ones so
+  their emails are not kept, and sends the link, the
   configured `email_verification_url` with the token in its fragment. The
   answer is `:ok` whether a member has the email or not, and a failed
   delivery is only logged, so the answer reveals nothing.
@@ -13,6 +14,7 @@ defmodule LoyaltyEngine.Identity.UseCases.AddEmail do
 
   alias LoyaltyEngine.Identity.Ports.EmailVerifier
   alias LoyaltyEngine.Identity.Ports.SignInLinkSender
+  alias LoyaltyEngine.Identity.UseCases.VerifyEmail
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
@@ -25,7 +27,10 @@ defmodule LoyaltyEngine.Identity.UseCases.AddEmail do
   def call(%User{} = user, email) do
     with {:ok, email} <- validate(email) do
       {secret, hash} = UserToken.generate()
-      :ok = email_verifier().insert_email_verification(user, email, hash)
+
+      :ok =
+        email_verifier().insert_email_verification(user, email, hash, VerifyEmail.valid_since())
+
       deliver(email, config(:email_verification_url) <> "#token=" <> secret)
     end
   end

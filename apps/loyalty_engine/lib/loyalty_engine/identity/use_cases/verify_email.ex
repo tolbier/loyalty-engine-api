@@ -18,11 +18,9 @@ defmodule LoyaltyEngine.Identity.UseCases.VerifyEmail do
   @doc "Verifies an email with the token of its link and returns the user, with their links."
   @spec call(term()) :: {:ok, User.t()} | {:error, :invalid_link}
   def call(token) when is_binary(token) do
-    valid_since = DateTime.add(DateTime.utc_now(), -@validity_s)
-
     Repo.transact(fn ->
       with {:ok, user, email} <-
-             email_verifier().redeem_email_verification(UserToken.hash(token), valid_since) do
+             email_verifier().redeem_email_verification(UserToken.hash(token), valid_since()) do
         {:ok, LinkMember.call(user, email)}
       end
     end)
@@ -33,6 +31,10 @@ defmodule LoyaltyEngine.Identity.UseCases.VerifyEmail do
   end
 
   def call(_token), do: {:error, :invalid_link}
+
+  @doc "The earliest issue time of a valid verification link."
+  @spec valid_since() :: DateTime.t()
+  def valid_since, do: DateTime.add(DateTime.utc_now(), -@validity_s)
 
   @spec email_verifier() :: EmailVerifier.t()
   defp email_verifier, do: Config.fetch!(LoyaltyEngine.Identity, :email_verifier)

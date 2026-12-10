@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
+  alias LoyaltyEngine.SqlConstraints
 
   setup do
     {:ok, user: register!("owner@example.com")}
@@ -130,5 +131,17 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
 
     assert TokenStore.delete_session(session) == :ok
     assert Repo.aggregate(UserToken, :count) == 0
+  end
+
+  test "[RM_9_7] the database keeps an email exactly in email verifications", %{user: user} do
+    insert =
+      "INSERT INTO users_tokens (public_id, user_id, context, token_hash, email, inserted_at) " <>
+        "VALUES (gen_random_uuid(), $1, $2, $3, $4, now())"
+
+    without_email = [user.id, "email_verification", hash(), nil]
+    with_email = [user.id, "sign_in_link", hash(), "ada@example.com"]
+
+    assert SqlConstraints.error_code(insert, without_email) == :check_violation
+    assert SqlConstraints.error_code(insert, with_email) == :check_violation
   end
 end

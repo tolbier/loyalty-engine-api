@@ -431,7 +431,7 @@ and its operators read what the demo receiver took, and no read writes.
 - [x] **9.6** Let `Ledger.list_member_transactions` return each movement's
   signed amount and program, so the JSON only renders them, and order the
   member's balances by account, oldest first.
-- [ ] **9.7** Store the verification email as `text`, check that it is present
+- [x] **9.7** Store the verification email as `text`, check that it is present
   exactly for `email_verification` tokens, and delete expired verification
   tokens when a new one is created.
 - [ ] **9.8** Validate an email in one `User` step shared by registration and

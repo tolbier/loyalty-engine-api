@@ -55,8 +55,13 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   def redeem_invitation(hash, valid_since), do: redeem(:invitation, hash, valid_since)
 
   @impl true
-  @spec insert_email_verification(User.t(), String.t(), binary()) :: :ok
-  def insert_email_verification(%User{id: user_id}, email, hash) do
+  @spec insert_email_verification(User.t(), String.t(), binary(), DateTime.t()) :: :ok
+  def insert_email_verification(%User{id: user_id}, email, hash, valid_since) do
+    Repo.delete_all(
+      from t in UserToken,
+        where: t.context == :email_verification and t.inserted_at < ^valid_since
+    )
+
     %UserToken{user_id: user_id, context: :email_verification, token_hash: hash, email: email}
     |> Repo.insert!()
 

@@ -1239,7 +1239,8 @@ sequenceDiagram
   token once within 15 minutes and, in the same transaction, links the user
   to the member of that email, if any, with `LinkMember`. A member may be
   linked to several users, one per user who verified its email; members are
-  never merged.
+  never merged. Since step 9.7 storing a token first deletes every expired
+  verification token, so the email of an unopened link is not kept.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner

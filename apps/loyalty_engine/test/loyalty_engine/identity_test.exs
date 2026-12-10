@@ -471,4 +471,30 @@ defmodule LoyaltyEngine.IdentityTest do
     assert {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada@example.com"))
     assert Identity.member_ids(again) == [member_id]
   end
+
+  test "[RM_9_7] verifies an email of more than 255 characters" do
+    email = String.duplicate("a", 300) <> "@example.com"
+    member_id = SqlConstraints.insert_member!(email)
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+
+    assert {:ok, verified} = Identity.verify_email(verification_token(user, email))
+    assert Identity.member_ids(verified) == [member_id]
+  end
+
+  test "[RM_9_7] adding an email deletes the expired verifications, and only those" do
+    {:ok, ada} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, grace} = Identity.register_user(%{email: "grace@example.com"})
+    _expired = verification_token(ada, "expired@example.com")
+    :ok = TokenStore.insert_invitation(ada, :crypto.strong_rand_bytes(32))
+
+    Repo.query!("UPDATE users_tokens SET inserted_at = now() - interval '901 seconds'")
+
+    valid = verification_token(ada, "valid@example.com")
+    _new = verification_token(grace, "new@example.com")
+
+    assert %{rows: [["new@example.com"], ["valid@example.com"], [nil]]} =
+             Repo.query!("SELECT email FROM users_tokens ORDER BY email")
+
+    assert {:ok, _verified} = Identity.verify_email(valid)
+  end
 end

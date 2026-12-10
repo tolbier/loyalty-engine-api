@@ -349,7 +349,7 @@ too, and a member may be linked to every user who verified its email.
 | `context` | text | `sign_in_link`, `invitation` (since step 7.13, D51), `session`, `personal`, `demo_link` (since step 8.21, D65), or `email_verification` (since step 9.4, D67) (`users_tokens_context`); at most one `demo_link` per user (`users_tokens_one_demo_link`) |
 | `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
-| `email` | text | The email an `email_verification` link was sent to (since step 9.4); absent otherwise |
+| `email` | text | The email an `email_verification` link was sent to (since step 9.4); required for that context and absent otherwise (`users_tokens_verification_email`, since step 9.7) |
 | `inserted_at` | timestamp | When it was issued, which decides its validity |
 
 ### API key
