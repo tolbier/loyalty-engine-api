@@ -135,6 +135,25 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
              json_response(add_email(operator, "op@work.example"), 403, @media_type)["errors"]
   end
 
+  test "[RM_9_9] answers 429 after 5 requests for an email in an hour", %{member_conn: conn} do
+    stub(SignInLinkSenderMock, :deliver_email_verification, fn _to, _link -> :ok end)
+    email = "ada-#{System.unique_integer([:positive])}@work.example"
+
+    # An address of its own, whose limit no other test counts towards.
+    conn = %{conn | remote_ip: {10, :rand.uniform(255), :rand.uniform(255), :rand.uniform(255)}}
+
+    for _attempt <- 1..5, do: assert(add_email(conn, email).status == 202)
+
+    response = add_email(conn, email)
+
+    assert [%{"code" => "too_many_requests", "detail" => detail}] =
+             json_response(response, 429, @media_type)["errors"]
+
+    assert detail == "too many links were requested; try again later"
+    assert [retry_after] = get_resp_header(response, "retry-after")
+    assert String.to_integer(retry_after) in 1..3600
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)

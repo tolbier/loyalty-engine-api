@@ -2,7 +2,7 @@ defmodule LoyaltyEngineApi.MemberWallets.Controller do
   @moduledoc """
   A signed-in member's own balances and movements in every partner's program
   (D67), read only. Every action runs after `LoyaltyEngineApi.Auth` and
-  `LoyaltyEngineApi.RequireMember`. It reads the wallets and movements of
+  `LoyaltyEngineApi.RequireRole`. It reads the wallets and movements of
   the user's members from `Ledger` and the partners' names from `Partners`.
   """
 

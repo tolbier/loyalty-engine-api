@@ -1,6 +1,6 @@
 defmodule LoyaltyEngineApi.Sessions.Throttle do
   @moduledoc """
-  Limits the requests for sign-in links (D42): 20 per hour from a client
+  Limits the requests for links, to sign in (D42) or to verify an email (D67): 20 per hour from a client
   address, and 5 per hour for an email, without regard to case. They protect
   the inboxes of users and the reputation of the sending domain.
 
@@ -9,6 +9,8 @@ defmodule LoyaltyEngineApi.Sessions.Throttle do
   proxy sets it.
   """
 
+  alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.Response
   alias LoyaltyEngineApi.RateLimit
 
   @window :timer.hours(1)
@@ -23,6 +25,17 @@ defmodule LoyaltyEngineApi.Sessions.Throttle do
         do: hit("email:" <> (email |> String.trim() |> String.downcase()), @per_email),
         else: :ok
     end
+  end
+
+  @doc """
+  Answers `429` to a request over a limit, with the seconds to wait in
+  `Retry-After` and the detail of the error.
+  """
+  @spec send_too_many_requests(Plug.Conn.t(), pos_integer(), String.t()) :: Plug.Conn.t()
+  def send_too_many_requests(conn, retry_after_s, detail) do
+    conn
+    |> Plug.Conn.put_resp_header("retry-after", Integer.to_string(retry_after_s))
+    |> Response.send_errors(429, [Error.new(429, detail: detail)])
   end
 
   defp hit(key, limit) do

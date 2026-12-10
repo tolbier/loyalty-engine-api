@@ -2363,7 +2363,8 @@ enrolments and balances across partners.
 
 - **Routes.** `GET /api/v1/operator/partners`, `/partners/:id`, `/members`,
   and `/members/:id`, in an `operator` pipeline: `Auth` without API keys, then
-  `RequireOperator`, which answers `403` `operator_required` to other users.
+  `RequireOperator`, which answers `403` `operator_required` to other users;
+  since step 9.9, `RequireRole`, shared with the members' routes (D67).
 - **Summaries.** A partner shows its name, its programs included, and
   `memberCount`, the number of customers it enrolled. A member shows the
   email, every enrolment with the partner's id and name, the customer

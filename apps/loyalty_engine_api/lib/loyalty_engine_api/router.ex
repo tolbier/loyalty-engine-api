@@ -65,17 +65,26 @@ defmodule LoyaltyEngineApi.Router do
     get "/demo-receiver/deliveries", DemoDeliveries.Controller, :index
   end
 
+  # A member's own wallets, history, and emails (D67).
+  pipeline :member do
+    plug LoyaltyEngineApi.Auth
+
+    plug LoyaltyEngineApi.RequireRole,
+      role: :member,
+      code: "member_required",
+      detail: "only a member sees their own wallets and history"
+  end
+
   # The operator's views of every partner and member (D49), the onboarding of
   # partners (D51), the platform's summary (D53), the reconciliation of the
   # ledger (D55), the audit log (D57), and the operators themselves (D64).
-  pipeline :member do
-    plug LoyaltyEngineApi.Auth
-    plug LoyaltyEngineApi.RequireMember
-  end
-
   pipeline :operator do
     plug LoyaltyEngineApi.Auth
-    plug LoyaltyEngineApi.RequireOperator
+
+    plug LoyaltyEngineApi.RequireRole,
+      role: :operator,
+      code: "operator_required",
+      detail: "only an operator sees every partner and member"
   end
 
   scope "/api/v1/operator", LoyaltyEngineApi.Operator do

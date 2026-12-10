@@ -122,11 +122,8 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
   end
 
   defp send_error(conn, {:error, {:too_many_requests, retry_after_s}}) do
-    error = Error.new(429, detail: "too many sign-in links were requested; try again later")
-
-    conn
-    |> put_resp_header("retry-after", Integer.to_string(retry_after_s))
-    |> Response.send_errors(429, [error])
+    detail = "too many sign-in links were requested; try again later"
+    Throttle.send_too_many_requests(conn, retry_after_s, detail)
   end
 
   defp send_error(conn, {:error, {:invalid, %{email: :required}}}),

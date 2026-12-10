@@ -436,7 +436,7 @@ and its operators read what the demo receiver took, and no read writes.
   tokens when a new one is created.
 - [x] **9.8** Validate an email in one `User` step shared by registration and
   `AddEmail`, and drop `User.email_format/0`.
-- [ ] **9.9** Replace `RequireMember` and `RequireOperator` with one
+- [x] **9.9** Replace `RequireMember` and `RequireOperator` with one
   `RequireRole` plug, and build the `429` answer once in `Throttle`.
 
 Acceptance: a signed-in member sees their balances and history in every
