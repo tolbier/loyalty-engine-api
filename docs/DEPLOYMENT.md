@@ -53,7 +53,7 @@ cookie (section 7 of the roadmap).
   covers only one level below `tolbier.com`, so this second-level host would
   fail TLS; Fly.io's edge already terminates TLS in front of the API; and an
   API answering `no-store` gains nothing from caching. DDoS protection and
-  security rules belong to step 13.1, which may proxy a first-level host or
+  security rules belong to step 14.1, which may proxy a first-level host or
   buy Cloudflare's Advanced Certificate Manager instead.
 - Cloudflare's free Universal certificate covers `tolbier.com` and
   `*.tolbier.com`, not a second-level name. A Worker's custom domain gets its
@@ -247,7 +247,7 @@ fly ssh console -C "/app/bin/loyalty_engine_api rpc 'IO.inspect(LoyaltyEngine.Le
 
 `{:ok, []}` means the ledger reconciles. Otherwise each `Discrepancy` names the
 transaction or member account by public id, with the expected and actual
-values. A scheduled job replaces this manual run in section 10.
+values. A scheduled job replaces this manual run in section 11.
 
 ## Automatic deployments
 
