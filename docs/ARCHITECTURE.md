@@ -627,7 +627,11 @@ the member role. `MemberWallets.Controller` takes the user's members from
 transactions from `Ledger`, and the partners' names from `Partners`. Its
 resources name the partner, program, and currency, and nothing a partner keeps
 for itself: not its customer reference or the name it enrolled, its external
-references, who recorded a movement, or the other accounts of an entry.
+references, who recorded a movement, or the other accounts of an entry. Since
+step 9.6 `Ledger` returns each movement as a `MemberMovement`, with the sum of
+its entries in the members' accounts and its program, so the JSON traverses no
+entries, and the balances of every linked member are sorted together by
+account.
 
 | Route | Facades | Document |
 | --- | --- | --- |
@@ -656,6 +660,7 @@ sequenceDiagram
   P->>T: current_user, a member
   T->>I: member_ids(user)
   T->>L: list_member_transactions(member_ids, page)
+  L-->>T: MemberMovements, each with its signed amount and program
   T->>Pa: list_partners_by_ids(the programs' partners)
   T-->>C: 200 memberMovements with pagination
 ```
@@ -716,6 +721,7 @@ apps/loyalty_engine/lib/loyalty_engine/
     movement_request.ex       # validated earn or redemption and its
                               # fingerprint (D30, D31)
     reversal_request.ex       # validated reversal and its fingerprint (D32)
+    member_movement.ex        # a transaction as its members see it (D67)
     discrepancy.ex            # what the reconciliation reports (D34)
     double_entry.ex           # a movement's and a reversal's entries and
                               # balance changes, pure (D27, D32)
@@ -734,6 +740,7 @@ apps/loyalty_engine/lib/loyalty_engine/
         fetch_transaction.ex
         list_transactions.ex  # history of a wallet, newest first
         list_partner_transactions.ex  # of the partner, newest first (D61)
+        list_member_transactions.ex   # of members, as movements (D67)
       programs/
         create_program.ex     # with its system accounts
         list_programs.ex      # of one partner

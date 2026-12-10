@@ -37,7 +37,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     %{member_id: ada_id, wallet_id: ada_wallet} = enrol_member!(ada, acme.public_id)
     enrol_member!(Map.put(ada, :customer_reference, "G-1"), globex.public_id)
 
-    %{wallet_id: lin_wallet} =
+    %{member_id: lin_id, wallet_id: lin_wallet} =
       enrol_member!(%{name: "Lin", email: "lin@example.com"}, acme.public_id)
 
     {:ok, _earned} = move(:earn_points, acme, ada_wallet, "ACME", 50, "e-1")
@@ -52,7 +52,14 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
         idempotency_key: "v-1"
       })
 
-    %{member_conn: member_conn(ada_id)}
+    user = member_user!(ada_id)
+
+    %{
+      member_conn: user_conn(user),
+      user: user,
+      ada_wallet: ada_wallet,
+      lin_id: lin_id
+    }
   end
 
   defp partner_with_program!(name, program, currency) do
@@ -71,10 +78,13 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     ])
   end
 
-  # A member's user, linked as their sign-in links them (D67), with a token.
-  defp member_conn(member_id) do
+  # A member's user, linked as their sign-in links them (D67).
+  defp member_user!(member_id) do
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
     TokenStore.link_member(user, member_id)
+  end
+
+  defp user_conn(user) do
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     put_req_header(build_conn(), "authorization", "Bearer " <> secret)
   end
@@ -150,6 +160,28 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
       assert [%{"code" => "unauthenticated"}] =
                json_response(get(build_conn(), path), 401, @media_type)["errors"]
     end
+  end
+
+  test "[RM_9_6] lists the balances of two linked members by account, oldest first",
+       %{member_conn: conn, user: user, ada_wallet: ada_wallet, lin_id: lin_id} do
+    TokenStore.link_member(user, lin_id)
+
+    # Ada's wallet, older than Lin's, opens its third account after Lin's first.
+    initech = partner_with_program!("Initech", "Initech Points", "INI")
+
+    enrol_member!(
+      %{name: "Ada", email: "ada@example.com", customer_reference: "I-1"},
+      initech.public_id
+    )
+
+    {:ok, _earned} = move(:earn_points, initech, ada_wallet, "INI", 5, "e-4")
+
+    document = conn |> get(~p"/api/v1/me/wallets") |> json_response(200, @media_type)
+
+    assert for(
+             %{"currency" => currency, "balance" => balance} <- attributes(document),
+             do: {currency, balance}
+           ) == [{"ACME", 50}, {"GLX", 7}, {"ACME", 99}, {"INI", 5}]
   end
 
   defp movement(kind, amount, partner, program, currency, reason) do

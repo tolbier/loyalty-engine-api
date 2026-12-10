@@ -2,7 +2,7 @@ defmodule LoyaltyEngineApi.MemberWallets.Controller do
   @moduledoc """
   A signed-in member's own balances and movements in every partner's program
   (D67), read only. Every action runs after `LoyaltyEngineApi.Auth` and
-  `LoyaltyEngineApi.RequireMember`. It reads the wallets and transactions of
+  `LoyaltyEngineApi.RequireMember`. It reads the wallets and movements of
   the user's members from `Ledger` and the partners' names from `Partners`.
   """
 
@@ -55,12 +55,12 @@ defmodule LoyaltyEngineApi.MemberWallets.Controller do
           conn
           |> member_ids()
           |> Ledger.list_wallets_in_every_program()
-          |> Map.values()
-          |> List.flatten()
-          |> Enum.sort_by(& &1.id)
+          |> Enum.flat_map(fn {_member_id, wallets} -> wallets end)
           |> Enum.flat_map(& &1.accounts)
+          |> Enum.sort_by(& &1.id)
 
-        Response.send_document(conn, 200, JSON.accounts(accounts, partner_names(accounts)))
+        programs = Enum.map(accounts, & &1.program)
+        Response.send_document(conn, 200, JSON.accounts(accounts, partner_names(programs)))
 
       {:error, reason} ->
         Response.send_common_error(conn, reason)
@@ -69,13 +69,10 @@ defmodule LoyaltyEngineApi.MemberWallets.Controller do
 
   @spec movements(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def movements(conn, _params) do
-    member_ids = member_ids(conn)
-
     with {:ok, page} <- Query.page(conn.query_params),
-         {:ok, listing} <- Ledger.list_member_transactions(member_ids, page) do
-      accounts = for t <- listing.entries, %{account: account} <- t.entries, do: account
-      names = partner_names(accounts)
-      Response.send_document(conn, 200, JSON.movements(listing, member_ids, names))
+         {:ok, listing} <- Ledger.list_member_transactions(member_ids(conn), page) do
+      names = listing.entries |> Enum.map(& &1.program) |> partner_names()
+      Response.send_document(conn, 200, JSON.movements(listing, names))
     else
       {:error, reason} -> Response.send_common_error(conn, reason)
     end
@@ -83,9 +80,9 @@ defmodule LoyaltyEngineApi.MemberWallets.Controller do
 
   defp member_ids(conn), do: Identity.member_ids(conn.assigns.current_user)
 
-  defp partner_names(accounts) do
-    accounts
-    |> Enum.map(& &1.program.partner_id)
+  defp partner_names(programs) do
+    programs
+    |> Enum.map(& &1.partner_id)
     |> Enum.uniq()
     |> Partners.list_partners_by_ids()
     |> Map.new(fn {id, partner} -> {id, partner.name} end)

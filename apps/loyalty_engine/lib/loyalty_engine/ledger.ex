@@ -13,7 +13,7 @@ defmodule LoyaltyEngine.Ledger do
   # Ledger depends on no other context.
   use Boundary,
     deps: [LoyaltyEngine.Infrastructure],
-    exports: [Discrepancy, Program, Transaction, Wallet, Ports.MovementNotifier]
+    exports: [Discrepancy, MemberMovement, Program, Transaction, Wallet, Ports.MovementNotifier]
 
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest
@@ -53,7 +53,7 @@ defmodule LoyaltyEngine.Ledger do
   @typedoc "The transactions of a page of the partner's, their total number, and the page."
   @type partner_transaction_listing :: ListPartnerTransactions.listing()
 
-  @typedoc "A page of members' transactions, their total, and the page."
+  @typedoc "A page of members' movements, their total, and the page."
   @type member_transaction_listing :: ListMemberTransactions.listing()
 
   @typedoc "The wallets of a page, their total number, and the page."
@@ -147,9 +147,10 @@ defmodule LoyaltyEngine.Ledger do
 
   @doc """
   Lists the transactions of the members with the public ids in every
-  partner's program, newest first, one page at a time, each loaded as in
-  `fetch_transaction/2`, for the members themselves (D67). Invalid page
-  values return `{:error, :invalid_page}` (D18).
+  partner's program, newest first, one page at a time, for the members
+  themselves (D67): each as a `MemberMovement`, with the points it moved for
+  them, signed, and its program. Invalid page values return
+  `{:error, :invalid_page}` (D18).
   """
   @spec list_member_transactions([Wallet.member_id()], term()) ::
           {:ok, member_transaction_listing()} | {:error, :invalid_page}
