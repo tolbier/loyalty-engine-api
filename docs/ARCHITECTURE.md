@@ -1571,13 +1571,14 @@ flowchart LR
   it later could go well: a rejected redemption, after an earn. One
   processor takes all the rows of a customer, in their order.
 - The batcher calls the `SettleRows` use case, which, in one transaction, stores
-  the outcomes, completes the imports left without pending rows, and notifies
-  each through the `CompletionNotifier` port, which records its
-  `import.completed` webhook event since step 10.6. If it cannot, the rows are
-  acknowledged all the same and those applied stay pending, so the producer
-  reads them again, and applying them twice changes nothing. The same holds when
-  the whole pipeline dies: step 10.7 kills it halfway through a file, and [the
-  walkthrough](IMPORTS_WALKTHROUGH.md#see-it-recover) shows how to see it.
+  the outcomes, adds them to the progress of their imports, completes those left
+  without pending rows, and notifies each through the `CompletionNotifier` port,
+  which records its `import.completed` webhook event since step 10.6. If it
+  cannot, the rows are acknowledged all the same and those applied stay pending,
+  so the producer reads them again, and applying them twice changes nothing. The
+  same holds when the whole pipeline dies: step 10.7 kills it halfway through a
+  file, and [the walkthrough](IMPORTS_WALKTHROUGH.md#see-it-recover) shows how
+  to see it.
 - `PipelineSupervisor` starts the whole pipeline again when any of its
   processes dies, since step 10.11. Broadway starts again some of them by
   themselves, but the rows that a dead one had would stay in flight for the
@@ -1631,8 +1632,8 @@ Since step 10.5 whoever may upload a partner's files also follows its imports:
 
 Another partner's import answers `404`. The `ReviewImports` use case reads them
 through the `ImportHistory` port, which `ImportStore` implements too. The
-progress, `pendingRows`, `appliedRows`, and `failedRows`, is not stored: it is
-counted from the rows of the imports of the page. An `importRows` resource has
+progress, `pendingRows`, `appliedRows`, and `failedRows`, is in the import since
+step 10.12, so reading it reads none of its rows. An `importRows` resource has
 the row's `line`, `record`, `customerReference`, `status`, `reason`, and
 `transactionId`, and its other fields as `data`. Its id is the import's and the
 line, joined by a colon.

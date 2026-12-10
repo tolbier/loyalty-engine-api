@@ -494,7 +494,7 @@ pace the database allows.
   transaction of the audit log opens.
 - [x] **10.11** Recover the rows of a pipeline process that dies alone, whose
   producer goes on excluding them as in flight: start the whole pipeline again.
-- [ ] **10.12** Keep the progress of an import as two counters in `imports`,
+- [x] **10.12** Keep the progress of an import as two counters in `imports`,
   updated as its rows settle, instead of counting its rows at each read.
 - [ ] **10.13** Look up only the public id of an operation's wallet, without
   loading its accounts and programs.

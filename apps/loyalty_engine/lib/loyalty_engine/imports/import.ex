@@ -2,8 +2,8 @@ defmodule LoyaltyEngine.Imports.Import do
   @moduledoc """
   A file of a partner's customers and operations (D68), uploaded by a user or
   an API key. It is `processing` until none of its rows is pending, and then
-  `completed`. Its progress, how many rows are applied and how many failed, is
-  counted only when `ImportHistory` reads it.
+  `completed`. It keeps its progress: how many rows are applied and how many
+  failed, which `RowQueue` counts as they settle.
   """
 
   use Ecto.Schema
@@ -35,8 +35,8 @@ defmodule LoyaltyEngine.Imports.Import do
     field :partner_id, Ecto.UUID
     field :status, Ecto.Enum, values: [:processing, :completed], default: :processing
     field :total_rows, :integer
-    field :applied_rows, :integer, virtual: true, default: 0
-    field :failed_rows, :integer, virtual: true, default: 0
+    field :applied_rows, :integer, default: 0
+    field :failed_rows, :integer, default: 0
     field :acted_by_user_id, Ecto.UUID
     field :acted_by_api_key_id, Ecto.UUID
 
@@ -49,6 +49,14 @@ defmodule LoyaltyEngine.Imports.Import do
   @spec new(Ecto.UUID.t(), actor(), pos_integer()) :: t()
   def new(partner_id, actor, total_rows),
     do: put_actor(%__MODULE__{partner_id: partner_id, total_rows: total_rows}, actor)
+
+  @doc "How many rows of the import have a status."
+  @spec count_rows(t(), Row.status()) :: non_neg_integer()
+  def count_rows(%__MODULE__{applied_rows: applied}, :applied), do: applied
+  def count_rows(%__MODULE__{failed_rows: failed}, :failed), do: failed
+
+  def count_rows(%__MODULE__{} = import, :pending),
+    do: import.total_rows - import.applied_rows - import.failed_rows
 
   @doc "Who uploaded the import."
   @spec actor(t()) :: actor()

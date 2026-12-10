@@ -510,6 +510,7 @@ and stored since step 10.2. The uploaded file itself is not kept.
 | `partner_id` | reference | The partner whose file it is |
 | `status` | string | `processing` or `completed` |
 | `total_rows` | integer | The file's customers and operations |
+| `applied_rows`, `failed_rows` | integers | How many of them are applied and how many failed, since step 10.12 |
 | `acted_by_user_id`, `acted_by_api_key_id` | references, nullable | Who uploaded it (D52) |
 | `inserted_at`, `updated_at` | timestamps | |
 
@@ -531,8 +532,8 @@ every import in order, and since step 10.4 another finds the imports with
 pending customers, whose operations wait. A row goes from `pending` to `applied`
 or `failed` once.
 
-The progress of an import, its pending, applied, and failed rows, is counted from
-its rows when it is read, and not stored.
+An import counts its rows as they go from `pending` to `applied` or `failed`,
+in the same transaction. Its pending rows are the rest of its total.
 
 ### Imports invariants
 
@@ -543,6 +544,7 @@ its rows when it is read, and not stored.
 | A row has a reason exactly when it failed | A new row is pending, without one | Check `import_rows_reason_when_failed` |
 | An applied operation, and no other row, has its transaction | `ApplyOperation` returns it | Check `import_rows_transaction_when_applied` |
 | An import is completed when none of its rows is pending | `ImportStore` completes it as it settles them, with the import locked | |
+| An import counts each row that settles once | `ImportStore` counts only those that were pending | Check `imports_settled_rows_within_total` |
 | A file has at least one row | `ImportFile` rejects an empty file | Check `imports_total_rows_positive` |
 | An import belongs to an existing partner and actor | The request's, from the API's scope | Foreign keys with restricted deletion |
 

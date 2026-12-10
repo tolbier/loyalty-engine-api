@@ -21,9 +21,9 @@ defmodule LoyaltyEngine.Imports.Ports.RowQueue do
               {:ok, [Row.t()]} | {:error, :unavailable}
 
   @doc """
-  Stores the outcomes of rows, together, and completes the imports left
-  without pending rows, which it returns with their progress. A row already
-  settled keeps its own outcome.
+  Stores the outcomes of rows, together, adds them to the progress of their
+  imports, and completes those left without pending rows, which it returns. A
+  row already settled keeps its own outcome and is not counted again.
   """
   @callback settle([{Row.t(), Outcome.t()}]) :: {:ok, [Import.t()]}
 end
