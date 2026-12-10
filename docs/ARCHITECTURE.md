@@ -1218,18 +1218,21 @@ sequenceDiagram
   bridge `Bridges.MemberIdentities` implements it with
   `Members.fetch_member_by_email/1`, since `Members` depends on `Identity`
   through `Partners`. A member gets a user of no role, with the member's
-  email, and the link. `SignIn` asks the same port for the member of the
-  user's email and, in the sign-in's transaction, links them through
-  `SessionStarter.link_member/2`, unless they are linked, in
-  `user_members`. A user of any role so gains the member role.
+  email, and the link. Since step 9.5 `SignIn` and `VerifyEmail` share
+  `LinkMember`, which they call within their own transaction: it asks the
+  same port for the member of the email and, unless the user's loaded links
+  already hold it, links them in `user_members` through the `MemberLinker`
+  port, implemented by `Adapters.Ecto.TokenStore`. A user of any role so
+  gains the member role, and a repeat sign-in writes no link.
 - **Members' other emails.** Since step 9.4 (D67), `AddEmail` stores a token
   of context `email_verification`, with the email, through the
   `EmailVerifier` port, implemented by `Adapters.Ecto.TokenStore`, and sends
   its link, the web client's `verify-email` page beside `sign-in`, with
   `SignInLinkSender.deliver_email_verification/2`. `VerifyEmail` redeems the
   token once within 15 minutes and, in the same transaction, links the user
-  to the member of that email, if any. A member may be linked to several
-  users, one per user who verified its email; members are never merged.
+  to the member of that email, if any, with `LinkMember`. A member may be
+  linked to several users, one per user who verified its email; members are
+  never merged.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner

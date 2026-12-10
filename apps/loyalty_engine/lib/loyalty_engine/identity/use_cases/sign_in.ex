@@ -11,8 +11,8 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   """
 
   alias LoyaltyEngine.Identity.Ports.DemoLinkManager
-  alias LoyaltyEngine.Identity.Ports.MemberLookup
   alias LoyaltyEngine.Identity.Ports.SessionStarter
+  alias LoyaltyEngine.Identity.UseCases.LinkMember
   alias LoyaltyEngine.Identity.UseCases.ManageDemoLinks
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
@@ -34,7 +34,7 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   def call(token) when is_binary(token) do
     Repo.transact(fn ->
       with {:ok, user, via} <- redeem(UserToken.hash(token)) do
-        user = link_member(user)
+        user = LinkMember.call(user, user.email)
         {secret, hash} = UserToken.generate()
         :ok = session_starter().insert_session(user, hash)
         {:ok, %{user: user, session_token: secret, via: via}}
@@ -78,13 +78,6 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
       else: {:error, :not_found}
   end
 
-  defp link_member(%User{email: email} = user) do
-    case member_lookup().fetch_member_by_email(email) do
-      {:ok, member} -> session_starter().link_member(user, member.id)
-      {:error, :not_found} -> user
-    end
-  end
-
   defp tagged({:ok, user}, via), do: {:ok, user, via}
   defp tagged({:error, :not_found}, _via), do: {:error, :not_found}
 
@@ -92,9 +85,6 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
 
   @spec session_starter() :: SessionStarter.t()
   defp session_starter, do: Config.fetch!(LoyaltyEngine.Identity, :session_starter)
-
-  @spec member_lookup() :: MemberLookup.t()
-  defp member_lookup, do: Config.fetch!(LoyaltyEngine.Identity, :member_lookup)
 
   @spec demo_link_manager() :: DemoLinkManager.t()
   defp demo_link_manager, do: Config.fetch!(LoyaltyEngine.Identity, :demo_link_manager)

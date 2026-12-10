@@ -3170,7 +3170,9 @@ and so be two members with two wallets.
   email with `POST /api/v1/email-verifications`; the answer does not reveal
   whether a member has the email, and an email without a member links
   nothing and is not kept; a member may be linked to several users, since
-  each controls its email.
+  each controls its email. Refined in step 9.5: signing in and verifying an
+  email link the member through one use case, `LinkMember`, with its own
+  `MemberLinker` port, as each port serves one client (D46).
 - **Read only, under `/me`.** Step 9.2 adds `GET /api/v1/me/wallets`, the
   wallets of every linked member with a balance per program, and
   `GET /api/v1/me/transactions`, their history in every program, newest first
