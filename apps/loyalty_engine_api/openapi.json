@@ -567,6 +567,12 @@
         "title": "ApiKeyCreation",
         "type": "object"
       },
+      "ImportFile": {
+        "description": "One JSON object per line, the customers before the operations",
+        "example": "{\"record\":\"customer\",\"customerReference\":\"C-123\",\"name\":\"Ada Lovelace\",\"email\":\"ada@example.com\"}\n{\"record\":\"operation\",\"customerReference\":\"C-123\",\"operationId\":\"op-001\",\"type\":\"earn\",\"currency\":\"DEMO\",\"amount\":500,\"externalReference\":\"order-42\"}\n",
+        "title": "ImportFile",
+        "type": "string"
+      },
       "Reconciliation": {
         "additionalProperties": false,
         "description": "Whether the ledger reconciles, and each unbalanced transaction, whose entries sum to `actual` instead of 0, and each member account whose stored balance `actual` differs from the sum of its entries, `expected`",
@@ -1790,7 +1796,8 @@
                   "api_key_archived",
                   "operator_invited",
                   "operator_revoked",
-                  "signed_in_with_demo_link"
+                  "signed_in_with_demo_link",
+                  "import_created"
                 ],
                 "type": "string"
               },
@@ -1822,7 +1829,7 @@
               },
               "details": {
                 "additionalProperties": true,
-                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, or a redelivered event's eventId. Empty for entries recorded before step 7.23.",
+                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23.",
                 "type": "object"
               },
               "occurredAt": {
@@ -1865,7 +1872,8 @@
                       "personalTokens",
                       "users",
                       "webhookEndpoints",
-                      "webhookEvents"
+                      "webhookEvents",
+                      "imports"
                     ],
                     "type": "string"
                   }
@@ -3231,6 +3239,56 @@
         "title": "PartnerDocument",
         "type": "object"
       },
+      "Import": {
+        "additionalProperties": false,
+        "description": "A file of a partner's customers and operations on them",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "processing",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              "totalRows": {
+                "description": "The file's customers and operations",
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "insertedAt",
+              "status",
+              "totalRows"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "imports"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "Import",
+        "type": "object"
+      },
       "Partner": {
         "additionalProperties": false,
         "description": "A partner, its programs, and the number of members it enrolled",
@@ -3638,6 +3696,19 @@
         "title": "MemberMovementCollection",
         "type": "object"
       },
+      "ImportDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Import"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ImportDocument",
+        "type": "object"
+      },
       "WalletDocument": {
         "additionalProperties": false,
         "properties": {
@@ -3839,6 +3910,148 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/imports": {
+      "post": {
+        "callbacks": {},
+        "description": "Stores the rows of a JSON Lines file as pending, or rejects the file whole\nwhen a line is not valid, a customer comes after an operation, or it has\nover 10 MB or 50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters.\n",
+        "operationId": "createImport",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/jsonl": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportFile"
+              }
+            }
+          },
+          "description": "A JSON Lines file",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDocument"
+                }
+              }
+            },
+            "description": "The accepted import"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "413": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Import a file of customers and operations",
+        "tags": [
+          "Imports"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "callbacks": {},

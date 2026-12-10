@@ -24,7 +24,7 @@ and reach only those members (D46).
 
 | Application | Contents today |
 | --- | --- |
-| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`, the `Members`, `Ledger`, `Identity`, `Partners`, `Audit`, and `Webhooks` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
+| `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`, the `Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, and `Imports` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
 | `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, `AuditTrail`, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
@@ -109,50 +109,50 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, `Ledger`, `Identity`, `Partners`, `Audit`, and `Webhooks` facades,
-so the API may use them, but not internal modules such as `Repo`, ports, or
-adapters. Inside the domain, `Members`, `Ledger`, `Identity`, `Partners`,
-`Audit`, `Webhooks`, `Bridges`, `Health`, and `Infrastructure` are
-boundaries too: `Webhooks` depends on `Ledger`, `Members`, and
-`Infrastructure`; `Bridges` on `Ledger` and `Webhooks`, whose facades
-it bridges, and nothing depends on it but the configuration, so `Ledger`
-does not depend on `Webhooks` (D62); `Members` depends on
-`Ledger`, `Partners`, and `Infrastructure`, `Partners` on `Identity`, `Ledger`,
-and `Infrastructure` to onboard a partner (D51), `Ledger`, `Identity`,
-`Audit`, and `Health` only on `Infrastructure`, `Identity` exports its `User`
-and `UserToken` entities, `Ledger` its `Program`, `Wallet`, `Transaction`,
-`Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its `Endpoint`,
-`Event`, `Attempt`, and `Signature`, `Members` its `Member` and `Enrolment`,
-`Partners` its `Partner`, `Audit` its `Entry`, and `Infrastructure` exports
+`Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, and `Imports`
+facades, so the API may use them, but not internal modules such as `Repo`,
+ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
+`Partners`, `Audit`, `Webhooks`, `Imports`, `Bridges`, `Health`, and
+`Infrastructure` are boundaries too: `Webhooks` depends on `Ledger`, `Members`,
+and `Infrastructure`; `Bridges` on `Ledger` and `Webhooks`, whose facades it
+bridges, and nothing depends on it but the configuration, so `Ledger` does not
+depend on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
+`Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
+onboard a partner (D51), `Ledger`, `Identity`, `Audit`, `Imports`, and `Health`
+only on `Infrastructure`, `Identity` exports its `User` and `UserToken`
+entities, `Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and
+its `Ports.MovementNotifier`, `Webhooks` its `Endpoint`, `Event`, `Attempt`, and
+`Signature`, `Members` its `Member` and `Enrolment`, `Partners` its `Partner`,
+`Audit` its `Entry`, `Imports` its `Import`, and `Infrastructure` exports
 `Repo`, `Config`, `Mailer`, `Page`, `PublicId`, `Transaction`, and
-`EncryptedBinary`. The domain boundary checks the API application
-explicitly, so a domain reference to an API module is a `Boundary` violation.
-Violations are compiler warnings, which fail the build only with
-`--warnings-as-errors`. In that mode, a domain reference to the API also fails
-earlier, because Elixir cannot find the module from the domain application.
-`DataCase` is a top-level boundary without checks, compiled only for tests. Both
-test helpers enable the manual sandbox through it, so they do not name `Repo`.
-`ConnCase` also makes the audit log's doubles use its real store through
-`DataCase.stub_audit_log/0`, since every successful write of the API records
-an entry (D57), and the movements' notifier use the real webhooks adapters
-through `DataCase.stub_webhooks/0`, so every partner registered in a test
-gets its endpoint and every movement of the API notifies as in production
-(D62). The demo partner's endpoint comes from the migrations, as every
-existing partner's, so no test creates it; tests that change an endpoint
-register a partner of their own.
+`EncryptedBinary`. The domain boundary checks the API application explicitly, so
+a domain reference to an API module is a `Boundary` violation. Violations are
+compiler warnings, which fail the build only with `--warnings-as-errors`. In
+that mode, a domain reference to the API also fails earlier, because Elixir
+cannot find the module from the domain application. `DataCase` is a top-level
+boundary without checks, compiled only for tests. Both test helpers enable the
+manual sandbox through it, so they do not name `Repo`. `ConnCase` also makes the
+audit log's doubles use its real store through `DataCase.stub_audit_log/0`,
+since every successful write of the API records an entry (D57), and the
+movements' notifier use the real webhooks adapters through
+`DataCase.stub_webhooks/0`, so every partner registered in a test gets its
+endpoint and every movement of the API notifies as in production (D62). The demo
+partner's endpoint comes from the migrations, as every existing partner's, so no
+test creates it; tests that change an endpoint register a partner of their own.
 
 ### HTTP behavior
 
 The endpoint parses only JSON request bodies. First, since step 8.5, the
-`DemoReceiver` plug answers its own path, which takes plain JSON outside the
-API (see Webhooks). Before parsing,
-`JsonApi.ContentType` answers `415` to any request with a body whose
-`Content-Type` is not exactly `application/vnd.api+json`, so such a body is
-never decoded. It keeps no server-side session state of Plug: sign-in sessions
-are database rows, sent in the `le_session` cookie (D42). It serves no static
-files. Debug error
-pages are disabled in development, so errors use the same renderer as in the
-other environments.
+`DemoReceiver` plug answers its own path, which takes plain JSON outside the API
+(see Webhooks). Before parsing, `JsonApi.ContentType` answers `415` to any
+request with a body whose `Content-Type` is not exactly
+`application/vnd.api+json`, so such a body is never decoded. Since step 10.2 its
+`:exceptions` option gives `POST /api/v1/imports` another type,
+`application/jsonl`, which the parsers pass unread to the controller. It keeps
+no server-side session state of Plug: sign-in sessions are database rows, sent
+in the `le_session` cookie (D42). It serves no static files. Debug error pages
+are disabled in development, so errors use the same renderer as in the other
+environments.
 
 The router serves the resources under `/api/v1` and the health check at
 `/api/health`, unversioned, where Fly.io probes it (D42). The unversioned
@@ -249,6 +249,8 @@ apps/loyalty_engine_api/lib/loyalty_engine_api/
     controller.ex, json.ex, open_api.ex    show, set, rotate its secret
   webhook_events/                          the partner's events (D62)
     controller.ex, json.ex, open_api.ex    list, show, redeliver
+  imports/                                 the partner's files (D68)
+    controller.ex, json.ex, open_api.ex    upload one
   demo_receiver.ex                         endpoint plug: a partner's stand-in
   demo_receiver/inbox.ex                   what it received, in memory
   json_api/                                shared JSON:API code (D18)
@@ -263,7 +265,7 @@ apps/loyalty_engine_api/openapi.json       exported internal OpenAPI document
 apps/loyalty_engine_api/openapi.partner.json  exported partner document
 apps/loyalty_engine_api/requests/          manual requests, one file per use case
   api_docs/, health/, members/, ledger/{wallets,movements,transactions}/,
-  webhooks/
+  webhooks/, imports/
 ```
 
 - Each capability of the domain has a folder with its HTTP code.
@@ -805,6 +807,15 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # event_recorder, and delivery_log
     adapters/req/             # WebhookClient: webhook_sender
     adapters/oban/            # DeliveryWorker, the job of one delivery
+  imports.ex                  # facade: accept_file and the limits (D68)
+  imports/
+    import.ex                 # a partner's file and who uploaded it
+    row.ex                    # a line of the file and its outcome
+    import_file.ex            # the lines of the file and their order
+    import_record.ex          # the fields of a line
+    use_cases/                # accept_file.ex
+    ports/                    # import_recorder
+    adapters/ecto/            # ImportStore: import_recorder
   bridges.ex                  # boundary of the bridges between contexts
   bridges/
     movement_webhooks.ex      # the ledger's movement_notifier, through
@@ -1426,6 +1437,65 @@ with the subject `{type, :each_time}`, whose id `Audit` makes since step
 8.16: a partner changes its one endpoint, and may redeliver an event, more
 than once, and the log records an action once per subject.
 
+### Imports
+
+Since step 10.2 a partner uploads a file of its customers and operations with
+`POST /api/v1/imports`, as
+[D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
+decides: an API key, a user of the partner, or an operator acting for it. The
+body is the file, in JSON Lines. The file is stored as an import with a pending
+row per line; nothing applies the rows yet.
+
+`Imports.Controller` reads the body, up to 10 MB, and calls
+`Imports.accept_file/3` through the audit trail, which records
+`import_created`. The `AcceptFile` use case reads the file with `ImportFile`,
+which knows the lines and their order, and `ImportRecord`, which knows the
+fields of each, and stores it through the `ImportRecorder` port, that
+`ImportStore` implements.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant I as Imports.Controller
+  participant A as AuditTrail
+  participant U as Imports, AcceptFile
+  participant F as ImportFile, ImportRecord
+  participant DB as PostgreSQL
+  C->>I: POST /api/v1/imports, JSON Lines
+  I->>I: read the body, up to 10 MB
+  I->>A: record_with(import_created)
+  A->>DB: begin
+  A->>U: accept_file(partner, content, actor)
+  U->>F: parse(content)
+  alt a line is not valid
+    F-->>U: the line's number and the reason
+    A->>DB: roll back
+    I-->>C: 422, naming the line
+  else every line is valid
+    F-->>U: rows
+    U->>DB: insert the import and its rows, pending
+    A->>DB: insert the audit entry, commit
+    I-->>C: 202 with the import
+  end
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| `202` | | The file is stored; the answer has the import's `status` and `totalRows` |
+| `413` | `file_too_large` | Over 10 MB |
+| `413` | `too_many_lines` | Over 50,000 lines, without the blank ones |
+| `415` | | The body is not `application/jsonl` |
+| `422` | `empty_file` | No lines |
+| `422` | `invalid_json` | A line is not a JSON object |
+| `422` | `unknown_record` | Its `record` is neither `customer` nor `operation` |
+| `422` | `invalid_field` | A field is missing or of another type |
+| `422` | `customer_after_operation` | The customers do not come first |
+
+The errors of a line start their `detail` with its number, such as
+`line 3:`. Only the first one is reported. Any other field of a record is
+ignored, and a value that breaks a rule of the members or the ledger, such as a
+negative amount, is accepted, to be the outcome of its row.
+
 ### CORS
 
 `LoyaltyEngineApi.Cors` defines the policy of
@@ -1681,9 +1751,9 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:unit` | The imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:http` | The upload of a file by a partner user, an API key, and an operator, and each reason to reject it, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit

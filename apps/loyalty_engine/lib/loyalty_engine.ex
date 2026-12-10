@@ -8,6 +8,6 @@ defmodule LoyaltyEngine do
   # application that a boundary depends on or lists here.
   use Boundary,
     deps: [],
-    exports: [Health, Members, Ledger, Identity, Partners, Audit, Webhooks],
+    exports: [Health, Members, Ledger, Identity, Partners, Audit, Webhooks, Imports],
     check: [apps: [:loyalty_engine_api]]
 end

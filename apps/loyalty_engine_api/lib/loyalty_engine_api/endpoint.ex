@@ -16,7 +16,9 @@ defmodule LoyaltyEngineApi.Endpoint do
   # A stand-in for a partner's server, outside the API (step 8.5).
   plug LoyaltyEngineApi.DemoReceiver
 
-  plug LoyaltyEngineApi.JsonApi.ContentType
+  # An import's body is its file, which the parsers pass to the controller (D68).
+  plug LoyaltyEngineApi.JsonApi.ContentType,
+    exceptions: %{{"POST", "/api/v1/imports"} => "application/jsonl"}
 
   plug Plug.Parsers,
     parsers: [:json],

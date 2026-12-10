@@ -372,7 +372,8 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "api_key_archived",
       "operator_invited",
       "operator_revoked",
-      "signed_in_with_demo_link"
+      "signed_in_with_demo_link",
+      "import_created"
     ]
 
     actor = reference.(["users", "apiKeys"])
@@ -407,13 +408,14 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
                   "personalTokens",
                   "users",
                   "webhookEndpoints",
-                  "webhookEvents"
+                  "webhookEvents",
+                  "imports"
                 ]),
               details: %Schema{
                 type: :object,
                 additionalProperties: true,
                 description:
-                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, or a redelivered event's eventId. Empty for entries recorded before step 7.23."
+                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23."
               }
             })
         )

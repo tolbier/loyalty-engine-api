@@ -3224,10 +3224,12 @@ stopped.
   otherwise, naming the line. The `Members` and `Ledger` rules, such as an
   email's format or a positive amount, are each row's outcome instead.
 - **Rows are the queue.** An accepted file becomes an `imports` row and one
-  `import_rows` row per line, in one transaction with its audit entry (D57),
-  and answers `202`. The file is not kept. A row is `pending`, `applied`, or
-  `failed` with a reason code. An import is `processing` until none of its rows
-  is pending, and then `completed`, even when some failed.
+  `import_rows` row per line, in one transaction with its audit entry (D57), and
+  answers `202`. The file is not kept. A row is `pending`, `applied`, or
+  `failed` with a reason code, and the row of an applied operation keeps its
+  transaction, so a partner sees what each line did. An import is `processing`
+  until none of its rows is pending, and then `completed`, even when some
+  failed.
 - **One pipeline.** `Imports.Pipeline`, a Broadway pipeline supervised by the
   application after the `Repo` and Oban, serves every import, so a large one
   delays those behind it. Its GenStage producer reads pending rows, oldest

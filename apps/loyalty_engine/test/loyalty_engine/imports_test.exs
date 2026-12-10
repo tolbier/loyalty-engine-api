@@ -1,0 +1,167 @@
+defmodule LoyaltyEngine.ImportsTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :unit
+
+  import Mox
+
+  alias LoyaltyEngine.Imports
+  alias LoyaltyEngine.Imports.Import
+  alias LoyaltyEngine.Imports.ImportRecorderMock
+
+  setup :verify_on_exit!
+
+  @partner "00000000-0000-4000-8000-000000000001"
+  @user {:user, "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"}
+
+  @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"})
+  @operation ~s({"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"PRM","amount":50,"externalReference":"order-7"})
+
+  defp accept(lines) when is_list(lines), do: lines |> Enum.join("\n") |> accept()
+  defp accept(content), do: Imports.accept_file(@partner, content, @user)
+
+  # The rows of a file that is accepted.
+  defp rows(content) do
+    test = self()
+
+    expect(ImportRecorderMock, :insert_import, fn import, rows ->
+      send(test, {:rows, rows})
+      {:ok, import}
+    end)
+
+    assert {:ok, %Import{}} = accept(content)
+    assert_received {:rows, rows}
+    rows
+  end
+
+  defp line_error(line), do: accept([@customer, line])
+
+  defp operation(changes),
+    do: @operation |> Jason.decode!() |> Map.merge(changes) |> Jason.encode!()
+
+  test "[RM_10_2] accepts a file as an import with a row per line" do
+    expect(ImportRecorderMock, :insert_import, fn import, rows ->
+      assert %Import{
+               partner_id: @partner,
+               status: :processing,
+               total_rows: 2,
+               acted_by_user_id: "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b",
+               acted_by_api_key_id: nil
+             } = import
+
+      assert rows == [
+               %{
+                 line: 1,
+                 record: :customer,
+                 customer_reference: "C-1",
+                 data: %{name: "Ada", email: "ada@example.com"}
+               },
+               %{
+                 line: 2,
+                 record: :operation,
+                 customer_reference: "C-1",
+                 data: %{
+                   operation_id: "op-1",
+                   type: "earn",
+                   currency: "PRM",
+                   amount: 50,
+                   external_reference: "order-7"
+                 }
+               }
+             ]
+
+      {:ok, import}
+    end)
+
+    assert {:ok, %Import{total_rows: 2}} = accept([@customer, @operation])
+  end
+
+  test "[RM_10_2] records the API key that uploads a file" do
+    key = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
+
+    expect(ImportRecorderMock, :insert_import, fn import, _rows ->
+      assert %Import{acted_by_user_id: nil, acted_by_api_key_id: ^key} = import
+      {:ok, import}
+    end)
+
+    assert {:ok, _import} = Imports.accept_file(@partner, @customer, {:api_key, key})
+  end
+
+  test "[RM_10_2] reads Windows lines and a byte order mark, and skips blank lines, which count" do
+    content = "﻿" <> @customer <> "\r\n\r\n" <> @operation <> "\r\n"
+
+    assert [%{line: 1, record: :customer}, %{line: 3, record: :operation}] = rows(content)
+  end
+
+  test "[RM_10_2] trims a customer reference and leaves out the optional fields not given" do
+    assert [%{customer_reference: "C-1", data: %{name: nil, email: nil}}] =
+             rows(~s({"record":"customer","customerReference":" C-1 ","other":1}))
+  end
+
+  test "[RM_10_2] leaves a value that breaks a business rule to its row's outcome" do
+    assert [%{data: %{email: "ada"}}, %{data: %{amount: -5}}] =
+             rows(
+               [
+                 ~s({"record":"customer","customerReference":"C-1","email":"ada"}),
+                 operation(%{"amount" => -5})
+               ]
+               |> Enum.join("\n")
+             )
+  end
+
+  test "[RM_10_2] rejects a file without lines" do
+    assert accept("") == {:error, :empty_file}
+    assert accept("\n \r\n") == {:error, :empty_file}
+  end
+
+  test "[RM_10_2] rejects a file over 50,000 lines or 10 MB" do
+    assert accept(List.duplicate(@operation, 50_001)) == {:error, :too_many_lines}
+
+    assert accept(String.duplicate(" ", Imports.max_bytes() + 1)) == {:error, :file_too_large}
+  end
+
+  test "[RM_10_2] rejects a customer after an operation" do
+    assert accept([@customer, @operation, @customer]) ==
+             {:error, {:invalid_line, 3, :customer_after_operation}}
+  end
+
+  test "[RM_10_2] rejects a line that is not a JSON object" do
+    for line <- ["{", "[1]", "7", <<?", 255, ?">>] do
+      assert line_error(line) == {:error, {:invalid_line, 2, :invalid_json}}
+    end
+  end
+
+  test "[RM_10_2] rejects an unknown record" do
+    for line <- [~s({}), ~s({"record":"refund"}), ~s({"record":{}})] do
+      assert line_error(line) == {:error, {:invalid_line, 2, :unknown_record}}
+    end
+  end
+
+  test "[RM_10_2] rejects an operation whose field is missing or of another type" do
+    for {field, value} <- [
+          {"customerReference", nil},
+          {"customerReference", " "},
+          {"customerReference", "a\0b"},
+          {"operationId", nil},
+          {"operationId", ""},
+          {"operationId", "ñ"},
+          {"operationId", "op\n"},
+          {"operationId", String.duplicate("x", 201)},
+          {"type", "reversal"},
+          {"currency", 1},
+          {"amount", "50"},
+          {"amount", 1.5},
+          {"externalReference", 7}
+        ] do
+      assert line_error(operation(%{field => value})) ==
+               {:error, {:invalid_line, 2, {:invalid_field, field}}}
+    end
+  end
+
+  test "[RM_10_2] rejects a customer whose name or email is not a text" do
+    for field <- ["name", "email"] do
+      line = Jason.encode!(%{"record" => "customer", "customerReference" => "C-1", field => 1})
+      assert line_error(line) == {:error, {:invalid_line, 2, {:invalid_field, field}}}
+    end
+  end
+end
