@@ -34,6 +34,13 @@ defmodule LoyaltyEngine.Imports.Pipeline do
   def start_link(opts \\ []) do
     Broadway.start_link(__MODULE__,
       name: __MODULE__,
+      # When a processor dies, the whole pipeline stops, for its supervisor to
+      # start it: new processors alone would go on with later rows of the
+      # customers whose rows were lost.
+      max_restarts: 0,
+      # Long, so that when the producer dies the pipeline stops before a new
+      # one sends again the rows that the processors have.
+      resubscribe_interval: 10_000,
       producer: [
         module: {Producer, poll_interval: Keyword.get(opts, :poll_interval, 1_000)},
         concurrency: 1

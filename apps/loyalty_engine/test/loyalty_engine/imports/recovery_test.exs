@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Pipeline
+  alias LoyaltyEngine.Imports.PipelineSupervisor
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.RowQueueMock
   alias LoyaltyEngine.Infrastructure.Repo
@@ -81,7 +82,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
       import = import!(context, file(context.currency))
       stall(unquote(moment))
       start_pipeline()
-      assert_receive :stalled, 10_000
+      assert_receive {:stalled, _pid}, 10_000
       crash_pipeline()
 
       assert %Import{status: :processing} = Repo.get!(Import, import.id)
@@ -92,14 +93,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
       start_pipeline()
       await_completion(import)
 
-      assert count_rows(import, :applied) == @customers * (@operations + 1)
-      assert count_movements(partner) == @customers * @operations
-      assert transactions_by_operation(import) == transactions_by_key(partner)
-      for number <- 1..@customers, do: assert(balance(partner, "C-#{number}") == @balance)
-      assert Ledger.reconcile() == {:ok, []}
-
-      assert [%Event{type: :"import.completed"}] =
-               Repo.all(from e in Event, where: e.partner_id == ^partner)
+      assert_applied_once(partner, import)
     end
   end
 
@@ -122,7 +116,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     stall(:after_movement)
     # No batch of outcomes is stored before the crash.
     start_pipeline(60_000)
-    assert_receive :stalled, 10_000
+    assert_receive {:stalled, _pid}, 10_000
     crash_pipeline()
 
     stub_with_adapters()
@@ -134,6 +128,75 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
     assert balance(partner, "C-3") == 10
     assert Ledger.reconcile() == {:ok, []}
+  end
+
+  for {stage, moment} <- [
+        Producer_0: :after_movement,
+        Processor_default_0: :after_movement,
+        Batcher_default: :after_movement,
+        BatchProcessor_default_0: :in_settlement
+      ] do
+    test "[RM_10_11] an import whose #{stage} dies alone loses and duplicates nothing",
+         %{partner: partner} = context do
+      import = import!(context, file(context.currency))
+      stall(unquote(moment))
+      # Some outcomes wait in the batcher.
+      start_pipeline(200)
+      assert_receive {:stalled, pid}, 10_000
+      assert %Import{status: :processing} = Repo.get!(Import, import.id)
+
+      stub_with_adapters()
+      kill_stage(unquote(stage))
+      send(pid, :go_on)
+      await_completion(import)
+
+      assert_applied_once(partner, import)
+    end
+  end
+
+  test "[RM_10_11] a redemption rejected is not applied when the producer dies and reads it again",
+       %{partner: partner, currency: currency} = context do
+    ada = %{customer_reference: "C-3", name: "Ada", email: "recovery-ada@example.com"}
+    {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
+
+    # While the first operation stalls, the processor has the others.
+    import =
+      import!(context, [
+        operation(3, 5, currency, "earn", 1),
+        operation(3, 6, currency, "redeem", 5),
+        operation(3, 7, currency, "earn", 10)
+      ])
+
+    stall(:after_movement)
+    start_pipeline()
+    assert_receive {:stalled, pid}, 10_000
+    stub_with_adapters()
+    kill_stage(:Producer_0)
+    # Time enough for a new producer to send again the rows still pending.
+    Process.sleep(500)
+    send(pid, :go_on)
+    await_completion(import)
+
+    assert [:applied, :failed, :applied] =
+             Repo.all(
+               from r in Row, where: r.import_id == ^import.id, order_by: r.line, select: r.status
+             )
+
+    # None of them is applied later either.
+    Process.sleep(200)
+    assert balance(partner, "C-3") == 11
+  end
+
+  # Every operation of the file was applied, once.
+  defp assert_applied_once(partner, import) do
+    assert count_rows(import, :applied) == @customers * (@operations + 1)
+    assert count_movements(partner) == @customers * @operations
+    assert transactions_by_operation(import) == transactions_by_key(partner)
+    for number <- 1..@customers, do: assert(balance(partner, "C-#{number}") == @balance)
+    assert Ledger.reconcile() == {:ok, []}
+
+    assert [%Event{type: :"import.completed"}] =
+             Repo.all(from e in Event, where: e.partner_id == ^partner)
   end
 
   defp stub_with_adapters do
@@ -195,7 +258,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     }
   end
 
-  # Makes the pipeline stop for ever at a moment, for the test to kill it.
+  # Makes the pipeline stop at a moment, until it is killed or told to go on.
   defp stall(:in_movement) do
     test = self()
     at_crash(fn earn -> stall_uncommitted(earn, test) end)
@@ -230,13 +293,16 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   defp stall_uncommitted(fun, test), do: Repo.transact(fn -> stall_after(fun, test) end)
 
   defp stall_after(fun, test) do
-    {:ok, _result} = fun.()
-    send(test, :stalled)
-    Process.sleep(:infinity)
+    result = fun.()
+    send(test, {:stalled, self()})
+
+    receive do
+      :go_on -> result
+    end
   end
 
   defp start_pipeline(batch_timeout \\ 10) do
-    {Pipeline, poll_interval: 10, batch_timeout: batch_timeout}
+    {PipelineSupervisor, poll_interval: 10, batch_timeout: batch_timeout}
     |> Supervisor.child_spec(restart: :temporary)
     |> start_supervised!()
   end
@@ -244,17 +310,22 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   # Kills every process of the pipeline at once, from its top, so none has the
   # time to drain or to be restarted, as when the machine goes down.
   defp crash_pipeline do
-    top = Process.whereis(Pipeline)
+    top = Process.whereis(PipelineSupervisor)
     references = for pid <- [top | descendants(top)], do: {pid, Process.monitor(pid)}
     for {pid, _reference} <- references, do: Process.exit(pid, :kill)
     for {_pid, reference} <- references, do: assert_receive({:DOWN, ^reference, _, _, _}, 5_000)
+  end
+
+  # Kills only a process of the pipeline, by the name that Broadway gives it.
+  defp kill_stage(stage) do
+    :"#{Pipeline}.Broadway.#{stage}" |> Process.whereis() |> Process.exit(:kill)
   end
 
   defp descendants(top) do
     for pid <- Process.list(),
         {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
         ancestors = Keyword.get(dictionary, :"$ancestors", []),
-        top in ancestors or Pipeline in ancestors,
+        top in ancestors or PipelineSupervisor in ancestors or Pipeline in ancestors,
         do: pid
   end
 

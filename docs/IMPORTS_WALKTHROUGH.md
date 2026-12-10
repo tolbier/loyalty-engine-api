@@ -44,6 +44,7 @@ a deployment loses nothing: what is not done is still written there as
 | Upload | `UseCases.AcceptFile` | Stores the rows of a file as an import |
 | File | `ImportFile`, `ImportRecord` | Know the lines of a file, and the fields of a line |
 | Pipeline | `Pipeline` | Configures Broadway: how many processes, and what each does |
+| Supervision | `PipelineSupervisor`, `Pipeline.Watchdog` | Start the whole pipeline again when any of its processes dies |
 | Producer | `Pipeline.Producer` | Reads pending rows when the processors ask for them |
 | Row | `UseCases.ApplyRow` | Applies any row, trying again after an unexpected error |
 | Customer | `UseCases.ApplyCustomer` | Enrols or renames a customer through `Members` |
@@ -739,7 +740,9 @@ flowchart TB
   App[LoyaltyEngine.Supervisor] --> Repo
   App --> PubSub[Phoenix.PubSub]
   App --> Oban
-  App --> Pipeline[Imports.Pipeline]
+  App --> PipelineSup[Imports.PipelineSupervisor]
+  PipelineSup --> Watchdog[Pipeline.Watchdog]
+  PipelineSup --> Pipeline[Imports.Pipeline]
   Pipeline --> PS[producer supervisor] --> Producer
   Pipeline --> XS[processor supervisor] --> X1[processors 1 to 4]
   Pipeline --> BS[batchers supervisor] --> Batcher
@@ -747,10 +750,19 @@ flowchart TB
   Pipeline --> Terminator[terminator, for the shutdown]
 ```
 
-Broadway restarts the process, and those that depend on it when needed. The
-producer loses its memory of the rows in flight and of the demand: the
-processors ask again, and some rows may be sent twice, which does no harm. The
-rows of a customer still go to one processor.
+Since step 10.11 the whole pipeline stops and starts again, whichever of its
+processes dies, and reads the rows still pending, in their order. `Watchdog`
+monitors every stage and stops when one dies, and `PipelineSupervisor` is *one
+for all*: when one of its children stops, it stops the other, and starts both.
+
+Broadway alone would start again only some of the processes, which is not
+enough here:
+
+- **A processor or the batcher.** The producer would go on taking the rows that
+  died with it as in flight, so they would never end, nor would their import.
+- **The producer.** The new one would not know which rows the processors have,
+  and would send them again. A redemption rejected the first time could find the
+  second time the points of a later earn.
 
 ### The application stops
 
@@ -821,7 +833,8 @@ does with the transaction of a killed process.
 
 Another test kills the pipeline after a redemption is rejected and before any
 batch is stored, when the customer has already earned points that would pay for
-it. The redemption stays rejected.
+it. The redemption stays rejected. Others kill each process of the pipeline
+alone.
 
 To show it in a demo, kill the server itself while it imports a large file. Do
 it locally, where the API runs with `mix phx.server`: the import stays, with its
