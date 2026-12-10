@@ -127,9 +127,9 @@ Run these steps once, from the repository root, with `flyctl` signed in. The
 app is created without deploying, because it needs its secrets first. Fly
 launches no machine, not even the one of the release command, until the
 organization has billing information, and it no longer provisions resources in
-the `mad` region.
+the `mad` and `cdg` regions.
 
-1. Create the app. Its region, `cdg`, comes from `fly.toml`:
+1. Create the app. Its region, `fra`, comes from `fly.toml`:
 
    ```bash
    fly apps create loyalty-engine-api --org personal

@@ -9,7 +9,7 @@ the demo was set up the first time and why.
 
 | Part | Where | URL |
 | --- | --- | --- |
-| API | Fly.io app `loyalty-engine-api`, region `cdg` | <https://api.loyalty-engine.tolbier.com> |
+| API | Fly.io app `loyalty-engine-api`, region `fra` | <https://api.loyalty-engine.tolbier.com> |
 | Database | Neon project `late-waterfall-99410869`, branch `production` | Only through `DATABASE_URL` |
 | Web client | Cloudflare Worker `loyalty-engine-web`, behind Cloudflare Access | <https://app.loyalty-engine.tolbier.com> |
 | Emails | Resend, from `sign-in@mail.tolbier.com` | Real inboxes |

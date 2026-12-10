@@ -1730,7 +1730,7 @@ flowchart LR
   Builder --> Release[release loyalty_engine_api]
   Release -->|release_command| Migrate[LoyaltyEngine.Release.migrate]
   Migrate --> Neon[(Neon PostgreSQL, TLS)]
-  Release --> Machine[Fly machine in cdg, stops when idle]
+  Release --> Machine[Fly machine in fra, stops when idle]
   Proxy[Fly HTTPS proxy] -->|/api/health check| Machine
   Machine --> Neon
 ```

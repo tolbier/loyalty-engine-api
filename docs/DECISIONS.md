@@ -1047,9 +1047,10 @@ plan costs `$4` a month.
 
 **Decision.**
 
-- The API runs on Fly.io as the app `loyalty-engine-api` in the `cdg` region,
-  Paris, because Fly no longer provisions resources in `mad`, Madrid,
-  on one `shared-cpu-1x` machine with 512 MB that stops when idle.
+- The API runs on Fly.io as the app `loyalty-engine-api` in the `fra` region,
+  Frankfurt, the one of the database, on one `shared-cpu-1x` machine with 512 MB
+  that stops when idle. It started in `cdg`, Paris, until Fly stopped
+  provisioning resources there in December 2026, as it had in `mad`, Madrid.
 - The database is a Neon project, not Fly Managed Postgres, so the Fly allowance
   covers only the API. Production connects with TLS through the direct
   connection string, set as the `DATABASE_URL` secret.
@@ -1073,8 +1074,7 @@ independent of the API's cold starts.
 **Consequences.**
 
 - The first request after an idle period waits for the machine to start.
-- Queries cross from Fly's Paris region to Neon's region, so their latency
-  grows.
+- The API and the database are of two providers, in the same city.
 - Demo protections, such as rate limiting the member creation and warning that
   data is fictitious, are not part of this deployment yet.
 - `LoyaltyEngine.Release` is verified by the deployment, not by the test suite,
