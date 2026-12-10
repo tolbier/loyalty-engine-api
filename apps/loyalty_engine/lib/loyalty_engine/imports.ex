@@ -63,4 +63,8 @@ defmodule LoyaltyEngine.Imports do
   @doc "The number of lines of the longest file."
   @spec max_lines() :: pos_integer()
   defdelegate max_lines(), to: ImportFile
+
+  @doc "The size of the longest line of a file, in bytes."
+  @spec max_line_bytes() :: pos_integer()
+  defdelegate max_line_bytes(), to: ImportFile
 end

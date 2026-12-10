@@ -208,4 +208,26 @@ defmodule LoyaltyEngine.ImportsTest do
     assert length(rows) == 50_000
     assert Imports.read_file(content <> @customer) == {:error, :too_many_lines}
   end
+
+  # A customer's line of a number of bytes, filled with a field that is ignored.
+  defp line_of(bytes) do
+    start = ~s({"record":"customer","customerReference":"C-1","notes":")
+    start <> String.duplicate("x", bytes - byte_size(start) - 2) <> ~s("})
+  end
+
+  test "[RM_10_15] accepts a line of 10,000 bytes, and rejects a longer one" do
+    assert {:ok, [%{line: 1}, %{line: 2}]} =
+             Imports.read_file(Enum.join([line_of(10_000), "  " <> line_of(10_000)], "\n"))
+
+    assert line_error(line_of(10_001)) == {:error, {:invalid_line, 2, :line_too_long}}
+  end
+
+  test "[RM_10_15] a line as long as the file takes little memory, whatever its JSON" do
+    lists = String.duplicate("[],", 3_000_000)
+
+    for line <- [~s({"record":"customer","x":[#{lists}[]]}), lists] do
+      assert read_in_little_memory(@customer <> "\n" <> line) ==
+               {:error, {:invalid_line, 2, :line_too_long}}
+    end
+  end
 end

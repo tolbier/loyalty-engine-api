@@ -3197,7 +3197,8 @@ and so be two members with two wallets.
 ## D68. Import a partner's file with one Broadway pipeline over PostgreSQL
 
 **Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
-steps 10.9 and 10.11 amend its recovery, and step 10.12 its progress.
+steps 10.9 and 10.11 amend its recovery, step 10.12 its progress, and step 10.15
+the limits of a file.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3223,7 +3224,10 @@ stopped.
   customers before the operations, an `operationId` of 1 to 200 printable ASCII
   characters, at least one line, and at most 10 MB and 50,000 lines. A file
   that fails stores nothing and answers `413` for its size and `422`
-  otherwise, naming the line. The `Members` and `Ledger` rules, such as an
+  otherwise, naming the line. Since step 10.15 a line has at most 10,000 bytes,
+  which any acceptable values fit in: decoding JSON takes many times its size
+  in memory, so one line of intricate JSON as long as the file could take some
+  300 MB, and the machine has 512. The `Members` and `Ledger` rules, such as an
   email's format or a positive amount, are each row's outcome instead.
 - **Rows are the queue.** An accepted file becomes an `imports` row and one
   `import_rows` row per line, in one transaction with its audit entry (D57), and

@@ -500,7 +500,7 @@ pace the database allows.
   loading its accounts and programs.
 - [x] **10.14** Delete only the recovery test's own rows when it ends, and tidy
   the comments and module documentation that the review found misplaced.
-- [ ] **10.15** Limit the length of a line of an import file to 10,000 bytes, and
+- [x] **10.15** Limit the length of a line of an import file to 10,000 bytes, and
   reject a file with a longer one, naming the line, so that a single line of
   intricate JSON cannot take much memory either.
 - [ ] **10.16** Cut the queries of an operation of an import: load no transaction

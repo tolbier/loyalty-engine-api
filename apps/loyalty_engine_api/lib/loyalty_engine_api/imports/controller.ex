@@ -84,10 +84,10 @@ defmodule LoyaltyEngineApi.Imports.Controller do
     description: """
     Stores the rows of a JSON Lines file and applies them in the background,
     the customers before the operations, or rejects the file whole when a line
-    is not valid, a customer comes after an operation, or it has over 10 MB or
-    50,000 lines. An `operationId` identifies an operation among
-    the partner's, with 1 to 200 printable ASCII characters, so uploading it
-    again applies nothing twice.
+    is not valid or has over 10,000 bytes, a customer comes after an operation,
+    or it has over 10 MB or 50,000 lines. An `operationId` identifies an
+    operation among the partner's, with 1 to 200 printable ASCII characters, so
+    uploading it again applies nothing twice.
     """,
     parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
@@ -139,8 +139,11 @@ defmodule LoyaltyEngineApi.Imports.Controller do
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, _params) do
+    # Every answer goes on the connection whose body is read.
+    {file, conn} = read_file(conn)
+
     with :ok <- Query.none(conn.query_params),
-         {:ok, content, conn} <- read_file(conn),
+         {:ok, content} <- file,
          # Read before the audit trail opens its transaction.
          {:ok, rows} <- Imports.read_file(content),
          {:ok, import} <- accept(conn, rows) do
@@ -152,9 +155,9 @@ defmodule LoyaltyEngineApi.Imports.Controller do
 
   defp read_file(conn) do
     case read_body(conn, length: Imports.max_bytes()) do
-      {:ok, content, conn} -> {:ok, content, conn}
-      {:more, _partial, _conn} -> {:error, :file_too_large}
-      {:error, _reason} -> {:error, :bad_request}
+      {:ok, content, conn} -> {{:ok, content}, conn}
+      {:more, _partial, conn} -> {{:error, :file_too_large}, conn}
+      {:error, _reason} -> {{:error, :bad_request}, conn}
     end
   end
 
@@ -187,6 +190,9 @@ defmodule LoyaltyEngineApi.Imports.Controller do
     do: Response.send_errors(conn, status, [Error.new(status, code: code, detail: detail)])
 
   defp line_error(:invalid_json), do: {"invalid_json", "it is not a JSON object"}
+
+  defp line_error(:line_too_long),
+    do: {"line_too_long", "it is over #{Imports.max_line_bytes()} bytes"}
 
   defp line_error(:unknown_record),
     do: {"unknown_record", "its record is neither customer nor operation"}

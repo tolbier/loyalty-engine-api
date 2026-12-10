@@ -1535,6 +1535,7 @@ sequenceDiagram
 | `413` | `too_many_lines` | Over 50,000 lines, without the blank ones |
 | `415` | | The body is not `application/jsonl` |
 | `422` | `empty_file` | No lines |
+| `422` | `line_too_long` | A line is over 10,000 bytes |
 | `422` | `invalid_json` | A line is not a JSON object |
 | `422` | `unknown_record` | Its `record` is neither `customer` nor `operation` |
 | `422` | `invalid_field` | A field is missing or of another type |
