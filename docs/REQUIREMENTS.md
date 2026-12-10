@@ -434,7 +434,7 @@ and its operators read what the demo receiver took, and no read writes.
 - [x] **9.7** Store the verification email as `text`, check that it is present
   exactly for `email_verification` tokens, and delete expired verification
   tokens when a new one is created.
-- [ ] **9.8** Validate an email in one `User` step shared by registration and
+- [x] **9.8** Validate an email in one `User` step shared by registration and
   `AddEmail`, and drop `User.email_format/0`.
 - [ ] **9.9** Replace `RequireMember` and `RequireOperator` with one
   `RequireRole` plug, and build the `429` answer once in `Throttle`.

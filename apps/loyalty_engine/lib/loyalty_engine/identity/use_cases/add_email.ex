@@ -10,8 +10,6 @@ defmodule LoyaltyEngine.Identity.UseCases.AddEmail do
 
   require Logger
 
-  import Ecto.Changeset
-
   alias LoyaltyEngine.Identity.Ports.EmailVerifier
   alias LoyaltyEngine.Identity.Ports.SignInLinkSender
   alias LoyaltyEngine.Identity.UseCases.VerifyEmail
@@ -36,15 +34,10 @@ defmodule LoyaltyEngine.Identity.UseCases.AddEmail do
   end
 
   defp validate(email) do
-    changeset =
-      {%{}, %{email: :string}}
-      |> cast(%{email: if(is_binary(email), do: email)}, [:email])
-      |> update_change(:email, &String.trim/1)
-      |> validate_required([:email])
-      |> validate_format(:email, User.email_format())
+    changeset = User.email_changeset(email)
 
     if changeset.valid?,
-      do: {:ok, get_field(changeset, :email)},
+      do: {:ok, Ecto.Changeset.get_field(changeset, :email)},
       else: {:error, {:invalid, User.error_codes(changeset)}}
   end
 

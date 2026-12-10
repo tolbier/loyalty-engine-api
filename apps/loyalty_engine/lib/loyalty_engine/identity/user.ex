@@ -64,11 +64,20 @@ defmodule LoyaltyEngine.Identity.User do
 
     %__MODULE__{}
     |> cast(attrs, [:email, :operator, :partner_id])
-    |> update_change(:email, &String.trim/1)
-    |> validate_required([:email])
-    |> validate_format(:email, @email_format)
+    |> validate_email()
     |> unique_constraint(:email, name: :users_lower_email_index)
     |> foreign_key_constraint(:partner_id)
+  end
+
+  @doc """
+  Casts, trims, and validates an email alone, by the rules of a registration.
+  Input that is not a string is treated as missing.
+  """
+  @spec email_changeset(term()) :: Ecto.Changeset.t()
+  def email_changeset(email) do
+    %__MODULE__{}
+    |> cast(%{email: if(is_binary(email), do: email)}, [:email])
+    |> validate_email()
   end
 
   @doc "Returns the first error code of each invalid field of a changeset."
@@ -86,10 +95,6 @@ defmodule LoyaltyEngine.Identity.User do
     for {role, true} <- flags, do: role
   end
 
-  @doc "The format a valid email matches."
-  @spec email_format() :: Regex.t()
-  def email_format, do: @email_format
-
   @doc "The public ids of the members the user is, in the order they were linked (D67)."
   @spec member_ids(t()) :: [Ecto.UUID.t()]
   def member_ids(%__MODULE__{member_links: links}) when is_list(links),
@@ -104,6 +109,13 @@ defmodule LoyaltyEngine.Identity.User do
   def manages_partner?(%__MODULE__{operator: true}, _partner_id), do: true
   def manages_partner?(%__MODULE__{partner_id: partner_id}, partner_id), do: is_binary(partner_id)
   def manages_partner?(%__MODULE__{}, _partner_id), do: false
+
+  defp validate_email(changeset) do
+    changeset
+    |> update_change(:email, &String.trim/1)
+    |> validate_required([:email])
+    |> validate_format(:email, @email_format)
+  end
 
   defp error_code(:required), do: :required
   defp error_code(validation) when validation in [:format, :cast], do: :invalid_format
