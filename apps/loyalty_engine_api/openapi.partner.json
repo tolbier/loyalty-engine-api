@@ -2,231 +2,121 @@
   "components": {
     "responses": {},
     "schemas": {
-      "Account": {
+      "ImportRow": {
         "additionalProperties": false,
-        "description": "The balance of a wallet in one program",
         "properties": {
           "attributes": {
             "additionalProperties": false,
             "properties": {
-              "balance": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "currency": {
-                "description": "Currency of the program",
+              "customerReference": {
                 "type": "string"
-              }
-            },
-            "required": [
-              "balance",
-              "currency"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "relationships": {
-            "additionalProperties": false,
-            "properties": {
-              "wallet": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
+              },
+              "data": {
+                "description": "The rest of its fields, as its record has them",
+                "oneOf": [
+                  {
                     "additionalProperties": false,
-                    "nullable": false,
                     "properties": {
-                      "id": {
+                      "email": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "name": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "externalReference": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "operationId": {
                         "type": "string"
                       },
                       "type": {
                         "enum": [
-                          "wallets"
+                          "earn",
+                          "redeem"
                         ],
                         "type": "string"
                       }
                     },
                     "required": [
-                      "id",
+                      "amount",
+                      "currency",
+                      "externalReference",
+                      "operationId",
                       "type"
                     ],
                     "type": "object"
                   }
-                },
-                "required": [
-                  "data"
+                ]
+              },
+              "line": {
+                "description": "Its line of the file",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "description": "The code of why it failed, such as `unknown_customer`",
+                "nullable": true,
+                "type": "string"
+              },
+              "record": {
+                "enum": [
+                  "customer",
+                  "operation"
                 ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "wallet"
-            ],
-            "type": "object"
-          },
-          "type": {
-            "enum": [
-              "accounts"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "relationships",
-          "type"
-        ],
-        "title": "Account",
-        "type": "object"
-      },
-      "Activity": {
-        "additionalProperties": false,
-        "description": "A partner's members and net points per program; earned and redeemed are net of reversals",
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "memberCount": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "programs": {
-                "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "currency": {
-                      "type": "string"
-                    },
-                    "earned": {
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "outstanding": {
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "redeemed": {
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "currency",
-                    "earned",
-                    "name",
-                    "outstanding",
-                    "redeemed"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "memberCount",
-              "programs"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "self": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "self"
-            ],
-            "type": "object"
-          },
-          "type": {
-            "enum": [
-              "activities"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "links",
-          "type"
-        ],
-        "title": "Activity",
-        "type": "object"
-      },
-      "ActivityDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Activity"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "ActivityDocument",
-        "type": "object"
-      },
-      "DemoDelivery": {
-        "additionalProperties": false,
-        "description": "A delivery of an event of the partner that the demo receiver took",
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "answeredWith": {
-                "maximum": 599,
-                "minimum": 100,
-                "type": "integer"
-              },
-              "eventType": {
-                "nullable": true,
                 "type": "string"
               },
-              "payload": {
-                "description": "The body received: its JSON, or its text when it is not JSON"
-              },
-              "receivedAt": {
-                "format": "date-time",
+              "status": {
+                "enum": [
+                  "pending",
+                  "applied",
+                  "failed"
+                ],
                 "type": "string"
               },
-              "verified": {
-                "type": "boolean"
-              },
-              "webhookId": {
+              "transactionId": {
+                "description": "The transaction of an applied operation",
+                "format": "uuid",
                 "nullable": true,
                 "type": "string"
               }
             },
             "required": [
-              "answeredWith",
-              "eventType",
-              "payload",
-              "receivedAt",
-              "verified",
-              "webhookId"
+              "customerReference",
+              "data",
+              "line",
+              "reason",
+              "record",
+              "status",
+              "transactionId"
             ],
             "type": "object"
           },
           "id": {
-            "format": "uuid",
+            "description": "The import's id and the line, joined by a colon",
             "type": "string"
           },
           "type": {
             "enum": [
-              "demoDeliveries"
+              "importRows"
             ],
             "type": "string"
           }
@@ -236,23 +126,104 @@
           "id",
           "type"
         ],
-        "title": "DemoDelivery",
+        "title": "ImportRow",
         "type": "object"
       },
-      "DemoDeliveryList": {
+      "ImportCollection": {
         "additionalProperties": false,
         "properties": {
           "data": {
             "items": {
-              "$ref": "#/components/schemas/DemoDelivery"
+              "$ref": "#/components/schemas/Import"
             },
             "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "ImportCollection",
+        "type": "object"
+      },
+      "Reversal": {
+        "properties": {
+          "data": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "Reversal reason code",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "enum": [
+                  "transactions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "attributes"
+            ],
+            "type": "object"
           }
         },
         "required": [
           "data"
         ],
-        "title": "DemoDeliveryList",
+        "title": "Reversal",
         "type": "object"
       },
       "DetailedWebhookEvent": {
@@ -368,6 +339,123 @@
         "title": "DetailedWebhookEvent",
         "type": "object"
       },
+      "DemoDelivery": {
+        "additionalProperties": false,
+        "description": "A delivery of an event of the partner that the demo receiver took",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "answeredWith": {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "eventType": {
+                "nullable": true,
+                "type": "string"
+              },
+              "payload": {
+                "description": "The body received: its JSON, or its text when it is not JSON"
+              },
+              "receivedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "webhookId": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "answeredWith",
+              "eventType",
+              "payload",
+              "receivedAt",
+              "verified",
+              "webhookId"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "demoDeliveries"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "DemoDelivery",
+        "type": "object"
+      },
+      "ProgramCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "ProgramCollection",
+        "type": "object"
+      },
       "DetailedWebhookEventDocument": {
         "additionalProperties": false,
         "properties": {
@@ -381,116 +469,67 @@
         "title": "DetailedWebhookEventDocument",
         "type": "object"
       },
-      "ErrorDocument": {
-        "additionalProperties": false,
+      "Movement": {
         "properties": {
-          "errors": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "description": "Stable error code",
-                  "type": "string"
-                },
-                "detail": {
-                  "type": "string"
-                },
-                "source": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "header": {
-                      "type": "string"
-                    },
-                    "pointer": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "status",
-                "title"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "errors"
-        ],
-        "title": "ErrorDocument",
-        "type": "object"
-      },
-      "Import": {
-        "additionalProperties": false,
-        "description": "A file of a partner's customers and operations on them",
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
+          "data": {
             "properties": {
-              "insertedAt": {
-                "format": "date-time",
-                "type": "string"
+              "attributes": {
+                "properties": {
+                  "amount": {
+                    "example": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "description": "Currency of the program",
+                    "example": "DEMO",
+                    "type": "string"
+                  },
+                  "externalReference": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "amount"
+                ],
+                "type": "object"
               },
-              "status": {
+              "type": {
                 "enum": [
-                  "processing",
-                  "completed"
+                  "transactions"
                 ],
                 "type": "string"
-              },
-              "totalRows": {
-                "description": "The file's customers and operations",
-                "minimum": 1,
-                "type": "integer"
               }
             },
             "required": [
-              "insertedAt",
-              "status",
-              "totalRows"
+              "type",
+              "attributes"
             ],
             "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "imports"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "type"
-        ],
-        "title": "Import",
-        "type": "object"
-      },
-      "ImportDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Import"
           }
         },
         "required": [
           "data"
         ],
-        "title": "ImportDocument",
+        "title": "Movement",
+        "type": "object"
+      },
+      "DemoDeliveryList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DemoDelivery"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "DemoDeliveryList",
         "type": "object"
       },
       "ImportFile": {
@@ -499,29 +538,55 @@
         "title": "ImportFile",
         "type": "string"
       },
-      "Member": {
+      "Activity": {
         "additionalProperties": false,
+        "description": "A partner's members and net points per program; earned and redeemed are net of reversals",
         "properties": {
           "attributes": {
             "additionalProperties": false,
             "properties": {
-              "customerReference": {
-                "maxLength": 100,
-                "type": "string"
+              "memberCount": {
+                "minimum": 0,
+                "type": "integer"
               },
-              "email": {
-                "format": "email",
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 100,
-                "type": "string"
+              "programs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "earned": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "outstanding": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "redeemed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "earned",
+                    "name",
+                    "outstanding",
+                    "redeemed"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               }
             },
             "required": [
-              "customerReference",
-              "email",
-              "name"
+              "memberCount",
+              "programs"
             ],
             "type": "object"
           },
@@ -541,62 +606,9 @@
             ],
             "type": "object"
           },
-          "relationships": {
-            "additionalProperties": false,
-            "properties": {
-              "wallets": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "type": {
-                          "enum": [
-                            "wallets"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "links": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "related": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "related"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "data",
-                  "links"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "wallets"
-            ],
-            "type": "object"
-          },
           "type": {
             "enum": [
-              "members"
+              "activities"
             ],
             "type": "string"
           }
@@ -605,10 +617,86 @@
           "attributes",
           "id",
           "links",
-          "relationships",
           "type"
         ],
-        "title": "Member",
+        "title": "Activity",
+        "type": "object"
+      },
+      "TransactionCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "TransactionCollection",
+        "type": "object"
+      },
+      "ActivityDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Activity"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ActivityDocument",
         "type": "object"
       },
       "MemberCollection": {
@@ -675,6 +763,55 @@
         "title": "MemberCollection",
         "type": "object"
       },
+      "ErrorDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "Stable error code",
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "source": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "header": {
+                      "type": "string"
+                    },
+                    "pointer": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "title": "ErrorDocument",
+        "type": "object"
+      },
       "MemberDocument": {
         "additionalProperties": false,
         "properties": {
@@ -693,6 +830,180 @@
           "included"
         ],
         "title": "MemberDocument",
+        "type": "object"
+      },
+      "ImportRowCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "ImportRowCollection",
+        "type": "object"
+      },
+      "MemberIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Account"
+          }
+        ],
+        "title": "MemberIncluded"
+      },
+      "Wallet": {
+        "additionalProperties": false,
+        "description": "A member's wallet, with one account per program it holds points of",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "accounts": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "accounts"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              },
+              "member": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "members"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accounts",
+              "member"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "wallets"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Wallet",
         "type": "object"
       },
       "MemberEnrolment": {
@@ -742,64 +1053,6 @@
           "data"
         ],
         "title": "MemberEnrolment",
-        "type": "object"
-      },
-      "MemberIncluded": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/Wallet"
-          },
-          {
-            "$ref": "#/components/schemas/Account"
-          }
-        ],
-        "title": "MemberIncluded"
-      },
-      "Movement": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "properties": {
-                  "amount": {
-                    "example": 100,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "currency": {
-                    "description": "Currency of the program",
-                    "example": "DEMO",
-                    "type": "string"
-                  },
-                  "externalReference": {
-                    "maxLength": 255,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "currency",
-                  "amount"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "transactions"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "Movement",
         "type": "object"
       },
       "PartnerTransactionCollection": {
@@ -864,183 +1117,6 @@
           "meta"
         ],
         "title": "PartnerTransactionCollection",
-        "type": "object"
-      },
-      "PartnerTransactionIncluded": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/Account"
-          },
-          {
-            "$ref": "#/components/schemas/Wallet"
-          },
-          {
-            "$ref": "#/components/schemas/Member"
-          }
-        ],
-        "title": "PartnerTransactionIncluded"
-      },
-      "Program": {
-        "additionalProperties": false,
-        "description": "A partner's loyalty program and the currency of its points",
-        "properties": {
-          "attributes": {
-            "additionalProperties": false,
-            "properties": {
-              "currency": {
-                "pattern": "^[A-Z0-9]{2,10}$",
-                "type": "string"
-              },
-              "name": {
-                "maxLength": 100,
-                "type": "string"
-              }
-            },
-            "required": [
-              "currency",
-              "name"
-            ],
-            "type": "object"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "programs"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "attributes",
-          "id",
-          "type"
-        ],
-        "title": "Program",
-        "type": "object"
-      },
-      "ProgramCollection": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/Program"
-            },
-            "type": "array"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "first": {
-                "type": "string"
-              },
-              "last": {
-                "type": "string"
-              },
-              "next": {
-                "nullable": true,
-                "type": "string"
-              },
-              "prev": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "first",
-              "last",
-              "next",
-              "prev"
-            ],
-            "type": "object"
-          },
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "total": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "total"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data",
-          "links",
-          "meta"
-        ],
-        "title": "ProgramCollection",
-        "type": "object"
-      },
-      "Readiness": {
-        "additionalProperties": false,
-        "properties": {
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "status": {
-                "enum": [
-                  "ok"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "status"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "meta"
-        ],
-        "title": "Readiness",
-        "type": "object"
-      },
-      "Reversal": {
-        "properties": {
-          "data": {
-            "properties": {
-              "attributes": {
-                "properties": {
-                  "externalReference": {
-                    "maxLength": 255,
-                    "type": "string"
-                  },
-                  "reason": {
-                    "description": "Reversal reason code",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "type": "object"
-              },
-              "type": {
-                "enum": [
-                  "transactions"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "attributes"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "Reversal",
         "type": "object"
       },
       "Transaction": {
@@ -1242,280 +1318,6 @@
         "title": "Transaction",
         "type": "object"
       },
-      "TransactionCollection": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/Transaction"
-            },
-            "type": "array"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "first": {
-                "type": "string"
-              },
-              "last": {
-                "type": "string"
-              },
-              "next": {
-                "nullable": true,
-                "type": "string"
-              },
-              "prev": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "first",
-              "last",
-              "next",
-              "prev"
-            ],
-            "type": "object"
-          },
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "total": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "total"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data",
-          "included",
-          "links",
-          "meta"
-        ],
-        "title": "TransactionCollection",
-        "type": "object"
-      },
-      "TransactionDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Transaction"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "data",
-          "included"
-        ],
-        "title": "TransactionDocument",
-        "type": "object"
-      },
-      "Wallet": {
-        "additionalProperties": false,
-        "description": "A member's wallet, with one account per program it holds points of",
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "self": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "self"
-            ],
-            "type": "object"
-          },
-          "relationships": {
-            "additionalProperties": false,
-            "properties": {
-              "accounts": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "type": {
-                          "enum": [
-                            "accounts"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              },
-              "member": {
-                "additionalProperties": false,
-                "properties": {
-                  "data": {
-                    "additionalProperties": false,
-                    "nullable": false,
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "type": {
-                        "enum": [
-                          "members"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "type"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "accounts",
-              "member"
-            ],
-            "type": "object"
-          },
-          "type": {
-            "enum": [
-              "wallets"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "links",
-          "relationships",
-          "type"
-        ],
-        "title": "Wallet",
-        "type": "object"
-      },
-      "WalletCollection": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/Wallet"
-            },
-            "type": "array"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          },
-          "links": {
-            "additionalProperties": false,
-            "properties": {
-              "first": {
-                "type": "string"
-              },
-              "last": {
-                "type": "string"
-              },
-              "next": {
-                "nullable": true,
-                "type": "string"
-              },
-              "prev": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "first",
-              "last",
-              "next",
-              "prev"
-            ],
-            "type": "object"
-          },
-          "meta": {
-            "additionalProperties": false,
-            "properties": {
-              "total": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "total"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "data",
-          "included",
-          "links",
-          "meta"
-        ],
-        "title": "WalletCollection",
-        "type": "object"
-      },
-      "WalletDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Wallet"
-          },
-          "included": {
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "data",
-          "included"
-        ],
-        "title": "WalletDocument",
-        "type": "object"
-      },
       "WebhookEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1637,6 +1439,333 @@
         "title": "WebhookEventCollection",
         "type": "object"
       },
+      "Readiness": {
+        "additionalProperties": false,
+        "properties": {
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "ok"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "meta"
+        ],
+        "title": "Readiness",
+        "type": "object"
+      },
+      "Program": {
+        "additionalProperties": false,
+        "description": "A partner's loyalty program and the currency of its points",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "currency": {
+                "pattern": "^[A-Z0-9]{2,10}$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "name"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "programs"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "Program",
+        "type": "object"
+      },
+      "TransactionDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "TransactionDocument",
+        "type": "object"
+      },
+      "Member": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "customerReference": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "customerReference",
+              "email",
+              "name"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "wallets": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "wallets"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "links": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "related": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "related"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data",
+                  "links"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wallets"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "members"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "relationships",
+          "type"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
+      "WalletCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Wallet"
+            },
+            "type": "array"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "included",
+          "links",
+          "meta"
+        ],
+        "title": "WalletCollection",
+        "type": "object"
+      },
+      "Import": {
+        "additionalProperties": false,
+        "description": "A file of a partner's customers and operations on them",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "appliedRows": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failedRows": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "insertedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "pendingRows": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "enum": [
+                  "processing",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              "totalRows": {
+                "description": "The file's customers and operations",
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "appliedRows",
+              "failedRows",
+              "insertedAt",
+              "pendingRows",
+              "status",
+              "totalRows"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "imports"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "Import",
+        "type": "object"
+      },
       "WebhookEventDocument": {
         "additionalProperties": false,
         "properties": {
@@ -1648,6 +1777,133 @@
           "data"
         ],
         "title": "WebhookEventDocument",
+        "type": "object"
+      },
+      "Account": {
+        "additionalProperties": false,
+        "description": "The balance of a wallet in one program",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "balance": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "currency": {
+                "description": "Currency of the program",
+                "type": "string"
+              }
+            },
+            "required": [
+              "balance",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "properties": {
+              "wallet": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "nullable": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "wallets"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wallet"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "accounts"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "relationships",
+          "type"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "PartnerTransactionIncluded": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Account"
+          },
+          {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          {
+            "$ref": "#/components/schemas/Member"
+          }
+        ],
+        "title": "PartnerTransactionIncluded"
+      },
+      "ImportDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Import"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ImportDocument",
+        "type": "object"
+      },
+      "WalletDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Wallet"
+          },
+          "included": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "included"
+        ],
+        "title": "WalletDocument",
         "type": "object"
       }
     },
@@ -1869,6 +2125,102 @@
       }
     },
     "/api/v1/imports": {
+      "get": {
+        "callbacks": {},
+        "description": "A page of the imports, newest first, with their progress.",
+        "operationId": "listImports",
+        "parameters": [
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCollection"
+                }
+              }
+            },
+            "description": "A page of imports, newest first"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the partner's imports",
+        "tags": [
+          "Imports"
+        ]
+      },
       "post": {
         "callbacks": {},
         "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid, a customer comes after an operation, or it has over 10 MB or\n50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters, so uploading it\nagain applies nothing twice.\n",
@@ -1983,6 +2335,216 @@
           }
         ],
         "summary": "Import a file of customers and operations",
+        "tags": [
+          "Imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "callbacks": {},
+        "description": "The import, with how many of its rows are pending, applied, and failed. It\nis `completed` when none is pending, even if some failed.\n",
+        "operationId": "getImport",
+        "parameters": [
+          {
+            "description": "Public id of the import",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDocument"
+                }
+              }
+            },
+            "description": "The import"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Show the progress of an import",
+        "tags": [
+          "Imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/rows": {
+      "get": {
+        "callbacks": {},
+        "description": "A page of the rows, in the order of the file: each with its line, its\ncustomer, the rest of its fields, and what it did: its status, the reason\nwhen it failed, and the transaction of an applied operation. With\n`filter[status]`, only those of a status; the pagination links keep it.\n",
+        "operationId": "listImportRows",
+        "parameters": [
+          {
+            "description": "Public id of the import",
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The status of the rows",
+            "in": "query",
+            "name": "filter[status]",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "applied",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRowCollection"
+                }
+              }
+            },
+            "description": "A page of rows"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the rows of an import",
         "tags": [
           "Imports"
         ]

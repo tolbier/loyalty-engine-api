@@ -473,10 +473,11 @@ pace the database allows.
   nothing. An operation on a customer that is neither enrolled nor enrolled by
   the file fails with `unknown_customer`. An applied operation's row keeps its
   transaction.
-- [ ] **10.5** Expose the imports, `GET /api/v1/imports` and
-  `GET /api/v1/imports/:id`, with their progress, and an import's rows, of any
-  status or of one, a page at a time: each with its line, customer, and data,
-  the reason when it failed, and the transaction of an applied operation.
+- [x] **10.5** Expose the imports, `GET /api/v1/imports` and
+  `GET /api/v1/imports/:id`, with their progress, and an import's rows,
+  `GET /api/v1/imports/:id/rows`, of any status or of one, a page at a time:
+  each with its line, customer, and data, the reason when it failed, and the
+  transaction of an applied operation.
 - [ ] **10.6** Send one `import.completed` webhook when an import ends, with its
   totals, instead of one webhook per operation.
 - [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and

@@ -1,20 +1,23 @@
 defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
   @moduledoc """
   Ecto adapter that stores the imports and their rows (D68), which implements
-  the `ImportRecorder` and `RowQueue` ports.
+  the `ImportRecorder`, `RowQueue`, and `ImportHistory` ports.
   """
 
+  @behaviour LoyaltyEngine.Imports.Ports.ImportHistory
   @behaviour LoyaltyEngine.Imports.Ports.ImportRecorder
   @behaviour LoyaltyEngine.Imports.Ports.RowQueue
 
   require Logger
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3]
 
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile
   alias LoyaltyEngine.Imports.Outcome
+  alias LoyaltyEngine.Imports.Ports.ImportHistory
   alias LoyaltyEngine.Imports.Row
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Infrastructure.Repo
 
   # PostgreSQL takes at most 65,535 parameters in a statement, and a row has 5.
@@ -122,5 +125,67 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
     from r in Row,
       where: r.import_id == parent_as(:import).id and r.status == :pending,
       select: 1
+  end
+
+  @impl true
+  @spec list_imports(Ecto.UUID.t(), Page.t()) :: Page.result(Import.t())
+  def list_imports(partner_id, page) do
+    query = from i in Import, where: i.partner_id == ^partner_id
+
+    %{entries: imports} = result = paginate(query, [desc: :id], page)
+    %{result | entries: put_progress(imports)}
+  end
+
+  @impl true
+  @spec fetch_import(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Import.t()} | {:error, :not_found}
+  def fetch_import(partner_id, public_id) do
+    case Repo.get_by(Import, partner_id: partner_id, public_id: public_id) do
+      nil ->
+        {:error, :not_found}
+
+      import ->
+        [import] = put_progress([import])
+        {:ok, import}
+    end
+  end
+
+  @impl true
+  @spec list_rows(Import.t(), ImportHistory.row_filter(), Page.t()) :: Page.result(Row.t())
+  def list_rows(%Import{id: id}, filter, page) do
+    from(r in Row, where: r.import_id == ^id)
+    |> filter_rows(filter)
+    |> paginate([asc: :line], page)
+  end
+
+  defp filter_rows(query, %{status: status}), do: where(query, [r], r.status == ^status)
+  defp filter_rows(query, _filter), do: query
+
+  defp paginate(query, order, page) do
+    entries =
+      Repo.all(from q in query, order_by: ^order, limit: ^page.size, offset: ^Page.offset(page))
+
+    %{entries: entries, total: Repo.aggregate(query, :count)}
+  end
+
+  # The rows are counted after the imports are read, so a completed import
+  # has all of its rows counted.
+  defp put_progress(imports) do
+    ids = Enum.map(imports, & &1.id)
+
+    counts =
+      from(r in Row,
+        where: r.import_id in ^ids,
+        group_by: r.import_id,
+        select:
+          {r.import_id,
+           %{
+             applied_rows: filter(count(), r.status == :applied),
+             failed_rows: filter(count(), r.status == :failed)
+           }}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    Enum.map(imports, &struct!(&1, Map.fetch!(counts, &1.id)))
   end
 end

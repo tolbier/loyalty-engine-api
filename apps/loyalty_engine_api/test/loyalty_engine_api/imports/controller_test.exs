@@ -17,6 +17,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Partners
   alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.SqlConstraints
 
   @media_type "application/vnd.api+json"
 
@@ -165,5 +166,186 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
            |> put_req_header("content-type", "application/jsonl")
            |> post("/api/v1/imports?name=x", @file_content)
            |> document(400)
+  end
+
+  describe "the partner's imports" do
+    setup %{token: token} do
+      assert %{"data" => %{"id" => id}} =
+               token |> bearer() |> upload(@file_content) |> document(202)
+
+      {:ok, %{public_id: other_partner}} =
+        Partners.register(%{name: "Imports #{System.unique_integer([:positive])}"})
+
+      {:ok, other} =
+        Identity.register_user(%{email: "eve@imports.example", partner_id: other_partner})
+
+      {:ok, %{secret: other_token}} = Identity.create_personal_token(other, %{name: "tests"})
+
+      %{id: id, other_token: other_token}
+    end
+
+    # Settles the import's customer, and then its operation as applied.
+    defp settle_rows do
+      {:ok, [customer]} = ImportStore.list_pending(10, [])
+      :ok = ImportStore.settle([{customer, :applied}])
+
+      key = "imports-#{System.unique_integer([:positive])}"
+      SqlConstraints.insert_transaction!(key)
+
+      %{rows: [[transaction_id]]} =
+        Repo.query!("SELECT public_id FROM transactions WHERE idempotency_key = $1", [key])
+
+      transaction_id = Ecto.UUID.load!(transaction_id)
+      {:ok, [operation]} = ImportStore.list_pending(10, [])
+      :ok = ImportStore.settle([{operation, {:applied, transaction_id}}])
+      transaction_id
+    end
+
+    test "[RM_10_5] a partner sees its own imports and not another's", context do
+      %{id: id, token: token, other_token: other_token} = context
+
+      assert %{"data" => [%{"type" => "imports", "id" => ^id}], "meta" => %{"total" => 1}} =
+               token |> bearer() |> get(~p"/api/v1/imports") |> document(200)
+
+      assert %{"data" => %{"id" => ^id}} =
+               token |> bearer() |> get(~p"/api/v1/imports/#{id}") |> document(200)
+
+      assert %{"data" => [], "meta" => %{"total" => 0}} =
+               other_token |> bearer() |> get(~p"/api/v1/imports") |> document(200)
+
+      for path <- [~p"/api/v1/imports/#{id}", ~p"/api/v1/imports/#{id}/rows"] do
+        assert other_token |> bearer() |> get(path) |> document(404)
+        assert build_conn() |> get(path) |> document(401)
+      end
+
+      assert build_conn() |> get(~p"/api/v1/imports") |> document(401)
+    end
+
+    test "[RM_10_5] lists the imports newest first, a page at a time, with an API key too",
+         context do
+      %{id: id, partner: partner, user: user, token: token} = context
+
+      %{"data" => %{"id" => newest}} =
+        token |> bearer() |> upload(@file_content) |> document(202)
+
+      {:ok, %{secret: secret}} = Identity.create_api_key(user, partner, %{name: "shop"})
+
+      assert %{"data" => [%{"id" => ^newest}], "links" => links, "meta" => %{"total" => 2}} =
+               secret |> bearer() |> get(~p"/api/v1/imports?page[size]=1") |> document(200)
+
+      assert %{"data" => [%{"id" => ^id}], "links" => %{"next" => nil}} =
+               secret |> bearer() |> get(links["next"]) |> document(200)
+    end
+
+    test "[RM_10_5] shows the progress of an import until it is completed", context do
+      %{id: id, token: token} = context
+      show = fn -> token |> bearer() |> get(~p"/api/v1/imports/#{id}") |> document(200) end
+
+      assert %{
+               "status" => "processing",
+               "totalRows" => 2,
+               "pendingRows" => 2,
+               "appliedRows" => 0,
+               "failedRows" => 0
+             } = show.()["data"]["attributes"]
+
+      {:ok, [customer]} = ImportStore.list_pending(10, [])
+      :ok = ImportStore.settle([{customer, :applied}])
+      {:ok, [operation]} = ImportStore.list_pending(10, [])
+
+      assert %{"status" => "processing", "pendingRows" => 1, "appliedRows" => 1} =
+               show.()["data"]["attributes"]
+
+      :ok = ImportStore.settle([{operation, {:failed, "program_not_found"}}])
+
+      assert %{
+               "status" => "completed",
+               "pendingRows" => 0,
+               "appliedRows" => 1,
+               "failedRows" => 1
+             } = show.()["data"]["attributes"]
+    end
+
+    test "[RM_10_5] shows what each row did, with an applied operation's transaction", context do
+      %{id: id, token: token} = context
+      transaction_id = settle_rows()
+
+      assert %{"data" => [customer, operation], "meta" => %{"total" => 2}} =
+               token |> bearer() |> get(~p"/api/v1/imports/#{id}/rows") |> document(200)
+
+      assert customer == %{
+               "type" => "importRows",
+               "id" => "#{id}:1",
+               "attributes" => %{
+                 "line" => 1,
+                 "record" => "customer",
+                 "customerReference" => "C-1",
+                 "data" => %{"name" => "Ada", "email" => "ada@example.com"},
+                 "status" => "applied",
+                 "reason" => nil,
+                 "transactionId" => nil
+               }
+             }
+
+      assert operation["id"] == "#{id}:2"
+
+      assert operation["attributes"] == %{
+               "line" => 2,
+               "record" => "operation",
+               "customerReference" => "C-1",
+               "data" => %{
+                 "operationId" => "op-1",
+                 "type" => "earn",
+                 "currency" => "PRM",
+                 "amount" => 50,
+                 "externalReference" => nil
+               },
+               "status" => "applied",
+               "reason" => nil,
+               "transactionId" => transaction_id
+             }
+    end
+
+    test "[RM_10_5] lists the rows of a status, keeping it in the links", context do
+      %{id: id, token: token} = context
+      {:ok, [customer]} = ImportStore.list_pending(10, [])
+      :ok = ImportStore.settle([{customer, {:failed, "email_mismatch"}}])
+
+      rows = fn status ->
+        token
+        |> bearer()
+        |> get("/api/v1/imports/#{id}/rows?filter[status]=#{status}&page[size]=1")
+        |> document(200)
+      end
+
+      assert %{
+               "data" => [%{"attributes" => %{"line" => 1, "reason" => "email_mismatch"}}],
+               "links" => %{"first" => first},
+               "meta" => %{"total" => 1}
+             } = rows.("failed")
+
+      assert first ==
+               "/api/v1/imports/#{id}/rows?filter[status]=failed&page[number]=1&page[size]=1"
+
+      assert %{"data" => [%{"attributes" => %{"line" => 2}}]} = rows.("pending")
+      assert %{"data" => []} = rows.("applied")
+    end
+
+    test "[RM_10_5] rejects an invalid page, filter, or id", %{id: id, token: token} do
+      for path <- [
+            "/api/v1/imports?page[size]=0",
+            "/api/v1/imports?filter[status]=completed",
+            "/api/v1/imports/#{id}?page[size]=1",
+            "/api/v1/imports/#{id}/rows?page[number]=0",
+            "/api/v1/imports/#{id}/rows?filter[status]=lost",
+            "/api/v1/imports/#{id}/rows?filter[line]=1"
+          ] do
+        assert token |> bearer() |> get(path) |> document(400)
+      end
+
+      for path <- ["/api/v1/imports/x", "/api/v1/imports/x/rows"] do
+        assert token |> bearer() |> get(path) |> document(404)
+      end
+    end
   end
 end

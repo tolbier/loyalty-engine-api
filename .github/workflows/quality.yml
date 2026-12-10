@@ -2,6 +2,7 @@
 # every push to main and pull request, and deploys main to Fly.io once both
 # pass (docs/DEPLOYMENT.md).
 name: Quality
+run-name: ${{ github.event.pull_request.title || github.event.head_commit.message }}
 
 on:
   push:

@@ -6,8 +6,8 @@ of its rows, step by step: which modules act, which rows of
 [D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
 has the reasons behind the design.
 
-Uploading a file and applying its rows exist today, since steps 10.2 to 10.4 of
-[the roadmap](REQUIREMENTS.md).
+Uploading a file, applying its rows, and following it exist today, since steps
+10.2 to 10.5 of [the roadmap](REQUIREMENTS.md).
 [What is still missing](#what-is-still-missing) lists the rest.
 
 ## The idea in one minute
@@ -39,7 +39,7 @@ a deployment loses nothing: what is not done is still written there as
 
 | Piece | Module | In one sentence |
 | --- | --- | --- |
-| Controller | `LoyaltyEngineApi.Imports.Controller` | Reads the request's body, which is the file, and answers |
+| Controller | `LoyaltyEngineApi.Imports.Controller` | Reads the request, whose body is the file in an upload, and answers |
 | Facade | `LoyaltyEngine.Imports` | The only entrance to the context |
 | Upload | `UseCases.AcceptFile` | Reads a file and stores it as an import |
 | File | `ImportFile`, `ImportRecord` | Know the lines of a file, and the fields of a line |
@@ -48,8 +48,9 @@ a deployment loses nothing: what is not done is still written there as
 | Row | `UseCases.ApplyRow` | Applies any row, trying again after an unexpected error |
 | Customer | `UseCases.ApplyCustomer` | Enrols or renames a customer through `Members` |
 | Operation | `UseCases.ApplyOperation` | Earns or redeems points through `Ledger` |
-| Ports | `ImportRecorder`, `RowQueue` | What the context needs from a database |
-| Store | `Adapters.Ecto.ImportStore` | Implements both ports over PostgreSQL |
+| Reader | `UseCases.ReviewImports` | Lists the imports, their progress, and their rows |
+| Ports | `ImportRecorder`, `RowQueue`, `ImportHistory` | What the context needs from a database |
+| Store | `Adapters.Ecto.ImportStore` | Implements the three ports over PostgreSQL |
 
 All but the controller are in `apps/loyalty_engine/lib/loyalty_engine/imports/`.
 
@@ -60,6 +61,9 @@ flowchart TB
   end
   subgraph Imports[Imports context]
     Facade[Imports facade] --> AcceptFile
+    Facade --> ReviewImports
+    ReviewImports --> History([ImportHistory port])
+    Store -. implements .-> History
     AcceptFile --> ImportFile --> ImportRecord
     AcceptFile --> Recorder([ImportRecorder port])
     Pipeline --> Producer
@@ -544,6 +548,42 @@ The lock is for two processes that settle the last rows of an import at the
 same time: without it, each would see the other's rows still pending, and
 neither would complete it.
 
+## Step 6. Follow the import
+
+The answer to the upload has the import's id, with which the partner asks how
+it goes, and what each row did:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Partner
+  participant C as Imports.Controller
+  participant R as ReviewImports
+  participant S as ImportStore
+  participant DB as PostgreSQL
+  loop until it is completed
+    P->>C: GET /api/v1/imports/1
+    C->>R: fetch(Acme, 1)
+    R->>S: fetch_import(Acme, 1)
+    S->>DB: the import, if it is Acme's
+    S->>DB: count its applied and failed rows
+    S-->>R: the import and its progress
+    R-->>C: the import
+    C-->>P: 200, processing, 2 applied, 1 failed, 3 pending
+  end
+  P->>C: GET /api/v1/imports/1/rows?filter[status]=failed
+  C->>R: list_rows(Acme, 1, failed, page 1)
+  R->>S: fetch_import(Acme, 1)
+  R->>S: list_rows(import, failed, page 1)
+  S->>DB: the failed rows, by line
+  S-->>R: rows 3 and 6
+  R-->>C: the page
+  C-->>P: 200, with the reason of each
+```
+
+The progress is counted from the rows each time, so there is no counter to keep
+right. `GET /api/v1/imports` lists all the imports of the partner, newest first.
+
 ## The same file again
 
 A partner that is not sure whether its file arrived can upload it again. It is
@@ -717,6 +757,5 @@ Two limits to keep in mind:
 
 | Step | What it adds |
 | --- | --- |
-| 10.5 | Shows an import, its progress, and its rows through the API |
 | 10.6 | Notifies the end of an import with one webhook |
 | 10.7 | Verifies the recovery halfway through a file, ledger included |

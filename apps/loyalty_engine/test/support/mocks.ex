@@ -42,6 +42,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Identity.Ports.MemberLookup,
     LoyaltyEngine.Identity.Ports.MemberLinker,
     LoyaltyEngine.Imports.Ports.ImportRecorder,
+    LoyaltyEngine.Imports.Ports.ImportHistory,
     LoyaltyEngine.Imports.Ports.RowQueue,
     LoyaltyEngine.Audit.Ports.EntryRecorder,
     LoyaltyEngine.Audit.Ports.EntryCatalog,
