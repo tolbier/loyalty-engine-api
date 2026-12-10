@@ -500,6 +500,9 @@ pace the database allows.
   loading its accounts and programs.
 - [ ] **10.14** Delete only the recovery test's own rows when it ends, and tidy
   the comments and module documentation that the review found misplaced.
+- [ ] **10.15** Limit the length of a line of an import file to 10,000 bytes, and
+  reject a file with a longer one, naming the line, so that a single line of
+  intricate JSON cannot take much memory either.
 
 Acceptance: a partner uploads a file and is answered at once, every row ends
 applied or failed with its reason, neither a crash nor a repeated upload applies
