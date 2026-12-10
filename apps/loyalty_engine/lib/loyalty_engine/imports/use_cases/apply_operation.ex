@@ -14,6 +14,9 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyOperation do
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Members
 
+  # An import notifies no movement, and needs only the id of its transaction.
+  @opts [notify: false, load: false]
+
   # The fields of a movement, in the order their errors are reported.
   @fields [:currency, :amount, :external_reference]
 
@@ -47,10 +50,10 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyOperation do
   end
 
   defp move("earn", partner_id, attrs, actor),
-    do: Ledger.earn_points(partner_id, attrs, actor, notify: false)
+    do: Ledger.earn_points(partner_id, attrs, actor, @opts)
 
   defp move("redeem", partner_id, attrs, actor),
-    do: Ledger.redeem_points(partner_id, attrs, actor, notify: false)
+    do: Ledger.redeem_points(partner_id, attrs, actor, @opts)
 
   defp outcome({:ok, %Transaction{public_id: id}}), do: {:applied, id}
   defp outcome({:error, {:invalid, errors}}), do: Outcome.invalid(errors, @fields)

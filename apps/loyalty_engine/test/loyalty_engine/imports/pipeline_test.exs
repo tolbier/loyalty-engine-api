@@ -310,9 +310,9 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     import = import!(partner, [operation(1, "C-1", "op-1", "earn", 100)])
     test = self()
 
-    stub(PointsMoverMock, :earn, fn partner, request ->
+    stub(PointsMoverMock, :earn, fn partner, request, opts ->
       send(test, :earned)
-      LedgerStore.earn(partner, request)
+      LedgerStore.earn(partner, request, opts)
     end)
 
     expect(RowQueueMock, :settle, fn _outcomes ->

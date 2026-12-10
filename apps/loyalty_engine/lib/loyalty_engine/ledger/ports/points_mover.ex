@@ -3,11 +3,11 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsMover do
   Outbound port of the use cases that move points (D27, D28, D32): it earns,
   redeems, and reverses, each in its own database transaction.
 
-  - `earn/2` opens the member's account in the program when it does not
+  - `earn/3` opens the member's account in the program when it does not
     exist, records an `:earn` transaction with an entry out of the program's
     issuance account and one into the member account, and adds the amount to
     the member account's balance: all of it, or nothing.
-  - `redeem/2` records a `:redeem` transaction with an entry out of the
+  - `redeem/3` records a `:redeem` transaction with an entry out of the
     member's account and one into the program's redemption account, and
     subtracts the amount with one conditional update, only where the balance
     covers it; otherwise nothing is stored and it returns
@@ -31,6 +31,12 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsMover do
   @typedoc "A module that implements this port."
   @type t :: module()
 
+  @typedoc """
+  An option of a movement: with `load: false`, the transaction it returns has
+  none of its links loaded, for a caller that needs only its own fields.
+  """
+  @type opt :: {:load, boolean()}
+
   @typedoc "Why an earn fails."
   @type earn_error :: :wallet_not_found | :program_not_found | :idempotency_key_reused
 
@@ -52,11 +58,11 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsMover do
   returns `{:error, :program_not_found}` when the partner has none. It returns
   the transaction already earned under the key, or earns.
   """
-  @callback earn(Ecto.UUID.t(), MovementRequest.t()) ::
+  @callback earn(Ecto.UUID.t(), MovementRequest.t(), [opt()]) ::
               {:ok, Transaction.t()} | {:error, earn_error()}
 
   @doc "Redeems points, or returns the transaction already redeemed under the key."
-  @callback redeem(Ecto.UUID.t(), MovementRequest.t()) ::
+  @callback redeem(Ecto.UUID.t(), MovementRequest.t(), [opt()]) ::
               {:ok, Transaction.t()} | {:error, redeem_error()}
 
   @doc "Reverses a transaction, or returns the reversal already recorded under the key."

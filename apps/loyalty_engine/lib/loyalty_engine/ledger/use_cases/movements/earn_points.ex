@@ -20,7 +20,8 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.EarnPoints do
           {:ok, Transaction.t()} | {:error, error()}
   def call(partner_id, attrs, actor \\ nil, opts \\ []) do
     with {:ok, request} <- RequestFields.put_actor(MovementRequest.parse(:earn, attrs), actor) do
-      NotifiedMovement.run(partner_id, fn -> points_mover().earn(partner_id, request) end, opts)
+      move = fn -> points_mover().earn(partner_id, request, Keyword.take(opts, [:load])) end
+      NotifiedMovement.run(partner_id, move, opts)
     end
   end
 

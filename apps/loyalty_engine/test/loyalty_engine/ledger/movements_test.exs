@@ -43,7 +43,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
     end
 
     test "[RM_8_2] passes on the store's errors, notifying nothing", %{attrs: attrs} do
-      expect(PointsMoverMock, :earn, fn @partner, _request ->
+      expect(PointsMoverMock, :earn, fn @partner, _request, _opts ->
         {:error, :idempotency_key_reused}
       end)
 
@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
          %{attrs: attrs} do
       transaction = %Transaction{type: :earn}
 
-      expect(PointsMoverMock, :earn, fn @partner, %MovementRequest{} = request ->
+      expect(PointsMoverMock, :earn, fn @partner, %MovementRequest{} = request, _opts ->
         assert request.wallet_id == "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
         assert request.amount == 100
         assert byte_size(request.request_fingerprint) == 32
@@ -92,7 +92,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
     end
 
     test "[RM_8_2] passes on an insufficient balance, notifying nothing", %{attrs: attrs} do
-      expect(PointsMoverMock, :redeem, fn @partner, _request ->
+      expect(PointsMoverMock, :redeem, fn @partner, _request, _opts ->
         {:error, :insufficient_balance}
       end)
 
@@ -103,7 +103,9 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
          %{attrs: attrs} do
       transaction = %Transaction{type: :redeem}
 
-      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{type: :redeem, amount: 30} ->
+      expect(PointsMoverMock, :redeem, fn @partner,
+                                          %MovementRequest{type: :redeem, amount: 30},
+                                          _opts ->
         {:ok, transaction}
       end)
 
@@ -176,11 +178,14 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
                                         %MovementRequest{
                                           acted_by_user_id: @user,
                                           acted_by_api_key_id: nil
-                                        } ->
+                                        },
+                                        _opts ->
         {:ok, %Transaction{}}
       end)
 
-      expect(PointsMoverMock, :redeem, fn @partner, %MovementRequest{acted_by_api_key_id: @key} ->
+      expect(PointsMoverMock, :redeem, fn @partner,
+                                          %MovementRequest{acted_by_api_key_id: @key},
+                                          _opts ->
         {:ok, %Transaction{}}
       end)
 
@@ -209,8 +214,8 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
 
   test "[RM_10_4] moves points without notifying them when asked not to" do
     transaction = %Transaction{type: :earn}
-    expect(PointsMoverMock, :earn, fn @partner, _request -> {:ok, transaction} end)
-    expect(PointsMoverMock, :redeem, fn @partner, _request -> {:ok, transaction} end)
+    expect(PointsMoverMock, :earn, fn @partner, _request, _opts -> {:ok, transaction} end)
+    expect(PointsMoverMock, :redeem, fn @partner, _request, _opts -> {:ok, transaction} end)
 
     attrs = %{
       wallet_id: Ecto.UUID.generate(),
@@ -221,5 +226,25 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
 
     assert Ledger.earn_points(@partner, attrs, nil, notify: false) == {:ok, transaction}
     assert Ledger.redeem_points(@partner, attrs, nil, notify: false) == {:ok, transaction}
+  end
+
+  test "[RM_10_16] asks the store not to load the transaction back when told so" do
+    transaction = %Transaction{type: :earn}
+    expect(PointsMoverMock, :earn, fn @partner, _request, [load: false] -> {:ok, transaction} end)
+
+    expect(PointsMoverMock, :redeem, fn @partner, _request, [load: false] ->
+      {:ok, transaction}
+    end)
+
+    attrs = %{
+      wallet_id: Ecto.UUID.generate(),
+      currency: "DEMO",
+      amount: 100,
+      idempotency_key: "order-42"
+    }
+
+    opts = [notify: false, load: false]
+    assert Ledger.earn_points(@partner, attrs, nil, opts) == {:ok, transaction}
+    assert Ledger.redeem_points(@partner, attrs, nil, opts) == {:ok, transaction}
   end
 end
