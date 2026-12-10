@@ -10,8 +10,17 @@ defmodule LoyaltyEngine.Identity.Ports.EmailVerifier do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @doc "Stores the token of a link that verifies the email for the user."
-  @callback insert_email_verification(User.t(), email :: String.t(), hash :: binary()) :: :ok
+  @doc """
+  Stores the token of a link that verifies the email for the user, and
+  deletes every user's verification tokens issued before `valid_since`, so
+  the email of an unopened link is not kept.
+  """
+  @callback insert_email_verification(
+              User.t(),
+              email :: String.t(),
+              hash :: binary(),
+              valid_since :: DateTime.t()
+            ) :: :ok
 
   @doc """
   Deletes the verification token when it was issued at or after

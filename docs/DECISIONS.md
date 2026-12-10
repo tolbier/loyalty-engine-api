@@ -3172,7 +3172,10 @@ and so be two members with two wallets.
   nothing and is not kept; a member may be linked to several users, since
   each controls its email. Refined in step 9.5: signing in and verifying an
   email link the member through one use case, `LinkMember`, with its own
-  `MemberLinker` port, as each port serves one client (D46).
+  `MemberLinker` port, as each port serves one client (D46). Refined in
+  step 9.7: the email of an unopened link is kept only until the next
+  verification is requested after it expires, by any user, rather than
+  deleted by a scheduled job.
 - **Read only, under `/me`.** Step 9.2 adds `GET /api/v1/me/wallets`, the
   wallets of every linked member with a balance per program, and
   `GET /api/v1/me/transactions`, their history in every program, newest first
