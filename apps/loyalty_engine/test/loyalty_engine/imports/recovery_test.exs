@@ -1,0 +1,280 @@
+defmodule LoyaltyEngine.Imports.RecoveryTest do
+  # These tests commit for real: a process killed while it uses a connection
+  # must leave PostgreSQL to roll back its transaction, which the sandbox
+  # would hide. They are not async, and each one deletes what it committed.
+  use ExUnit.Case, async: false
+
+  @moduletag :integration
+  # The killed processes log their end.
+  @moduletag :capture_log
+
+  import Ecto.Query, only: [from: 2]
+  import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import Mox
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias LoyaltyEngine.Bridges.ImportWebhooks
+  alias LoyaltyEngine.Bridges.PartnerWebhooks
+  alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
+  alias LoyaltyEngine.Imports.Import
+  alias LoyaltyEngine.Imports.Pipeline
+  alias LoyaltyEngine.Imports.Row
+  alias LoyaltyEngine.Imports.RowQueueMock
+  alias LoyaltyEngine.Infrastructure.Repo
+  alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStore
+  alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.PointsMoverMock
+  alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Members
+  alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
+  alias LoyaltyEngine.Partners
+  alias LoyaltyEngine.Partners.Adapters.Ecto.PartnerStore
+  alias LoyaltyEngine.SqlConstraints
+  alias LoyaltyEngine.Webhooks.Adapters.Ecto.EndpointStore
+  alias LoyaltyEngine.Webhooks.Adapters.Ecto.EventStore
+  alias LoyaltyEngine.Webhooks.Event
+
+  @tables ~w(webhook_events oban_jobs import_rows imports entries transactions accounts
+             programs enrolments wallets members webhook_endpoints users partners)
+
+  @customers 5
+  # Of each customer: an earn of 10 and a redemption of 7, in turns. A
+  # redemption that overtook its earn could find too few points.
+  @operations 10
+  @earned 10
+  @redeemed 7
+  @balance div(@operations, 2) * (@earned - @redeemed)
+
+  # The operation, an earn, at which the pipeline crashes.
+  @crash_at "op-3-5"
+
+  setup :set_mox_global
+
+  setup do
+    Sandbox.mode(Repo, :auto)
+    last_ids = Map.new(@tables, &{&1, last_id(&1)})
+
+    on_exit(fn ->
+      delete_rows_after(last_ids)
+      Sandbox.mode(Repo, :manual)
+    end)
+
+    stub_with_adapters()
+    number = System.unique_integer([:positive])
+    {:ok, %{public_id: partner}} = Partners.register(%{name: "Recovery #{number}"})
+    currency = String.slice("R#{number}", 0, 10)
+    {:ok, _program} = Ledger.create_program(partner, %{name: "Points", currency: currency})
+    user = SqlConstraints.insert_user!("recovery#{number}@example.com")
+
+    %{partner: partner, import: import!(partner, {:user, user}, currency)}
+  end
+
+  for {moment, description} <- [
+        in_movement: "a movement is not committed yet",
+        after_movement: "a movement is committed, but not its row's outcome",
+        in_settlement: "the outcomes of a batch are not committed yet"
+      ] do
+    test "[RM_10_7] an import whose pipeline crashes while #{description} loses and duplicates nothing",
+         %{partner: partner, import: import} do
+      stall(unquote(moment))
+      start_pipeline()
+      assert_receive :stalled, 10_000
+      crash_pipeline()
+
+      assert %Import{status: :processing} = Repo.get!(Import, import.id)
+      assert count_rows(import, :pending) > 0
+      assert count_movements(partner) > 0
+
+      stub_with_adapters()
+      start_pipeline()
+      await_completion(import)
+
+      assert count_rows(import, :applied) == @customers * (@operations + 1)
+      assert count_movements(partner) == @customers * @operations
+      assert transactions_by_operation(import) == transactions_by_key(partner)
+      for number <- 1..@customers, do: assert(balance(partner, "C-#{number}") == @balance)
+      assert Ledger.reconcile() == {:ok, []}
+
+      assert [%Event{type: :"import.completed"}] =
+               Repo.all(from e in Event, where: e.partner_id == ^partner)
+    end
+  end
+
+  defp stub_with_adapters do
+    for adapter <- [
+          ImportStore,
+          ImportWebhooks,
+          MemberStore,
+          WalletStore,
+          LedgerStore,
+          ProgramStore,
+          PartnerStore,
+          PartnerWebhooks,
+          EndpointStore,
+          EventStore
+        ],
+        do: stub_with_adapter(adapter)
+  end
+
+  # A file of customers and then their operations, those of each one mixed
+  # with the others'.
+  defp import!(partner, actor, currency) do
+    customers = for number <- 1..@customers, do: customer(number)
+
+    operations =
+      for turn <- 1..@operations, number <- 1..@customers, do: operation(number, turn, currency)
+
+    rows = Enum.with_index(customers ++ operations, &Map.put(&1, :line, &2 + 1))
+    {:ok, import} = ImportStore.insert_import(Import.new(partner, actor, length(rows)), rows)
+    import
+  end
+
+  defp customer(number) do
+    %{
+      record: :customer,
+      customer_reference: "C-#{number}",
+      data: %{name: "Ada", email: "recovery-customer#{number}@example.com"}
+    }
+  end
+
+  defp operation(number, turn, currency) do
+    {type, amount} = if rem(turn, 2) == 1, do: {"earn", @earned}, else: {"redeem", @redeemed}
+
+    %{
+      record: :operation,
+      customer_reference: "C-#{number}",
+      data: %{
+        operation_id: "op-#{number}-#{turn}",
+        type: type,
+        currency: currency,
+        amount: amount
+      }
+    }
+  end
+
+  # Makes the pipeline stop for ever at a moment, for the test to kill it.
+  defp stall(:in_movement) do
+    test = self()
+    at_crash(fn earn -> stall_uncommitted(earn, test) end)
+  end
+
+  defp stall(:after_movement) do
+    test = self()
+    at_crash(fn earn -> stall_after(earn, test) end)
+  end
+
+  defp stall(:in_settlement) do
+    test = self()
+
+    stub(RowQueueMock, :settle, fn outcomes ->
+      settle = fn -> ImportStore.settle(outcomes) end
+
+      if operations?(outcomes), do: stall_uncommitted(settle, test), else: settle.()
+    end)
+  end
+
+  # Gives the earn of the operation at which to crash to the function.
+  defp at_crash(fun) do
+    stub(PointsMoverMock, :earn, fn partner, request ->
+      earn = fn -> LedgerStore.earn(partner, request) end
+      if String.ends_with?(request.idempotency_key, @crash_at), do: fun.(earn), else: earn.()
+    end)
+  end
+
+  defp operations?(outcomes),
+    do: Enum.any?(outcomes, fn {row, _outcome} -> row.record == :operation end)
+
+  defp stall_uncommitted(fun, test), do: Repo.transact(fn -> stall_after(fun, test) end)
+
+  defp stall_after(fun, test) do
+    {:ok, _result} = fun.()
+    send(test, :stalled)
+    Process.sleep(:infinity)
+  end
+
+  defp start_pipeline do
+    {Pipeline, poll_interval: 10, batch_timeout: 10}
+    |> Supervisor.child_spec(restart: :temporary)
+    |> start_supervised!()
+  end
+
+  # Kills every process of the pipeline at once, from its top, so none has the
+  # time to drain or to be restarted, as when the machine goes down.
+  defp crash_pipeline do
+    top = Process.whereis(Pipeline)
+    references = for pid <- [top | descendants(top)], do: {pid, Process.monitor(pid)}
+    for {pid, _reference} <- references, do: Process.exit(pid, :kill)
+    for {_pid, reference} <- references, do: assert_receive({:DOWN, ^reference, _, _, _}, 5_000)
+  end
+
+  defp descendants(top) do
+    for pid <- Process.list(),
+        {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
+        ancestors = Keyword.get(dictionary, :"$ancestors", []),
+        top in ancestors or Pipeline in ancestors,
+        do: pid
+  end
+
+  # Waits until the import is completed, up to ten seconds.
+  defp await_completion(import, tries \\ 500) do
+    completed? = Repo.get!(Import, import.id).status == :completed
+
+    cond do
+      completed? ->
+        :ok
+
+      tries > 0 ->
+        Process.sleep(20)
+        await_completion(import, tries - 1)
+
+      true ->
+        flunk("the import did not end")
+    end
+  end
+
+  defp count_rows(import, status) do
+    Repo.aggregate(
+      from(r in Row, where: r.import_id == ^import.id and r.status == ^status),
+      :count
+    )
+  end
+
+  defp count_movements(partner), do: partner |> transactions_by_key() |> map_size()
+
+  # The partner's transactions, by the operation that each one's key names.
+  defp transactions_by_key(partner) do
+    prefix = "import:#{partner}:"
+
+    from(t in Transaction, where: like(t.idempotency_key, ^"#{prefix}%"))
+    |> Repo.all()
+    |> Map.new(&{String.replace_prefix(&1.idempotency_key, prefix, ""), &1.public_id})
+  end
+
+  defp transactions_by_operation(import) do
+    from(r in Row, where: r.import_id == ^import.id and r.record == :operation)
+    |> Repo.all()
+    |> Map.new(&{&1.data["operation_id"], &1.transaction_id})
+  end
+
+  defp balance(partner, reference) do
+    {:ok, %{member: %{public_id: id}}} = Members.fetch_member_by_reference(partner, reference)
+    %{^id => [%{accounts: [account]}]} = Ledger.list_wallets_by_members(partner, [id])
+    account.balance
+  end
+
+  defp last_id(table) do
+    %{rows: [[id]]} = Repo.query!("SELECT coalesce(max(id), 0) FROM #{table}")
+    id
+  end
+
+  # The ledger rejects deletes by trigger, so this turns the triggers off for
+  # its own transaction, which needs a superuser, as the test database's is.
+  defp delete_rows_after(last_ids) do
+    Repo.transaction(fn ->
+      Repo.query!("SET LOCAL session_replication_role = replica")
+      for {table, id} <- last_ids, do: Repo.query!("DELETE FROM #{table} WHERE id > $1", [id])
+    end)
+  end
+end

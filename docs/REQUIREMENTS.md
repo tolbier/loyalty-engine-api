@@ -480,7 +480,7 @@ pace the database allows.
   transaction of an applied operation.
 - [x] **10.6** Send one `import.completed` webhook when an import ends, with its
   totals, instead of one webhook per operation.
-- [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and
+- [x] **10.7** Verify the recovery: stop the pipeline halfway through a file and
   check that it ends without losing or duplicating an operation, and that the
   ledger reconciles.
 - [x] **10.8** Document the imports step by step, with their data model and

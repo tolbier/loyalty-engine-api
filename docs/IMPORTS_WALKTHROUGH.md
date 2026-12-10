@@ -7,8 +7,8 @@ of its rows, step by step: which modules act, which rows of
 has the reasons behind the design.
 
 Uploading a file, applying its rows, and following it exist today, since steps
-10.2 to 10.6 of [the roadmap](REQUIREMENTS.md).
-[What is still missing](#what-is-still-missing) lists the rest.
+10.2 to 10.6 of [the roadmap](REQUIREMENTS.md), and step 10.7 verifies that it
+recovers: [see it recover](#see-it-recover).
 
 ## The idea in one minute
 
@@ -790,8 +790,75 @@ Two limits to keep in mind:
 - **One queue.** Every import shares the pipeline, oldest row first, so a large
   file delays the next ones.
 
-## What is still missing
+## See it recover
 
-| Step | What it adds |
-| --- | --- |
-| 10.7 | Verifies the recovery halfway through a file, ledger included |
+`RecoveryTest` checks it on every change. It imports a file of 5 customers and
+50 operations, kills every process of the pipeline at once, and starts it again.
+It does so at three moments, the delicate ones:
+
+| The pipeline dies while | What PostgreSQL keeps | What happens next |
+| --- | --- | --- |
+| A movement is not committed | Neither the movement nor its outcome | The row is applied |
+| A movement is committed, and not its row's outcome | The movement | The row is applied again, and its key answers the same transaction |
+| The outcomes of a batch are not committed | The movements | The same, for each row of the batch |
+
+Each time, every operation has exactly one transaction, the balances are right,
+the ledger reconciles, and the partner gets one `import.completed` event. The
+data is committed for real, since the tests' sandbox would hide what PostgreSQL
+does with the transaction of a killed process.
+
+To show it in a demo, kill the server itself while it imports a large file. Do
+it locally, where the API runs with `mix phx.server`: the import stays, with its
+200 customers.
+
+1. Set an API key of a partner and the currency of one of its programs, and
+   write a file of 200 customers and 10,000 operations, with ids of its own each
+   time:
+
+   ```bash
+   export KEY=le_live_...
+   export CURRENCY=PRM
+   awk -v run="$(date +%s)" -v currency="$CURRENCY" 'BEGIN {
+     for (i = 0; i < 200; i++)
+       printf "{\"record\":\"customer\",\"customerReference\":\"demo-%d\",\"name\":\"Demo %d\",\"email\":\"demo-%d@example.com\"}\n", i, i, i
+     for (n = 0; n < 10000; n++)
+       printf "{\"record\":\"operation\",\"customerReference\":\"demo-%d\",\"operationId\":\"demo-%d-%d\",\"type\":\"%s\",\"currency\":\"%s\",\"amount\":10}\n", n % 200, run, n, (int(n / 200) % 2 ? "redeem" : "earn"), currency
+   }' > demo.jsonl
+   ```
+
+2. Upload it, and set the id that it answers. The web client's *Imports* view
+   uploads it too, and shows its progress:
+
+   ```bash
+   curl http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY" \
+     -H 'Content-Type: application/jsonl' --data-binary @demo.jsonl
+   export IMPORT_ID=...
+   ```
+
+3. It takes about half a minute. Meanwhile, kill the server, with no time to
+   stop in order:
+
+   ```bash
+   kill -9 "$(lsof -ti tcp:4000 -sTCP:LISTEN)"
+   ```
+
+4. Start it again, with `mix phx.server`, and follow the import. It goes on from
+   where it was, without uploading anything:
+
+   ```bash
+   curl "http://localhost:4000/api/v1/imports/$IMPORT_ID" \
+     -H "Authorization: Bearer $KEY"
+   ```
+
+5. Once `completed`, `appliedRows` is 10,200 and `failedRows` 0. Half of the
+   operations earn 10 points and half redeem them, so a lost or repeated one
+   would leave a balance other than the customer's of before. As an operator,
+   check that the ledger reconciles:
+
+   ```bash
+   curl http://localhost:4000/api/v1/operator/reconciliation \
+     -H "Authorization: Bearer $OPERATOR_TOKEN"
+   ```
+
+   `reconciled` is `true`, with no discrepancies. Uploading `demo.jsonl` again
+   moves no points.
