@@ -62,7 +62,8 @@ defmodule LoyaltyEngineApi.Router do
     get "/webhook-events", WebhookEvents.Controller, :index
     get "/webhook-events/:id", WebhookEvents.Controller, :show
     post "/webhook-events/:id/redelivery", WebhookEvents.Controller, :redeliver
-    post "/imports", Imports.Controller, :create
+    resources "/imports", Imports.Controller, only: [:index, :show, :create]
+    get "/imports/:import_id/rows", Imports.Controller, :rows
     get "/demo-receiver/deliveries", DemoDeliveries.Controller, :index
   end
 

@@ -186,5 +186,14 @@ curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY" \
   -H 'Content-Type: application/jsonl' --data-binary @operations.jsonl
 ```
 
+They then follow the import, and see which of its rows failed:
+
+```bash
+curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY"
+curl -i http://localhost:4000/api/v1/imports/... -H "Authorization: Bearer $KEY"
+curl -ig 'http://localhost:4000/api/v1/imports/.../rows?filter[status]=failed' \
+  -H "Authorization: Bearer $KEY"
+```
+
 The files in `apps/loyalty_engine_api/requests/` have a request for every
 scenario of each use case, including errors.

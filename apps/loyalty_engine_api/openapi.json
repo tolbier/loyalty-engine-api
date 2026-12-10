@@ -15,6 +15,133 @@
         "title": "ApiKeyDocument",
         "type": "object"
       },
+      "ImportRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "customerReference": {
+                "type": "string"
+              },
+              "data": {
+                "description": "The rest of its fields, as its record has them",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "name": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "externalReference": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "operationId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "earn",
+                          "redeem"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency",
+                      "externalReference",
+                      "operationId",
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "line": {
+                "description": "Its line of the file",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "description": "The code of why it failed, such as `unknown_customer`",
+                "nullable": true,
+                "type": "string"
+              },
+              "record": {
+                "enum": [
+                  "customer",
+                  "operation"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "applied",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "transactionId": {
+                "description": "The transaction of an applied operation",
+                "format": "uuid",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "customerReference",
+              "data",
+              "line",
+              "reason",
+              "record",
+              "status",
+              "transactionId"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "description": "The import's id and the line, joined by a colon",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "importRows"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "type"
+        ],
+        "title": "ImportRow",
+        "type": "object"
+      },
       "CreatedApiKey": {
         "additionalProperties": false,
         "properties": {
@@ -144,6 +271,63 @@
           "type"
         ],
         "title": "CreatedApiKey",
+        "type": "object"
+      },
+      "ImportCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Import"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "ImportCollection",
         "type": "object"
       },
       "Reversal": {
@@ -1326,6 +1510,63 @@
           "included"
         ],
         "title": "MemberDocument",
+        "type": "object"
+      },
+      "ImportRowCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "type": "array"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "next": {
+                "nullable": true,
+                "type": "string"
+              },
+              "prev": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "first",
+              "last",
+              "next",
+              "prev"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "title": "ImportRowCollection",
         "type": "object"
       },
       "MemberIncluded": {
@@ -3246,9 +3487,21 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "appliedRows": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failedRows": {
+                "minimum": 0,
+                "type": "integer"
+              },
               "insertedAt": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "pendingRows": {
+                "minimum": 0,
+                "type": "integer"
               },
               "status": {
                 "enum": [
@@ -3264,7 +3517,10 @@
               }
             },
             "required": [
+              "appliedRows",
+              "failedRows",
               "insertedAt",
+              "pendingRows",
               "status",
               "totalRows"
             ],
@@ -3911,6 +4167,114 @@
   "openapi": "3.0.0",
   "paths": {
     "/api/v1/imports": {
+      "get": {
+        "callbacks": {},
+        "description": "A page of the imports, newest first, with their progress.",
+        "operationId": "listImports",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCollection"
+                }
+              }
+            },
+            "description": "A page of imports, newest first"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the partner's imports",
+        "tags": [
+          "Imports"
+        ]
+      },
       "post": {
         "callbacks": {},
         "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid, a customer comes after an operation, or it has over 10 MB or\n50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters, so uploading it\nagain applies nothing twice.\n",
@@ -5557,6 +5921,107 @@
         ]
       }
     },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "callbacks": {},
+        "description": "The import, with how many of its rows are pending, applied, and failed. It\nis `completed` when none is pending, even if some failed.\n",
+        "operationId": "getImport",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Public id of the import",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDocument"
+                }
+              }
+            },
+            "description": "The import"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Show the progress of an import",
+        "tags": [
+          "Imports"
+        ]
+      }
+    },
     "/api/v1/operator/members/{id}": {
       "get": {
         "callbacks": {},
@@ -5978,6 +6443,139 @@
         "summary": "Invite a colleague to the partner",
         "tags": [
           "Users"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/rows": {
+      "get": {
+        "callbacks": {},
+        "description": "A page of the rows, in the order of the file: each with its line, its\ncustomer, the rest of its fields, and what it did: its status, the reason\nwhen it failed, and the transaction of an applied operation. With\n`filter[status]`, only those of a status; the pagination links keep it.\n",
+        "operationId": "listImportRows",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Public id of the import",
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The status of the rows",
+            "in": "query",
+            "name": "filter[status]",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "applied",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1",
+            "in": "query",
+            "name": "page[number]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size, from 1 to 100",
+            "in": "query",
+            "name": "page[size]",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRowCollection"
+                }
+              }
+            },
+            "description": "A page of rows"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "List the rows of an import",
+        "tags": [
+          "Imports"
         ]
       }
     },

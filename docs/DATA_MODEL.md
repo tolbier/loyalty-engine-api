@@ -526,6 +526,9 @@ every import in order, and since step 10.4 another finds the imports with
 pending customers, whose operations wait. A row goes from `pending` to `applied`
 or `failed` once.
 
+The progress of an import, its pending, applied, and failed rows, is counted from
+its rows when it is read, and not stored.
+
 ### Imports invariants
 
 | Rule | Application | Database |

@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Imports.Import do
   @moduledoc """
   A file of a partner's customers and operations (D68), uploaded by a user or
   an API key. It is `processing` until none of its rows is pending, and then
-  `completed`.
+  `completed`. Its progress, how many rows are applied and how many failed, is
+  counted only when `ImportHistory` reads it.
   """
 
   use Ecto.Schema
@@ -20,6 +21,8 @@ defmodule LoyaltyEngine.Imports.Import do
           partner_id: Ecto.UUID.t() | nil,
           status: status(),
           total_rows: pos_integer() | nil,
+          applied_rows: non_neg_integer(),
+          failed_rows: non_neg_integer(),
           acted_by_user_id: Ecto.UUID.t() | nil,
           acted_by_api_key_id: Ecto.UUID.t() | nil,
           rows: [Row.t()] | Ecto.Association.NotLoaded.t(),
@@ -32,6 +35,8 @@ defmodule LoyaltyEngine.Imports.Import do
     field :partner_id, Ecto.UUID
     field :status, Ecto.Enum, values: [:processing, :completed], default: :processing
     field :total_rows, :integer
+    field :applied_rows, :integer, virtual: true, default: 0
+    field :failed_rows, :integer, virtual: true, default: 0
     field :acted_by_user_id, Ecto.UUID
     field :acted_by_api_key_id, Ecto.UUID
 

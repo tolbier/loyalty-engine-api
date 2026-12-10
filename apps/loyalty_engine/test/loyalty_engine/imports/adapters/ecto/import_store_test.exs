@@ -6,6 +6,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Row
+  alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.SqlConstraints
 
   @partner "00000000-0000-4000-8000-000000000001"
@@ -177,5 +178,58 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     assert %Import{status: :completed, updated_at: updated_at} = Repo.get!(Import, import.id)
     assert DateTime.after?(updated_at, import.updated_at)
     assert Repo.get!(Import, other.id).status == :processing
+  end
+
+  describe "the history of a partner" do
+    defp page(number, size), do: %Page{number: number, size: size}
+
+    test "[RM_10_5] lists its imports, newest first a page at a time, with their progress" do
+      old = insert!([customer(1), customer(2), customer(3)])
+      new = insert!([customer(1)])
+      [first, second | _rest] = pending(10, [])
+      :ok = ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
+
+      assert %{entries: [%Import{applied_rows: 0, failed_rows: 0} = listed], total: 2} =
+               ImportStore.list_imports(@partner, page(1, 1))
+
+      assert listed.id == new.id
+
+      assert %{entries: [%Import{applied_rows: 1, failed_rows: 1, total_rows: 3} = listed]} =
+               ImportStore.list_imports(@partner, page(2, 1))
+
+      assert listed.id == old.id
+      assert %{entries: [], total: 0} = ImportStore.list_imports(Ecto.UUID.generate(), page(1, 9))
+    end
+
+    test "[RM_10_5] has an import of its own with its progress, and not another's" do
+      %Import{id: id, public_id: public_id} = insert!([customer(1), customer(2)])
+      [row, _other] = pending(10, [])
+      :ok = ImportStore.settle([{row, :applied}])
+
+      assert {:ok, %Import{id: ^id, applied_rows: 1, failed_rows: 0}} =
+               ImportStore.fetch_import(@partner, public_id)
+
+      assert ImportStore.fetch_import(Ecto.UUID.generate(), public_id) == {:error, :not_found}
+      assert ImportStore.fetch_import(@partner, Ecto.UUID.generate()) == {:error, :not_found}
+    end
+
+    test "[RM_10_5] lists an import's rows by line, all or those of a status" do
+      import = insert!([customer(1), customer(2), row(3)])
+      insert!([customer(1)])
+      [_first, second | _rest] = pending(10, [])
+      :ok = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
+
+      assert %{entries: [%Row{line: 1}, %Row{line: 2}], total: 3} =
+               ImportStore.list_rows(import, %{}, page(1, 2))
+
+      assert %{entries: [%Row{line: 3, record: :operation}], total: 3} =
+               ImportStore.list_rows(import, %{}, page(2, 2))
+
+      assert %{entries: [%Row{line: 2, reason: "email_mismatch"}], total: 1} =
+               ImportStore.list_rows(import, %{status: :failed}, page(1, 9))
+
+      assert %{entries: [], total: 0} =
+               ImportStore.list_rows(import, %{status: :applied}, page(1, 9))
+    end
   end
 end

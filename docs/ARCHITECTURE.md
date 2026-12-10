@@ -821,7 +821,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # event_recorder, and delivery_log
     adapters/req/             # WebhookClient: webhook_sender
     adapters/oban/            # DeliveryWorker, the job of one delivery
-  imports.ex                  # facade: accept_file and the limits (D68)
+  imports.ex                  # facade: accept_file, list_imports,
+                              # fetch_import, list_rows, and the limits (D68)
   imports/
     import.ex                 # a partner's file and who uploaded it
     row.ex                    # a line of the file and its outcome
@@ -831,9 +832,11 @@ apps/loyalty_engine/lib/loyalty_engine/
     pipeline.ex               # Broadway pipeline that applies the rows
     pipeline/producer.ex      # reads the pending rows on demand
     use_cases/                # accept_file.ex, apply_row.ex,
-                              # apply_customer.ex, apply_operation.ex
-    ports/                    # import_recorder, row_queue
-    adapters/ecto/            # ImportStore: import_recorder, row_queue
+                              # apply_customer.ex, apply_operation.ex,
+                              # review_imports.ex
+    ports/                    # import_recorder, row_queue, import_history
+    adapters/ecto/            # ImportStore: import_recorder, row_queue,
+                              # import_history
   bridges.ex                  # boundary of the bridges between contexts
   bridges/
     movement_webhooks.ex      # the ledger's movement_notifier, through
@@ -1580,6 +1583,22 @@ Those of an operation:
 
 And `internal_error`, of either, an unexpected error three times.
 
+Since step 10.5 whoever may upload a partner's files also follows its imports:
+
+| Operation | `operationId` | Answer |
+| --- | --- | --- |
+| `GET /api/v1/imports` | `listImports` | `200`, a page of imports, newest first, with their progress |
+| `GET /api/v1/imports/:id` | `getImport` | `200`, an import with its progress |
+| `GET /api/v1/imports/:id/rows` | `listImportRows` | `200`, a page of its rows, by line; `filter[status]` keeps those `pending`, `applied`, or `failed` |
+
+Another partner's import answers `404`. The `ReviewImports` use case reads them
+through the `ImportHistory` port, which `ImportStore` implements too. The
+progress, `pendingRows`, `appliedRows`, and `failedRows`, is not stored: it is
+counted from the rows of the imports of the page. An `importRows` resource has
+the row's `line`, `record`, `customerReference`, `status`, `reason`, and
+`transactionId`, and its other fields as `data`. Its id is the import's and the
+line, joined by a colon.
+
 ### CORS
 
 `LoyaltyEngineApi.Cors` defines the policy of
@@ -1837,7 +1856,7 @@ its operation declares for that status (D40).
 | --- | --- |
 | `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The import pipeline from pending rows to outcomes, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
-| `:http` | The upload of a file by a partner user, an API key, and an operator, and each reason to reject it, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
+| `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never
 commits. The ledger's concurrency tests in `LedgerStoreConcurrencyTest` commit

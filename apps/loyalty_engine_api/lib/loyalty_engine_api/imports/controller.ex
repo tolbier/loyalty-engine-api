@@ -1,8 +1,9 @@
 defmodule LoyaltyEngineApi.Imports.Controller do
   @moduledoc """
   The imports of the current partner (D68): upload a file of its customers
-  and operations. The request's body is the file itself, in JSON Lines, which
-  `JsonApi.ContentType` admits on this route alone.
+  and operations, and follow it: list the imports, show the progress of one,
+  and list what each of its rows did. The body of an upload is the file
+  itself, in JSON Lines, which `JsonApi.ContentType` admits on its route alone.
   """
 
   use LoyaltyEngineApi, :controller
@@ -20,6 +21,62 @@ defmodule LoyaltyEngineApi.Imports.Controller do
   tags(["Imports"])
 
   @media_type "application/jsonl"
+
+  @row_statuses %{"pending" => :pending, "applied" => :applied, "failed" => :failed}
+
+  operation(:index,
+    operation_id: "listImports",
+    summary: "List the partner's imports",
+    description: "A page of the imports, newest first, with their progress.",
+    parameters: [OpenApiSchema.partner_parameter() | OpenApiSchema.page_parameters()],
+    security: OpenApiSchema.security(),
+    responses:
+      [{200, OpenApiSchema.response("A page of imports, newest first", OpenApi.ImportCollection)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
+  )
+
+  operation(:show,
+    operation_id: "getImport",
+    summary: "Show the progress of an import",
+    description: """
+    The import, with how many of its rows are pending, applied, and failed. It
+    is `completed` when none is pending, even if some failed.
+    """,
+    parameters: [
+      OpenApiSchema.partner_parameter(),
+      OpenApiSchema.id_parameter(:id, "Public id of the import")
+    ],
+    security: OpenApiSchema.security(),
+    responses:
+      [{200, OpenApiSchema.response("The import", OpenApi.ImportDocument)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
+  )
+
+  operation(:rows,
+    operation_id: "listImportRows",
+    summary: "List the rows of an import",
+    description: """
+    A page of the rows, in the order of the file: each with its line, its
+    customer, the rest of its fields, and what it did: its status, the reason
+    when it failed, and the transaction of an applied operation. With
+    `filter[status]`, only those of a status; the pagination links keep it.
+    """,
+    parameters: [
+      OpenApiSchema.partner_parameter(),
+      OpenApiSchema.id_parameter(:import_id, "Public id of the import"),
+      {:"filter[status]",
+       [
+         in: :query,
+         description: "The status of the rows",
+         schema: %OpenApiSpex.Schema{type: :string, enum: ["pending", "applied", "failed"]}
+       ]}
+      | OpenApiSchema.page_parameters()
+    ],
+    security: OpenApiSchema.security(),
+    responses:
+      [{200, OpenApiSchema.response("A page of rows", OpenApi.ImportRowCollection)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406])
+  )
 
   operation(:create,
     operation_id: "createImport",
@@ -39,6 +96,46 @@ defmodule LoyaltyEngineApi.Imports.Controller do
       [{202, OpenApiSchema.response("The accepted import", OpenApi.ImportDocument)}] ++
         OpenApiSchema.errors([400, 401, 403, 404, 406, 413, 415, 422])
   )
+
+  @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def index(conn, _params) do
+    with {:ok, page} <- Query.page(conn.query_params),
+         {:ok, listing} <- Imports.list_imports(conn.assigns.partner_id, page) do
+      Response.send_document(conn, 200, JSON.index(listing))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def show(conn, %{"id" => id}) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, import} <- Imports.fetch_import(conn.assigns.partner_id, id) do
+      Response.send_document(conn, 200, JSON.show(import))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  @spec rows(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def rows(conn, %{"import_id" => id}) do
+    with {:ok, page, filter} <- Query.page_and_filter(conn.query_params, :status),
+         {:ok, row_filter} <- row_filter(filter),
+         {:ok, listing} <- Imports.list_rows(conn.assigns.partner_id, id, row_filter, page) do
+      Response.send_document(conn, 200, JSON.rows(listing, filter))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  defp row_filter(%{status: status}) do
+    case @row_statuses do
+      %{^status => status} -> {:ok, %{status: status}}
+      _other -> {:error, :bad_request}
+    end
+  end
+
+  defp row_filter(_filter), do: {:ok, %{}}
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, _params) do

@@ -2,6 +2,7 @@
 # and the exported openapi.json, on every push to main that changes either,
 # so the page always matches the merged API.
 name: API reference
+run-name: ${{ github.event.head_commit.message }}
 
 on:
   push:

@@ -57,6 +57,7 @@ config :loyalty_engine, Oban, testing: :manual
 
 config :loyalty_engine, LoyaltyEngine.Imports,
   import_recorder: LoyaltyEngine.Imports.ImportRecorderMock,
+  import_history: LoyaltyEngine.Imports.ImportHistoryMock,
   row_queue: LoyaltyEngine.Imports.RowQueueMock,
   # A test that needs the pipeline starts it.
   start_pipeline: false
