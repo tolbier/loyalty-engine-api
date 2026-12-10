@@ -459,7 +459,7 @@ pace the database allows.
 - [x] **10.1** Record the decision (D68): the file's format and limits, the
   states of an import and its rows, the pipeline's supervision and recovery, and
   why Broadway rather than Oban, which keeps the webhooks. Add its use case.
-- [ ] **10.2** Accept a file, `POST /api/v1/imports`, from a partner's user, an
+- [x] **10.2** Accept a file, `POST /api/v1/imports`, from a partner's user, an
   operator managing the partner, or an API key: store its rows as pending and
   answer `202`. Reject the whole file when a line is not a valid record, a
   customer comes after an operation, or it exceeds 10 MB or 50,000 lines.
@@ -471,10 +471,12 @@ pace the database allows.
   of their file are settled and in order for each customer. The partner's
   `operationId` is the idempotency key, so uploading a file again duplicates
   nothing. An operation on a customer that is neither enrolled nor enrolled by
-  the file fails with `unknown_customer`.
+  the file fails with `unknown_customer`. An applied operation's row keeps its
+  transaction.
 - [ ] **10.5** Expose the imports, `GET /api/v1/imports` and
-  `GET /api/v1/imports/:id`, with their progress, and their failed rows, a page
-  at a time, each with its line and reason.
+  `GET /api/v1/imports/:id`, with their progress, and an import's rows, of any
+  status or of one, a page at a time: each with its line, customer, and data,
+  the reason when it failed, and the transaction of an applied operation.
 - [ ] **10.6** Send one `import.completed` webhook when an import ends, with its
   totals, instead of one webhook per operation.
 - [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and

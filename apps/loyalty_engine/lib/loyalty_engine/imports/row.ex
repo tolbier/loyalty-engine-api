@@ -1,0 +1,36 @@
+defmodule LoyaltyEngine.Imports.Row do
+  @moduledoc """
+  A line of an imported file (D68): a customer, or an operation on one, with
+  the rest of its fields as data. It is `pending` until it is `applied`, or
+  `failed` with a reason.
+  """
+
+  use Ecto.Schema
+
+  alias LoyaltyEngine.Imports.Import
+
+  @type kind :: :customer | :operation
+  @type status :: :pending | :applied | :failed
+
+  @type t :: %__MODULE__{
+          id: pos_integer() | nil,
+          import_id: pos_integer() | nil,
+          import: Import.t() | Ecto.Association.NotLoaded.t() | nil,
+          line: pos_integer() | nil,
+          record: kind() | nil,
+          customer_reference: String.t() | nil,
+          data: %{optional(atom() | String.t()) => term()} | nil,
+          status: status(),
+          reason: String.t() | nil
+        }
+
+  schema "import_rows" do
+    belongs_to :import, Import
+    field :line, :integer
+    field :record, Ecto.Enum, values: [:customer, :operation]
+    field :customer_reference, :string
+    field :data, :map
+    field :status, Ecto.Enum, values: [:pending, :applied, :failed], default: :pending
+    field :reason, :string
+  end
+end

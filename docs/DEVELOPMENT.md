@@ -177,5 +177,13 @@ curl -i -X POST http://localhost:4000/api/v1/webhook-events/evt_.../redelivery \
   -H "Authorization: Bearer $KEY"
 ```
 
+They also upload a file of customers and operations, one JSON object per line,
+whose rows are stored and not applied yet:
+
+```bash
+curl -i http://localhost:4000/api/v1/imports -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/jsonl' --data-binary @operations.jsonl
+```
+
 The files in `apps/loyalty_engine_api/requests/` have a request for every
 scenario of each use case, including errors.

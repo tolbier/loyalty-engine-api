@@ -55,6 +55,9 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
 # Jobs are inserted but not run; tests run them with Oban.Testing.
 config :loyalty_engine, Oban, testing: :manual
 
+config :loyalty_engine, LoyaltyEngine.Imports,
+  import_recorder: LoyaltyEngine.Imports.ImportRecorderMock
+
 config :loyalty_engine, LoyaltyEngine.Audit,
   entry_recorder: LoyaltyEngine.Audit.EntryRecorderMock,
   entry_catalog: LoyaltyEngine.Audit.EntryCatalogMock

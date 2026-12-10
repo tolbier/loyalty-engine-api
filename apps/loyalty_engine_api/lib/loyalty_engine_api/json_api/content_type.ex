@@ -5,6 +5,9 @@ defmodule LoyaltyEngineApi.JsonApi.ContentType do
   The endpoint runs it before `Plug.Parsers`, so a body of another media type is
   never decoded. A request has a body when it has a `content-type`,
   `content-length` other than `0`, or `transfer-encoding` header.
+
+  The `:exceptions` option maps the method and path of a route that takes
+  another media type to that type, such as the file of an import (D68).
   """
 
   @behaviour Plug
@@ -12,15 +15,20 @@ defmodule LoyaltyEngineApi.JsonApi.ContentType do
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.Response
 
-  @impl true
-  @spec init(term()) :: term()
-  def init(opts), do: opts
+  @typedoc "The media type of each route that takes another, by method and path."
+  @type exceptions :: %{optional({String.t(), String.t()}) => String.t()}
 
   @impl true
-  @spec call(Plug.Conn.t(), term()) :: Plug.Conn.t()
-  def call(conn, _opts) do
-    if not body?(conn) or
-         Plug.Conn.get_req_header(conn, "content-type") == [Response.media_type()] do
+  @spec init(keyword()) :: exceptions()
+  def init(opts), do: Keyword.get(opts, :exceptions, %{})
+
+  @impl true
+  @spec call(Plug.Conn.t(), exceptions()) :: Plug.Conn.t()
+  def call(conn, exceptions) do
+    media_type =
+      Map.get(exceptions, {conn.method, conn.request_path}, Response.media_type())
+
+    if not body?(conn) or Plug.Conn.get_req_header(conn, "content-type") == [media_type] do
       conn
     else
       conn

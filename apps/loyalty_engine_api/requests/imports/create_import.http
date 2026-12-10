@@ -1,0 +1,63 @@
+# AcceptFile: POST /api/v1/imports (D68). The body is the file itself, in JSON
+# Lines: the partner's customers first, then the operations on them.
+# Run with httpyac, in VS Code or from a terminal, from top to bottom. Choose
+# the local or prod environment (requests/README.md). Beware: a file that is
+# accepted stays, so run the first request only where that is fine.
+
+### Upload a file
+# Expected: 202 with the import, processing, and its number of rows.
+POST {{baseUrl}}/api/v1/imports
+Authorization: Bearer {{apiKey}}
+Content-Type: application/jsonl
+
+{"record":"customer","customerReference":"import-{{$guid}}","name":"Ada Lovelace","email":"ada-{{$guid}}@example.com"}
+{"record":"operation","customerReference":"import-unknown","operationId":"op-{{$guid}}","type":"earn","currency":"{{currency}}","amount":500}
+
+?? status == 202
+?? js response.parsedBody.data.type == imports
+?? js response.parsedBody.data.attributes.status == processing
+?? js response.parsedBody.data.attributes.totalRows == 2
+
+### Upload a file with an invalid line
+# Expected: 422 with code invalid_field, naming the line in its detail.
+POST {{baseUrl}}/api/v1/imports
+Authorization: Bearer {{apiKey}}
+Content-Type: application/jsonl
+
+{"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"{{currency}}","amount":"500"}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_field
+?? js response.parsedBody.errors[0].detail.startsWith("line 1: ") == true
+
+### Upload a customer after an operation
+# Expected: 422 with code customer_after_operation.
+POST {{baseUrl}}/api/v1/imports
+Authorization: Bearer {{apiKey}}
+Content-Type: application/jsonl
+
+{"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"{{currency}}","amount":500}
+{"record":"customer","customerReference":"C-1"}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == customer_after_operation
+
+### Upload a JSON:API document
+# Expected: 415: this route takes only JSON Lines.
+POST {{baseUrl}}/api/v1/imports
+Authorization: Bearer {{apiKey}}
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "imports"}}
+
+?? status == 415
+
+### Upload a file without credentials
+# Expected: 401.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/imports
+Content-Type: application/jsonl
+
+{"record":"customer","customerReference":"C-1"}
+
+?? status == 401

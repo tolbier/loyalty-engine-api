@@ -27,7 +27,8 @@ defmodule LoyaltyEngine.Audit.Entry do
     :user_invited,
     :webhook_endpoint_set,
     :webhook_secret_rotated,
-    :webhook_event_redelivered
+    :webhook_event_redelivered,
+    :import_created
   ]
 
   @typedoc "What was done."
@@ -49,6 +50,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :webhook_endpoint_set
           | :webhook_secret_rotated
           | :webhook_event_redelivered
+          | :import_created
 
   @typedoc "Who did it."
   @type actor_type :: :user | :api_key
@@ -63,6 +65,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :user
           | :webhook_endpoint
           | :webhook_event
+          | :import
 
   @typedoc "What the action changed, as it was then; string keys once read back."
   @type details :: %{optional(atom() | String.t()) => term()}
@@ -98,7 +101,8 @@ defmodule LoyaltyEngine.Audit.Entry do
         :personal_token,
         :user,
         :webhook_endpoint,
-        :webhook_event
+        :webhook_event,
+        :import
       ]
 
     field :subject_id, Ecto.UUID

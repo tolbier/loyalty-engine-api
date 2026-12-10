@@ -6,7 +6,7 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 ## Current state
 
-The domain has six contexts, and each owns its tables:
+The domain has seven contexts, and each owns its tables:
 
 | Context | Tables | Since |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ The domain has six contexts, and each owns its tables:
 | `Partners` | `partners` | Step 7.6 |
 | `Audit` | `audit_entries` | Step 7.21 |
 | `Webhooks` | `webhook_endpoints`, `webhook_events`, `webhook_attempts`, and Oban's `oban_jobs` | Step 8.2 |
+| `Imports` | `imports`, `import_rows` | Step 10.2 |
 
 The domain enrols, lists, and fetches a partner's members, and lists and fetches
 wallets. The ledger's tables exist with their constraints, and the demo program
@@ -419,12 +420,12 @@ keeps the actor as it was.
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `signed_in_with_demo_link`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, or `webhook_event_redelivered` |
+| `action` | text | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `signed_in_with_demo_link`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, `webhook_event_redelivered`, or `import_created` |
 | `actor_type` | text | `user` or `api_key` |
 | `actor_id` | UUID | The actor's public id |
 | `actor_label` | text | The user's email or the key's name when it acted |
 | `partner_id` | UUID, nullable | The partner acted for; `NULL` for a user of no partner |
-| `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, `personal_token`, `user`, `webhook_endpoint`, or `webhook_event` |
+| `subject_type` | text | `member`, `transaction`, `partner`, `api_key`, `personal_token`, `user`, `webhook_endpoint`, `webhook_event`, or `import` |
 | `subject_id` | UUID | The subject's public id; for a webhook action, a new id per change (step 8.3) |
 | `details` | JSON map, default `{}` | What the action changed, as it was then (D58) |
 | `inserted_at` | UTC timestamp | When the action occurred |
@@ -489,6 +490,45 @@ attempts stay.
   `webhook_attempts`.
 - Endpoints and events reference their partner, and events their
   transaction, by public id, with `ON DELETE RESTRICT`.
+
+## Imports context
+
+Decided by
+[D68](DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql)
+and stored since step 10.2. The uploaded file itself is not kept.
+
+### Import
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `public_id` | UUID | Unique |
+| `partner_id` | reference | The partner whose file it is |
+| `status` | string | `processing` or `completed` |
+| `total_rows` | integer | The file's customers and operations |
+| `acted_by_user_id`, `acted_by_api_key_id` | references, nullable | Who uploaded it (D52) |
+| `inserted_at`, `updated_at` | timestamps | |
+
+### Import row
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `import_id` | reference | Its import |
+| `line` | integer | Its line of the file, from 1; unique with the import |
+| `record` | string | `customer` or `operation` |
+| `customer_reference` | string | Trimmed, as an enrolment's |
+| `data` | JSON map | The record's other fields: a customer's `name` and `email`, or an operation's `operation_id`, `type`, `currency`, `amount`, and `external_reference` |
+| `status` | string | `pending`, `applied`, or `failed` |
+| `reason` | string, nullable | Why it failed |
+
+### Imports invariants
+
+| Rule | Application | Database |
+| --- | --- | --- |
+| An import and all its rows are stored together or not at all | `ImportStore` inserts them in one transaction | Transaction atomicity |
+| An import has one actor | `Import.new/3` takes it | Check `imports_one_actor` |
+| A row has a reason exactly when it failed | A new row is pending, without one | Check `import_rows_reason_when_failed` |
+| A file has at least one row | `ImportFile` rejects an empty file | Check `imports_total_rows_positive` |
+| An import belongs to an existing partner and actor | The request's, from the API's scope | Foreign keys with restricted deletion |
 
 ## Across contexts
 

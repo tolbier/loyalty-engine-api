@@ -40,6 +40,9 @@ config :loyalty_engine, LoyaltyEngine.Audit,
   entry_recorder: LoyaltyEngine.Audit.Adapters.Ecto.EntryStore,
   entry_catalog: LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
 
+config :loyalty_engine, LoyaltyEngine.Imports,
+  import_recorder: LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
+
 config :loyalty_engine, LoyaltyEngine.Identity,
   member_lookup: LoyaltyEngine.Bridges.MemberIdentities,
   member_linker: LoyaltyEngine.Identity.Adapters.Ecto.TokenStore,

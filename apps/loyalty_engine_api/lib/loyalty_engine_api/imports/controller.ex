@@ -1,0 +1,98 @@
+defmodule LoyaltyEngineApi.Imports.Controller do
+  @moduledoc """
+  The imports of the current partner (D68): upload a file of its customers
+  and operations. The request's body is the file itself, in JSON Lines, which
+  `JsonApi.ContentType` admits on this route alone.
+  """
+
+  use LoyaltyEngineApi, :controller
+  use OpenApiSpex.ControllerSpecs
+
+  alias LoyaltyEngine.Imports
+  alias LoyaltyEngineApi.AuditTrail
+  alias LoyaltyEngineApi.Imports.JSON
+  alias LoyaltyEngineApi.Imports.OpenApi
+  alias LoyaltyEngineApi.JsonApi.Error
+  alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+  alias LoyaltyEngineApi.JsonApi.Query
+  alias LoyaltyEngineApi.JsonApi.Response
+
+  tags(["Imports"])
+
+  @media_type "application/jsonl"
+
+  operation(:create,
+    operation_id: "createImport",
+    summary: "Import a file of customers and operations",
+    description: """
+    Stores the rows of a JSON Lines file as pending, or rejects the file whole
+    when a line is not valid, a customer comes after an operation, or it has
+    over 10 MB or 50,000 lines. An `operationId` identifies an operation among
+    the partner's, with 1 to 200 printable ASCII characters.
+    """,
+    parameters: [OpenApiSchema.partner_parameter(), OpenApiSchema.csrf_token_parameter()],
+    security: OpenApiSchema.security(),
+    request_body: {"A JSON Lines file", @media_type, OpenApi.ImportFile, required: true},
+    responses:
+      [{202, OpenApiSchema.response("The accepted import", OpenApi.ImportDocument)}] ++
+        OpenApiSchema.errors([400, 401, 403, 404, 406, 413, 415, 422])
+  )
+
+  @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def create(conn, _params) do
+    with :ok <- Query.none(conn.query_params),
+         {:ok, content, conn} <- read_file(conn),
+         {:ok, import} <- accept(conn, content) do
+      Response.send_document(conn, 202, JSON.show(import))
+    else
+      error -> send_error(conn, error)
+    end
+  end
+
+  defp read_file(conn) do
+    case read_body(conn, length: Imports.max_bytes()) do
+      {:ok, content, conn} -> {:ok, content, conn}
+      {:more, _partial, _conn} -> {:error, :file_too_large}
+      {:error, _reason} -> {:error, :bad_request}
+    end
+  end
+
+  defp accept(conn, content) do
+    AuditTrail.record_with(
+      conn,
+      :import_created,
+      fn -> Imports.accept_file(conn.assigns.partner_id, content, conn.assigns.actor) end,
+      &{{:import, &1.public_id}, %{total_rows: &1.total_rows}}
+    )
+  end
+
+  defp send_error(conn, {:error, {:invalid_line, number, reason}}) do
+    {code, detail} = line_error(reason)
+    send_error(conn, 422, code, "line #{number}: #{detail}")
+  end
+
+  defp send_error(conn, {:error, :empty_file}),
+    do: send_error(conn, 422, "empty_file", "the file has no lines")
+
+  defp send_error(conn, {:error, :file_too_large}),
+    do: send_error(conn, 413, "file_too_large", "the file is over #{Imports.max_bytes()} bytes")
+
+  defp send_error(conn, {:error, :too_many_lines}),
+    do: send_error(conn, 413, "too_many_lines", "the file has over #{Imports.max_lines()} lines")
+
+  defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
+
+  defp send_error(conn, status, code, detail),
+    do: Response.send_errors(conn, status, [Error.new(status, code: code, detail: detail)])
+
+  defp line_error(:invalid_json), do: {"invalid_json", "it is not a JSON object"}
+
+  defp line_error(:unknown_record),
+    do: {"unknown_record", "its record is neither customer nor operation"}
+
+  defp line_error(:customer_after_operation),
+    do: {"customer_after_operation", "the customers come before the operations"}
+
+  defp line_error({:invalid_field, field}),
+    do: {"invalid_field", "#{field} is missing or has an invalid value"}
+end

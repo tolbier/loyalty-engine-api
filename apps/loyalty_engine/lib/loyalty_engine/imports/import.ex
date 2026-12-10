@@ -1,0 +1,50 @@
+defmodule LoyaltyEngine.Imports.Import do
+  @moduledoc """
+  A file of a partner's customers and operations (D68), uploaded by a user or
+  an API key. It is `processing` until none of its rows is pending, and then
+  `completed`.
+  """
+
+  use Ecto.Schema
+
+  alias LoyaltyEngine.Imports.Row
+
+  @typedoc "Who uploads a file: a user or an API key, by public id (D52)."
+  @type actor :: {:user, Ecto.UUID.t()} | {:api_key, Ecto.UUID.t()}
+
+  @type status :: :processing | :completed
+
+  @type t :: %__MODULE__{
+          id: pos_integer() | nil,
+          public_id: Ecto.UUID.t() | nil,
+          partner_id: Ecto.UUID.t() | nil,
+          status: status(),
+          total_rows: pos_integer() | nil,
+          acted_by_user_id: Ecto.UUID.t() | nil,
+          acted_by_api_key_id: Ecto.UUID.t() | nil,
+          rows: [Row.t()] | Ecto.Association.NotLoaded.t(),
+          inserted_at: DateTime.t() | nil,
+          updated_at: DateTime.t() | nil
+        }
+
+  schema "imports" do
+    field :public_id, Ecto.UUID, autogenerate: true
+    field :partner_id, Ecto.UUID
+    field :status, Ecto.Enum, values: [:processing, :completed], default: :processing
+    field :total_rows, :integer
+    field :acted_by_user_id, Ecto.UUID
+    field :acted_by_api_key_id, Ecto.UUID
+
+    has_many :rows, Row
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  @doc "A partner's import of a number of rows, uploaded by the actor."
+  @spec new(Ecto.UUID.t(), actor(), pos_integer()) :: t()
+  def new(partner_id, actor, total_rows),
+    do: put_actor(%__MODULE__{partner_id: partner_id, total_rows: total_rows}, actor)
+
+  defp put_actor(import, {:user, id}), do: %{import | acted_by_user_id: id}
+  defp put_actor(import, {:api_key, id}), do: %{import | acted_by_api_key_id: id}
+end
