@@ -485,7 +485,7 @@ pace the database allows.
   ledger reconciles.
 - [x] **10.8** Document the imports step by step, with their data model and
   sequence diagrams. Done after step 10.3; the later steps keep it current.
-- [ ] **10.9** Keep each row's outcome through a crash or an outage: store a
+- [x] **10.9** Keep each row's outcome through a crash or an outage: store a
   failed one before the customer's next row runs, so a rejected redemption is
   not applied on a second try, and wait for an unavailable database instead of
   failing the row with `internal_error`. Amend D68.

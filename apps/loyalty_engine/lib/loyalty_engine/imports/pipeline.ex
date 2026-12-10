@@ -6,7 +6,10 @@ defmodule LoyaltyEngine.Imports.Pipeline do
 
   Rows are partitioned by partner and customer, so one processor applies a
   customer's rows in their order. The rows whose outcome is not stored stay
-  pending, and the producer reads them again.
+  pending, and the producer reads them again: to apply again a row that was
+  applied changes nothing, but one that failed could be applied after a later
+  row of its customer, such as a redemption after an earn. So the outcome of
+  a failed row is stored at once, before the next row.
   """
 
   use Broadway
@@ -47,8 +50,16 @@ defmodule LoyaltyEngine.Imports.Pipeline do
 
   @impl true
   @spec handle_message(atom(), Message.t(), term()) :: Message.t()
-  def handle_message(:default, message, _context),
-    do: Message.update_data(message, &{&1, ApplyRow.call(&1)})
+  def handle_message(:default, %Message{data: row} = message, _context) do
+    outcome = ApplyRow.call(row)
+    settle_failure(row, outcome)
+    Message.put_data(message, {row, outcome})
+  end
+
+  # Raising here would let Broadway go on with the customer's next row. The
+  # batcher settles it again, which changes nothing.
+  defp settle_failure(row, {:failed, _reason} = outcome), do: SettleRows.insist([{row, outcome}])
+  defp settle_failure(_row, _applied), do: :ok
 
   @impl true
   @spec handle_batch(atom(), [Message.t()], Broadway.BatchInfo.t(), term()) :: [Message.t()]

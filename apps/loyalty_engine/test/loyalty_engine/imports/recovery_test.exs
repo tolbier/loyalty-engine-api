@@ -68,7 +68,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     {:ok, _program} = Ledger.create_program(partner, %{name: "Points", currency: currency})
     user = SqlConstraints.insert_user!("recovery#{number}@example.com")
 
-    %{partner: partner, import: import!(partner, {:user, user}, currency)}
+    %{partner: partner, actor: {:user, user}, currency: currency}
   end
 
   for {moment, description} <- [
@@ -77,7 +77,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
         in_settlement: "the outcomes of a batch are not committed yet"
       ] do
     test "[RM_10_7] an import whose pipeline crashes while #{description} loses and duplicates nothing",
-         %{partner: partner, import: import} do
+         %{partner: partner} = context do
+      import = import!(context, file(context.currency))
       stall(unquote(moment))
       start_pipeline()
       assert_receive :stalled, 10_000
@@ -102,6 +103,39 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     end
   end
 
+  test "[RM_10_9] a redemption rejected before a crash is not applied after it",
+       %{
+         partner: partner,
+         currency: currency
+       } = context do
+    ada = %{customer_reference: "C-3", name: "Ada", email: "recovery-ada@example.com"}
+    {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
+
+    # With no points yet, the redemption is rejected. The points that the next
+    # operation earns would pay for it on a second try.
+    import =
+      import!(context, [
+        operation(3, 4, currency, "redeem", 5),
+        operation(3, 5, currency, "earn", 10)
+      ])
+
+    stall(:after_movement)
+    # No batch of outcomes is stored before the crash.
+    start_pipeline(60_000)
+    assert_receive :stalled, 10_000
+    crash_pipeline()
+
+    stub_with_adapters()
+    start_pipeline()
+    await_completion(import)
+
+    assert [%Row{status: :failed, reason: "insufficient_balance"}, %Row{status: :applied}] =
+             Repo.all(from r in Row, where: r.import_id == ^import.id, order_by: r.line)
+
+    assert balance(partner, "C-3") == 10
+    assert Ledger.reconcile() == {:ok, []}
+  end
+
   defp stub_with_adapters do
     for adapter <- [
           ImportStore,
@@ -120,13 +154,17 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   # A file of customers and then their operations, those of each one mixed
   # with the others'.
-  defp import!(partner, actor, currency) do
+  defp file(currency) do
     customers = for number <- 1..@customers, do: customer(number)
 
     operations =
       for turn <- 1..@operations, number <- 1..@customers, do: operation(number, turn, currency)
 
-    rows = Enum.with_index(customers ++ operations, &Map.put(&1, :line, &2 + 1))
+    customers ++ operations
+  end
+
+  defp import!(%{partner: partner, actor: actor}, records) do
+    rows = Enum.with_index(records, &Map.put(&1, :line, &2 + 1))
     {:ok, import} = ImportStore.insert_import(Import.new(partner, actor, length(rows)), rows)
     import
   end
@@ -141,7 +179,10 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   defp operation(number, turn, currency) do
     {type, amount} = if rem(turn, 2) == 1, do: {"earn", @earned}, else: {"redeem", @redeemed}
+    operation(number, turn, currency, type, amount)
+  end
 
+  defp operation(number, turn, currency, type, amount) do
     %{
       record: :operation,
       customer_reference: "C-#{number}",
@@ -194,8 +235,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     Process.sleep(:infinity)
   end
 
-  defp start_pipeline do
-    {Pipeline, poll_interval: 10, batch_timeout: 10}
+  defp start_pipeline(batch_timeout \\ 10) do
+    {Pipeline, poll_interval: 10, batch_timeout: batch_timeout}
     |> Supervisor.child_spec(restart: :temporary)
     |> start_supervised!()
   end

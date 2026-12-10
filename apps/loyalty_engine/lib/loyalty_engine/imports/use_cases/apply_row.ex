@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRow do
   @moduledoc """
   Use case that applies a row of an import (D68), with its import loaded. An
   unexpected error is tried three times in place, so the customer's later
-  rows wait, and then fails the row with `internal_error`.
+  rows wait, and then fails the row with `internal_error`. An unavailable
+  database is no error of the row: it waits for it, however long.
   """
 
   require Logger
@@ -11,6 +12,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRow do
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyCustomer
   alias LoyaltyEngine.Imports.UseCases.ApplyOperation
+  alias LoyaltyEngine.Infrastructure.Outage
 
   @attempts 3
   @pause_ms 100
@@ -20,7 +22,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRow do
   def call(%Row{} = row), do: attempt(row, 1)
 
   defp attempt(row, number) do
-    apply_record(row)
+    Outage.wait_out(fn -> apply_record(row) end)
   catch
     kind, reason ->
       Logger.error(

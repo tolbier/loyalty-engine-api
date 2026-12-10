@@ -18,6 +18,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
+  alias LoyaltyEngine.Ledger.PointsMoverMock
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.Partners
@@ -63,6 +64,11 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     {:ok, %{member: %{public_id: id}}} = Members.fetch_member_by_reference(partner, reference)
     %{^id => [wallet]} = Ledger.list_wallets_by_members(partner, [id])
     Enum.map(wallet.accounts, & &1.balance)
+  end
+
+  defp enrol!(partner, reference, email) do
+    attrs = %{customer_reference: reference, name: "Ada", email: email}
+    {:ok, _enrolment} = Members.enrol(partner, attrs, notify: false)
   end
 
   defp import!(partner, rows) do
@@ -297,5 +303,62 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert log =~ "no endpoint"
     verify!(CompletionNotifierMock)
     assert Repo.get!(Import, import.id).status == :completed
+  end
+
+  test "[RM_10_9] a batch of outcomes waits for an unavailable database", %{partner: partner} do
+    enrol!(partner, "C-1", "ada@example.com")
+    import = import!(partner, [operation(1, "C-1", "op-1", "earn", 100)])
+    test = self()
+
+    stub(PointsMoverMock, :earn, fn partner, request ->
+      send(test, :earned)
+      LedgerStore.earn(partner, request)
+    end)
+
+    expect(RowQueueMock, :settle, fn _outcomes ->
+      raise DBConnection.ConnectionError, "the database went away"
+    end)
+
+    expect(RowQueueMock, :settle, fn [{%Row{line: 1}, _outcome}] = outcomes ->
+      ImportStore.settle(outcomes)
+    end)
+
+    log =
+      capture_log(fn ->
+        with_pipeline(fn -> assert_outcomes(import, [{:applied, nil}]) end)
+      end)
+
+    assert log =~ "the database is unavailable"
+    verify!(RowQueueMock)
+
+    # The batch is tried again, and not the row.
+    assert_received :earned
+    refute_received :earned
+  end
+
+  test "[RM_10_9] a failed row whose outcome cannot be stored holds its customer's next rows", %{
+    partner: partner
+  } do
+    enrol!(partner, "C-1", "ada@example.com")
+
+    import =
+      import!(partner, [
+        operation(1, "C-1", "op-1", "redeem", 5),
+        operation(2, "C-1", "op-2", "earn", 10)
+      ])
+
+    expect(RowQueueMock, :settle, fn [{%Row{line: 1}, {:failed, _reason}}] -> raise "boom" end)
+    # An expectation drops the stub set before it.
+    stub_with_adapter(ImportStore)
+
+    log =
+      capture_log(fn ->
+        with_pipeline(fn ->
+          assert_outcomes(import, [{:failed, "insufficient_balance"}, {:applied, nil}])
+        end)
+      end)
+
+    assert log =~ "boom"
+    assert balance(partner, "C-1") == [10]
   end
 end

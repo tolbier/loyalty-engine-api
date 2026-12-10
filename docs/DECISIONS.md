@@ -3196,7 +3196,8 @@ and so be two members with two wallets.
 
 ## D68. Import a partner's file with one Broadway pipeline over PostgreSQL
 
-**Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it.
+**Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
+step 10.9 amends its recovery.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3254,10 +3255,16 @@ stopped.
   `operationId` with other data fails with `idempotency_key_reused`.
 - **Recovery.** Postgres holds the progress and the processes hold none worth
   keeping. After a crash or a deployment the producer reads the rows still
-  pending, and a row applied but not yet stored as such is applied again
-  without effect. An unexpected error is tried three times in place, so the
-  customer's later rows wait, and then fails the row with `internal_error`; the
-  partner uploads the file again.
+  pending, and a row applied but not yet stored as such is applied again without
+  effect. An unexpected error is tried three times in place, so the customer's
+  later rows wait, and then fails the row with `internal_error`; the partner
+  uploads the file again. Two exceptions, since step 10.9. The outcome of a
+  failed row is stored before the customer's next row runs, not with its batch:
+  it leaves no transaction (D28), so a rejected redemption applied again could
+  find the points of a later earn. Storing it is tried until it goes well,
+  whatever the error, and that customer's rows wait. And an unavailable database
+  is waited for, however long, both to apply a row and to store outcomes, rather
+  than failing the row: it says nothing about it.
 - **Who acts.** The import keeps the actor that uploaded it, a partner's user,
   an operator, or an API key, and its movements record that actor (D52). The
   audit log records the upload, not its rows.
