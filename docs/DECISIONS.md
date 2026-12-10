@@ -3197,8 +3197,8 @@ and so be two members with two wallets.
 ## D68. Import a partner's file with one Broadway pipeline over PostgreSQL
 
 **Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
-steps 10.9 and 10.11 amend its recovery, step 10.12 its progress, and step 10.15
-the limits of a file.
+steps 10.9 and 10.11 amend its recovery, step 10.12 its progress, step 10.15
+the limits of a file, and step 10.16 the queries of an operation.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3256,7 +3256,10 @@ stopped.
   `import:<partner id>:<operationId>`, with the partner because keys are unique
   across the ledger. Uploading a file again makes a new import whose operations
   answer their original transactions and move nothing. A repeated
-  `operationId` with other data fails with `idempotency_key_reused`.
+  `operationId` with other data fails with `idempotency_key_reused`. Since step
+  10.16 a movement with `load: false` returns its transaction without loading
+  its links, which the API's answer needs and an import does not. With its
+  entries inserted together, an operation takes 11 queries instead of 16.
 - **Recovery.** Postgres holds the progress and the processes hold none worth
   keeping. After a crash or a deployment the producer reads the rows still
   pending, and a row applied but not yet stored as such is applied again without

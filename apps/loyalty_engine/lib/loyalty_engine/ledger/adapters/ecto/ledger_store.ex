@@ -16,10 +16,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   checks at commit that the entries sum to zero. Every operation acts for one
   partner and reaches only the programs whose `partner_id` is its public id:
   a transaction belongs to the program of its entries, since a movement and
-  its reversal stay in one program (D45). Every transaction it returns
-  has the reversed transaction and its entries loaded, each entry with its
-  account, and each account with its program and wallet, so its balance is the
-  current one. The reconciliation reads
+  its reversal stay in one program (D45). Every transaction it returns, except
+  from a movement with `load: false`, has the reversed transaction and its
+  entries loaded, each entry with its account, and each account with its
+  program and wallet, so its balance is the current one. The reconciliation reads
   the whole ledger and changes nothing (D34). A partner's activity sums its
   system and member accounts per program with one aggregate query (D50).
   """
@@ -48,16 +48,16 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Wallet
 
   @impl true
-  @spec earn(Ecto.UUID.t(), MovementRequest.t()) ::
+  @spec earn(Ecto.UUID.t(), MovementRequest.t(), [PointsMover.opt()]) ::
           {:ok, Transaction.t()} | {:error, PointsMover.earn_error()}
-  def earn(partner_id, %MovementRequest{type: :earn} = request),
-    do: move(partner_id, request, :issuance)
+  def earn(partner_id, %MovementRequest{type: :earn} = request, opts \\ []),
+    do: move(partner_id, request, :issuance, opts)
 
   @impl true
-  @spec redeem(Ecto.UUID.t(), MovementRequest.t()) ::
+  @spec redeem(Ecto.UUID.t(), MovementRequest.t(), [PointsMover.opt()]) ::
           {:ok, Transaction.t()} | {:error, PointsMover.redeem_error()}
-  def redeem(partner_id, %MovementRequest{type: :redeem} = request),
-    do: move(partner_id, request, :redemption)
+  def redeem(partner_id, %MovementRequest{type: :redeem} = request, opts \\ []),
+    do: move(partner_id, request, :redemption, opts)
 
   @impl true
   @spec reverse(Ecto.UUID.t(), ReversalRequest.t()) ::
@@ -71,6 +71,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
         original
         |> reversal_changeset(request, entries)
         |> record(balance_changes, :reversal)
+        |> loaded()
       end
     end)
   end
@@ -230,15 +231,29 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
   # `DoubleEntry` decides the entries and balance changes; the store finds
   # the accounts, persists them, and locks the balances.
-  defp move(partner_id, request, system_kind) do
+  defp move(partner_id, request, system_kind, opts) do
     Repo.transact(fn ->
       with {:ok, wallet_id} <- movement_wallet_id(request.wallet_id),
            {:ok, program_id, system_account_id} <-
              program_with_account(partner_id, request.currency, system_kind) do
-        record_movement(request, wallet_id, program_id, system_account_id)
+        request
+        |> record_movement(wallet_id, program_id, system_account_id)
+        |> loaded(opts)
       end
     end)
   end
+
+  # The result with the graph of its transaction, unless it is rejected or
+  # its caller asked not to load it.
+  defp loaded(result, opts \\ [])
+
+  defp loaded({:ok, transaction}, opts) do
+    if Keyword.get(opts, :load, true),
+      do: {:ok, Repo.preload(transaction, @loaded)},
+      else: {:ok, transaction}
+  end
+
+  defp loaded({:error, _reason} = error, _opts), do: error
 
   defp record_movement(request, wallet_id, program_id, system_account_id) do
     member_account_id = open_member_account(wallet_id, program_id)
@@ -363,20 +378,24 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   defp conflict_target(:reversal), do: []
 
   defp record_entries(transaction, entries, balance_changes) do
-    entries =
-      Enum.map(
-        entries,
-        &Repo.insert!(Ecto.Changeset.put_change(&1, :transaction_id, transaction.id))
-      )
+    rows =
+      for %{changes: entry} <- entries do
+        %{
+          transaction_id: transaction.id,
+          account_id: entry.account_id,
+          amount: entry.amount,
+          inserted_at: transaction.inserted_at
+        }
+      end
 
-    with :ok <- change_balances(balance_changes),
-         do: {:ok, Repo.preload(%{transaction | entries: entries}, @loaded)}
+    Repo.insert_all(Entry, rows)
+
+    with :ok <- change_balances(balance_changes), do: {:ok, transaction}
   end
 
   defp recorded(changeset) do
     key = Ecto.Changeset.get_field(changeset, :idempotency_key)
 
-    # The graph is loaded only for a replay, after the fingerprints match.
     case Repo.get_by(Transaction, idempotency_key: key) do
       nil ->
         {:error, :already_reversed}
@@ -384,7 +403,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
       transaction ->
         if transaction.request_fingerprint ==
              Ecto.Changeset.get_field(changeset, :request_fingerprint),
-           do: {:ok, Repo.preload(transaction, @loaded)},
+           do: {:ok, transaction},
            else: {:error, :idempotency_key_reused}
     end
   end

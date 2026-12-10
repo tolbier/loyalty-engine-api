@@ -294,8 +294,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   # Gives the earn of the operation at which to crash to the function.
   defp at_crash(fun) do
-    stub(PointsMoverMock, :earn, fn partner, request ->
-      earn = fn -> LedgerStore.earn(partner, request) end
+    stub(PointsMoverMock, :earn, fn partner, request, opts ->
+      earn = fn -> LedgerStore.earn(partner, request, opts) end
       if String.ends_with?(request.idempotency_key, @crash_at), do: fun.(earn), else: earn.()
     end)
   end

@@ -885,7 +885,7 @@ Earning points, since step 6.8, goes through `Ledger.earn_points/2`, and
 redeeming them, since step 6.9, through `Ledger.redeem_points/2`, both for a
 partner since step 7.6. Each use case
 validates the request into a `MovementRequest` with its fingerprint, and one
-call to the `PointsMover` port, `earn/2` or `redeem/2`, does the rest in one
+call to the `PointsMover` port, `earn/3` or `redeem/3`, does the rest in one
 database transaction owned by the `LedgerStore` adapter (D27, D28, D30, D31).
 An earn moves points from the program's issuance account into the member
 account; a redemption, from the member account into the redemption account.
@@ -911,7 +911,7 @@ flowchart LR
 
 | `earn_points/2` and `redeem_points/2` result | Meaning |
 | --- | --- |
-| `{:ok, transaction}` | The movement was recorded, or had already been recorded under the same key and request; the transaction has its entries |
+| `{:ok, transaction}` | The movement was recorded, or had already been recorded under the same key and request; the transaction has its entries, unless `load: false` was given |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
 | `{:error, :wallet_not_found}` | No wallet has that public id; nothing is stored |
 | `{:error, :program_not_found}` | No program of the partner has that currency; nothing is stored |
@@ -1599,7 +1599,9 @@ one, with `Members.rename/2`; a missing or blank name or email changes nothing.
 
 `ApplyOperation` finds the customer's wallet through `Members` and `Ledger`, and
 calls `Ledger.earn_points/4` or `Ledger.redeem_points/4` as the actor that
-uploaded the file, with `notify: false`, so it records no webhook event. The
+uploaded the file, with `notify: false`, so it records no webhook event, and
+`load: false`, since it needs only the id of the transaction: loading it back
+would take three queries more, with the customer's account locked. The
 idempotency key is `import:<partner id>:<operationId>`: an operation applied or
 uploaded again answers its first transaction and moves no points. The row keeps
 the public id of its transaction.

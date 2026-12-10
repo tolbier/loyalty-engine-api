@@ -221,11 +221,23 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       end
     end
 
-    test "[RM_10_13] finds its wallet without loading its accounts or programs", context do
+    test "[RM_10_16] makes at most 11 queries, and reads nothing once it is recorded", context do
       sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
 
       # Those before the transaction that moves the points.
-      assert Enum.take_while(sources, & &1) == ["enrolments", "members", "wallets"]
+      assert Enum.take_while(sources, & &1) == ["enrolments", "wallets"]
+      assert length(sources) <= 11
+
+      # The last ones: the entries together, the balance, and the commit.
+      assert Enum.take(sources, -4) == ["transactions", "entries", "accounts", nil]
+    end
+
+    test "[RM_10_16] applied again loads nothing of its first transaction", context do
+      {:applied, id} = apply_operation(context)
+
+      sources = QueryLog.sources(fn -> assert apply_operation(context) == {:applied, id} end)
+
+      assert Enum.take(sources, -3) == ["transactions", "transactions", nil]
     end
   end
 end

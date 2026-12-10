@@ -503,7 +503,7 @@ pace the database allows.
 - [x] **10.15** Limit the length of a line of an import file to 10,000 bytes, and
   reject a file with a longer one, naming the line, so that a single line of
   intricate JSON cannot take much memory either.
-- [ ] **10.16** Cut the queries of an operation of an import: load no transaction
+- [x] **10.16** Cut the queries of an operation of an import: load no transaction
   back when only its id is needed, insert its entries together, and read the
   customer with their enrolment in one query.
 

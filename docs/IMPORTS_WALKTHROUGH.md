@@ -464,7 +464,7 @@ sequenceDiagram
     M-->>R: Ada
     R->>L: fetch_wallet_id(Ada)
     L-->>R: the id of Ada's wallet
-    R->>L: earn_points(Acme, 100 ACME, actor, notify: false)
+    R->>L: earn_points(Acme, 100 ACME, actor, notify: false, load: false)
     L->>DB: BEGIN
     L->>DB: INSERT the transaction, unless its key has one
     alt the key is new
@@ -484,7 +484,7 @@ sequenceDiagram
   end
 ```
 
-Three things differ from a movement made through the API:
+Four things differ from a movement made through the API:
 
 - **The idempotency key** is `import:<partner>:<operationId>`, such as
   `import:Acme:op-1`, so the partner's own id identifies an operation in every
@@ -492,6 +492,8 @@ Three things differ from a movement made through the API:
 - **The actor** is whoever uploaded the file.
 - **No webhook** is sent: a file could cause thousands. The import sends one
   when it ends.
+- **The transaction is not loaded back**, with `load: false`: the row keeps
+  only its id. A new operation so takes 11 queries.
 
 A redemption of more points than the customer has fails with
 `insufficient_balance`, as it does through the API.

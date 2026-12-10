@@ -78,7 +78,8 @@ defmodule LoyaltyEngine.Ledger do
   and the balance together, or nothing. A retry with the same key and request
   returns the original transaction and earns nothing (D28). The transaction
   records the `actor` that earned the points (D52). The movement is notified,
-  as to the partner's webhooks, unless `notify: false`.
+  as to the partner's webhooks, unless `notify: false`; with it, `load: false`
+  also returns the transaction without its entries.
   """
   @spec earn_points(partner_id(), term(), actor(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, EarnPoints.error()}
@@ -92,8 +93,8 @@ defmodule LoyaltyEngine.Ledger do
   and the debit together, or nothing; it returns
   `{:error, :insufficient_balance}` when the balance does not cover the amount,
   and never makes it negative. A retry with the same key and request returns
-  the original transaction and redeems nothing (D28). It is notified as an
-  earn is.
+  the original transaction and redeems nothing (D28). It is notified, and takes
+  the same options, as an earn.
   """
   @spec redeem_points(partner_id(), term(), actor(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, RedeemPoints.error()}

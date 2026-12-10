@@ -93,8 +93,9 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   def fetch_enrolment_by_reference(partner_id, reference) do
     query =
       from e in of_partner(partner_id),
+        join: m in assoc(e, :member),
         where: e.customer_reference == ^reference,
-        preload: :member
+        preload: [member: m]
 
     case Repo.one(query) do
       %Enrolment{} = enrolment -> {:ok, enrolment}
