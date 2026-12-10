@@ -122,6 +122,17 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert capture_log(fn -> assert ada() == :applied end) =~ "boom"
   end
 
+  test "[RM_10_9] waits for an unavailable database, however long, instead of failing the row" do
+    expect(MemberDirectoryMock, :fetch_enrolment_by_reference, 4, fn _partner, _reference ->
+      raise DBConnection.ConnectionError, "connection refused"
+    end)
+
+    # An expectation drops the stub set before it.
+    stub_with_adapter(MemberStore)
+
+    assert capture_log(fn -> assert ada() == :applied end) =~ "connection refused"
+  end
+
   describe "an operation" do
     setup do
       :applied = ada()

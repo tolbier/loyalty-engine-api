@@ -650,16 +650,24 @@ with `idempotency_key_reused`.
 
 ## When something fails
 
-One property makes every case below simple: **applying a row twice has the
-same result as applying it once**. The second time, the customer is known, with
-the same email and name, and the operation's key has its transaction. So when
-in doubt, the pipeline does the row again. The examples use a customer, and an
-operation behaves alike.
+Two properties make every case below simple:
+
+- **Applying an applied row again has no effect.** The customer is known, with
+  the same email and name, and the operation's key has its transaction. So when
+  in doubt, the pipeline does the row again.
+- **A failed row is not applied again once a later row of its customer has
+  run.** It leaves nothing that a second try would find, and by then it could
+  go well: a redemption rejected for its balance would find the points of a
+  later earn. So its outcome is stored before the next row runs, since step
+  10.9.
+
+The examples use a customer, and an operation behaves alike.
 
 ### A row has an unexpected error
 
-Such as a lost database connection. The processor tries three times, waiting
-100 and then 200 ms, and the later rows of that customer wait with it.
+Such as a bug. The processor tries three times, waiting 100 and then 200 ms, and
+the later rows of that customer wait with it. An unavailable database is not
+one of these: [the row waits for it](#the-database-is-unavailable).
 
 ```mermaid
 sequenceDiagram
@@ -689,7 +697,8 @@ tried again: it would fail the same way.
 
 ### The outcomes cannot be stored
 
-The customer is enrolled, but the database does not take the outcome.
+The customer is enrolled, but storing the outcome raises an error, such as that
+of a notification that cannot be recorded.
 
 ```mermaid
 sequenceDiagram
@@ -716,11 +725,20 @@ sequenceDiagram
 The producer forgets a row whether it went well or not. The database is the
 one that knows what is left to do.
 
+That is for a row that was applied. The outcome of a failed row is stored by its
+processor, which tries until it goes well, so that no later row of the customer
+runs before.
+
 ### The database is unavailable
 
 `list_pending` answers `{:error, :unavailable}` instead of raising, and the
 producer looks again a second later. Raising would restart the producer over
 and over, until its supervisors gave up and took the application down.
+
+The rows already in the pipeline wait too, since step 10.9. `ApplyRow` and
+`SettleRows` try again for as long as the database has no connection to give,
+or ends those it had, first after 50 ms and at most every 5 seconds. No row
+fails for it, and the customer's later rows wait behind.
 
 ### A process crashes
 
@@ -777,6 +795,8 @@ If it is killed before it ends, the rows it had are pending too.
 | An operation applied twice moves points once | Its idempotency key is unique in the ledger |
 | No operation goes before the customers of its file | It is not taken while one of them is pending |
 | A row keeps its first outcome | It settles only when it is `pending` |
+| A crash does not change a failure | It is stored before the customer's next row runs |
+| An outage fails no row | Applying it and storing its outcome wait for the database |
 | A customer's rows are applied in order | Partition by partner and customer reference |
 | A bad row does not stop the others | Its outcome is `failed`, with a reason |
 | A large file does not fill the memory | The producer sends only what is demanded |
@@ -806,6 +826,10 @@ Each time, every operation has exactly one transaction, the balances are right,
 the ledger reconciles, and the partner gets one `import.completed` event. The
 data is committed for real, since the tests' sandbox would hide what PostgreSQL
 does with the transaction of a killed process.
+
+Another test kills the pipeline after a redemption is rejected and before any
+batch is stored, when the customer has already earned points that would pay for
+it. The redemption stays rejected.
 
 To show it in a demo, kill the server itself while it imports a large file. Do
 it locally, where the API runs with `mix phx.server`: the import stays, with its
