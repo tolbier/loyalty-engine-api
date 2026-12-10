@@ -1103,7 +1103,7 @@ performs them, so step 6.1 defines them first in
   were already spent is rejected, so a member account never becomes negative.
 - An earn or a redemption can carry an optional external reference of the
   partner, separate from the idempotency key.
-- The expiration rule, per earned lot or global, is left to step 10.1, and the
+- The expiration rule, per earned lot or global, is left to step 11.1, and the
   model of section 6 must not prevent expiration per lot.
 
 **Reason.** Deciding the operations first keeps the model driven by the domain
@@ -1394,7 +1394,7 @@ could disagree with its account.
   tests in `Ledger.TablesTest` document and verify them.
 - Tests check deferred triggers with `SET CONSTRAINTS ALL IMMEDIATE`, because
   the sandbox never commits.
-- Settlement accounts in a currency of no points program, in section 11, may
+- Settlement accounts in a currency of no points program, in section 12, may
   need the currency on the account instead of its program.
 - The RM6 review found that a later database transaction could still insert a
   balanced pair of entries into a committed transaction, which the balance
@@ -1546,7 +1546,7 @@ earns and redemptions.
 - Adding a reason is a migration that inserts a row. If section 7 lets
   partners or operators define their own reasons, the catalog gains an owner
   and an API; the existing codes stay valid.
-- Reversing an exchange of section 11, with entries in two member accounts,
+- Reversing an exchange of section 12, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
 - Step 6.18, from the RM6 review, loads the original's entries with their
@@ -1633,7 +1633,7 @@ Public ids let an operator find each discrepancy through the API.
 - The check scans the whole ledger. When it grows, the reconciliation can be
   limited to transactions since the last clean run, or run on a replica.
 - Section 10 adds scheduled jobs, which can run the reconciliation and alert on
-  discrepancies; section 12 can expose its result as a metric.
+  discrepancies; section 13 can expose its result as a metric.
 - A correction, if ever needed, would be a separate and explicit operation
   run by an operator after investigating, not part of the check: rebuilding a
   member balance from its entries, or recording a compensating transaction
@@ -2019,7 +2019,7 @@ session can live in an `HttpOnly` cookie.
   Cloudflare, with its key as a Fly.io secret. Step 7.5 configures it.
 - **Cloudflare Access** keeps protecting the web client while sign-in and
   authorization are built, and is removed only when the public demo opens
-  (section 13 and the web client's step 11.1).
+  (section 14 and the web client's step 12.1).
 
 **Reason.** Magic links avoid storing passwords and need one flow for every
 role, including members enrolled by a partner who never chose a password.
@@ -2161,7 +2161,7 @@ operator's onboarding of partners and the invitations of their users.
   has the `partner_user` role.
 - **Currencies unique on the platform.** A currency code names one program in
   every view: a member's wallet holds accounts of several partners, operators
-  see them all, and exchanges between programs (section 11) name both. Two
+  see them all, and exchanges between programs (section 12) name both. Two
   partners cannot use the same code, and a taken code answers
   `currency_taken`.
 - **The scope is an argument.** Every `Ledger` operation but opening a wallet

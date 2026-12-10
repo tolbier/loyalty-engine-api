@@ -30,12 +30,12 @@ API clients
 
 ## Roadmap
 
-Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5, sections
-10 to 12 the product expansion of Sprint 6, section 13 opens the public demo,
-and section 14 absorbs load with asynchronous batch earning. Each section is
-refined before it starts, following the use cases and their order decided in
-step 6.1. The GitHub Project's backlog orders the tickets of this repository and
-of the web client together.
+Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5, section 10
+imports operations in bulk, sections 11 to 13 cover the product expansion of
+Sprint 6, section 14 opens the public demo, and section 15 absorbs load with
+asynchronous batch earning. Each section is refined before it starts, following
+the use cases and their order decided in step 6.1. The GitHub Project's backlog
+orders the tickets of this repository and of the web client together.
 
 The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
 `[BE_7_3]`. Commits before 2026-12-04 used `[RM_X_Y]`, and test names keep
@@ -442,61 +442,104 @@ and its operators read what the demo receiver took, and no read writes.
 Acceptance: a signed-in member sees their balances and history in every
 program, and nothing of other members.
 
-### 10. Expire points
+### 10. Import operations in bulk
 
-- [ ] **10.1** Decide the expiration rule, per earned lot or global, and its
+A partner uploads a JSON Lines file, one JSON object per line, from the web
+client or with an API key: first its customers, then the operations on them.
+
+```json
+{"record":"customer","customerReference":"C-123","name":"Ada Lovelace","email":"ada@example.com"}
+{"record":"operation","customerReference":"C-123","operationId":"op-001","type":"earn","currency":"PRM","amount":500,"externalReference":"order-42"}
+```
+
+PostgreSQL keeps every row and its outcome, and one supervised Broadway
+pipeline, with its own GenStage producer, processes the pending rows at the
+pace the database allows.
+
+- [ ] **10.1** Record the decision: the file's format and limits, the states of
+  an import and its rows, the pipeline's supervision and recovery, and why
+  Broadway rather than Oban, which keeps the webhooks. Add its use case.
+- [ ] **10.2** Accept a file, `POST /api/v1/imports`, from a partner's user, an
+  operator managing the partner, or an API key: store its rows as pending and
+  answer `202`. Reject the whole file when a line is not a valid record, a
+  customer comes after an operation, or it exceeds 10 MB or 50,000 lines.
+- [ ] **10.3** Add the pipeline and apply the customers: enrol an unknown one
+  without sending a notice, and update only the name of a known one, failing
+  the row with `email_mismatch` when its email differs. A failed row does not
+  stop the others.
+- [ ] **10.4** Apply the operations through the Ledger, once all the customers
+  of their file are settled and in order for each customer. The partner's
+  `operationId` is the idempotency key, so uploading a file again duplicates
+  nothing. An operation on a customer that is neither enrolled nor enrolled by
+  the file fails with `unknown_customer`.
+- [ ] **10.5** Expose the imports, `GET /api/v1/imports` and
+  `GET /api/v1/imports/:id`, with their progress, and their failed rows, a page
+  at a time, each with its line and reason.
+- [ ] **10.6** Send one `import.completed` webhook when an import ends, with its
+  totals, instead of one webhook per operation.
+- [ ] **10.7** Verify the recovery: stop the pipeline halfway through a file and
+  check that it ends without losing or duplicating an operation, and that the
+  ledger reconciles.
+
+Acceptance: a partner uploads a file and is answered at once, every row ends
+applied or failed with its reason, and neither a crash nor a repeated upload
+applies an operation twice.
+
+### 11. Expire points
+
+- [ ] **11.1** Decide the expiration rule, per earned lot or global, and its
   ledger entries.
-- [ ] **10.2** Expire the points with a scheduled job and verify it.
+- [ ] **11.2** Expire the points with a scheduled job and verify it.
 
 Acceptance: expired points leave the balance through ledger entries, and the
 ledger reconciles.
 
-### 11. Exchange points between programs
+### 12. Exchange points between programs
 
-- [ ] **11.1** Decide exchange rates, their source, and the entries of an
+- [ ] **12.1** Decide exchange rates, their source, and the entries of an
   exchange across two currencies.
-- [ ] **11.2** Implement atomic, idempotent exchanges and their endpoint.
-- [ ] **11.3** Record the settlement between programs and reconcile it,
+- [ ] **12.2** Implement atomic, idempotent exchanges and their endpoint.
+- [ ] **12.3** Record the settlement between programs and reconcile it,
   without real payments.
 
 Acceptance: an exchange moves the points of both programs in one transaction,
 each currency sums to zero, and the settlement reconciles.
 
-### 12. Add real-time updates
+### 13. Add real-time updates
 
-- [ ] **12.1** Decide topics, event payloads, subscription access, and how a
+- [ ] **13.1** Decide topics, event payloads, subscription access, and how a
   client recovers state after reconnecting.
-- [ ] **12.2** Publish events only after successful database commits.
-- [ ] **12.3** Expose the events through Phoenix Channels, testing subscription,
+- [ ] **13.2** Publish events only after successful database commits.
+- [ ] **13.3** Expose the events through Phoenix Channels, testing subscription,
   payloads, and disconnect and reconnect behavior.
 
 Acceptance: a subscribed client receives a confirmed movement, and a failed
 operation publishes nothing.
 
-### 13. Open the public demo
+### 14. Open the public demo
 
-- [ ] **13.1** Decide rate limits and abuse prevention, and whether the demo
+- [ ] **14.1** Decide rate limits and abuse prevention, and whether the demo
   data is reset periodically or isolated per visitor, together with the web
   client's public demo.
-- [ ] **13.2** Implement them and verify them against the deployed API.
+- [ ] **14.2** Implement them and verify them against the deployed API.
 
 Acceptance: the demo can be public without visitors altering each other's
 data or exhausting the API.
 
-### 14. Absorb load with asynchronous batch earning
+### 15. Absorb load with asynchronous batch earning
 
-- [ ] **14.1** Decide asynchronous batch earning for campaigns, such as 50
+- [ ] **15.1** Decide asynchronous batch earning for campaigns, such as 50
   points to 100,000 members: the batch resource and its states, the `202`
   answer, how partners learn the outcome (status polling or the webhooks of
   section 8), the idempotency key of a batch and its items, and the queue,
   such as Oban. Redemptions stay synchronous, since they need the balance
   check at once.
-- [ ] **14.2** Accept a batch, store it with its items, and answer `202`
+- [ ] **15.2** Accept a batch, store it with its items, and answer `202`
   without applying any movement.
-- [ ] **14.3** Apply the items with supervised workers in bounded database
+- [ ] **15.3** Apply the items with supervised workers in bounded database
   transactions, at a controlled rate, retrying failures without applying an
   item twice.
-- [ ] **14.4** Expose the batch status and each item's outcome, and verify
+- [ ] **15.4** Expose the batch status and each item's outcome, and verify
   retries, duplicates, and a load test against the synchronous endpoints.
 
 Acceptance: a large earn campaign is accepted at once, every item is applied
@@ -541,9 +584,9 @@ Prefix new test names and roadmap commit subjects with the corresponding
 
 ## Scope and limitations
 
-The product expansion of sections 10 to 12 is refined once the ledger is
+The product expansion of sections 11 to 13 is refined once the ledger is
 stable, checking current provider pricing and limits. The demo API already
-accepts public writes: section 7 adds authentication, and section 13 rate
+accepts public writes: section 7 adds authentication, and section 14 rate
 limiting and abuse prevention. Section 7 also decides the visibility of
 member emails, which `GET /api/members` and `GET /api/members/:id` show to any
 client until then.
