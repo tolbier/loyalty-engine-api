@@ -539,9 +539,8 @@ sequenceDiagram
   U->>DB: BEGIN
   U->>S: settle(outcomes)
   S->>DB: UPDATE the rows that are pending
-  S->>DB: lock the imports of those rows
-  S->>DB: UPDATE the imports without pending rows, completed
-  S->>DB: count the applied and failed rows of those completed
+  S->>DB: UPDATE their imports, adding the rows applied and failed
+  S->>DB: UPDATE those without pending rows, completed
   S-->>U: the imports completed
   loop each import completed
     U->>W: notify(import)
@@ -551,9 +550,10 @@ sequenceDiagram
   U-->>B: ok
 ```
 
-The lock is for two processes that settle the last rows of an import at the
-same time: without it, each would see the other's rows still pending, and
-neither would complete it.
+Two processes may settle the last rows of an import at the same time. The
+first to add its rows locks the import until it commits, so the second finds
+them already counted, and completes it. Only rows that were pending count, so
+settling one twice counts it once.
 
 Only one transaction takes an import from `processing` to `completed`, so it
 has one event, whose totals tell the partner that it ended:
@@ -596,7 +596,6 @@ sequenceDiagram
     C->>R: fetch(Acme, 1)
     R->>S: fetch_import(Acme, 1)
     S->>DB: the import, if it is Acme's
-    S->>DB: count its applied and failed rows
     S-->>R: the import and its progress
     R-->>C: the import
     C-->>P: 200, processing, 2 applied, 1 failed, 3 pending
@@ -611,8 +610,10 @@ sequenceDiagram
   C-->>P: 200, with the reason of each
 ```
 
-The progress is counted from the rows each time, so there is no counter to keep
-right. `GET /api/v1/imports` lists all the imports of the partner, newest first.
+Since step 10.12 the import keeps how many of its rows are applied and how many
+failed, so asking for its progress reads none of them, however often the
+partner asks. `GET /api/v1/imports` lists all the imports of the partner, newest
+first.
 
 ## The same file again
 

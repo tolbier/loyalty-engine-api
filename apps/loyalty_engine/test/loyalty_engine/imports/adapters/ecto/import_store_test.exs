@@ -215,25 +215,6 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert ImportStore.fetch_import(Ecto.UUID.generate(), public_id) == {:error, :not_found}
       assert ImportStore.fetch_import(@partner, Ecto.UUID.generate()) == {:error, :not_found}
     end
-
-    test "[RM_10_5] lists an import's rows by line, all or those of a status" do
-      import = insert!([customer(1), customer(2), row(3)])
-      insert!([customer(1)])
-      [_first, second | _rest] = pending(10, [])
-      {:ok, _completed} = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
-
-      assert %{entries: [%Row{line: 1}, %Row{line: 2}], total: 3} =
-               ImportStore.list_rows(import, %{}, page(1, 2))
-
-      assert %{entries: [%Row{line: 3, record: :operation}], total: 3} =
-               ImportStore.list_rows(import, %{}, page(2, 2))
-
-      assert %{entries: [%Row{line: 2, reason: "email_mismatch"}], total: 1} =
-               ImportStore.list_rows(import, %{status: :failed}, page(1, 9))
-
-      assert %{entries: [], total: 0} =
-               ImportStore.list_rows(import, %{status: :applied}, page(1, 9))
-    end
   end
 
   test "[RM_10_6] settling the last rows of an import returns it once, with its totals" do
@@ -249,5 +230,112 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     assert completed.id == import.id
     assert %Import{total_rows: 3, applied_rows: 2, failed_rows: 1} = completed
     assert ImportStore.settle(last) == {:ok, []}
+  end
+
+  describe "the progress of an import" do
+    test "[RM_10_12] is read without its rows" do
+      import = insert!([customer(1), customer(2)])
+      [row, _other] = pending(10, [])
+      {:ok, _completed} = ImportStore.settle([{row, :applied}])
+
+      sources =
+        sources_read(fn ->
+          ImportStore.fetch_import(@partner, import.public_id)
+          ImportStore.list_imports(@partner, page(1, 9))
+        end)
+
+      assert Enum.uniq(sources) == ["imports"]
+
+      # A page of rows reads only its own.
+      sources = sources_read(fn -> ImportStore.list_rows(import, %{}, page(1, 1)) end)
+      assert sources == ["import_rows"]
+    end
+
+    test "[RM_10_12] counts a row settled twice once" do
+      import = insert!([customer(1), customer(2)])
+      [row, _other] = pending(10, [])
+
+      assert ImportStore.settle([{row, :applied}]) == {:ok, []}
+      assert ImportStore.settle([{row, :applied}]) == {:ok, []}
+      assert ImportStore.settle([{row, {:failed, "internal_error"}}]) == {:ok, []}
+
+      assert %Import{status: :processing, applied_rows: 1, failed_rows: 0} =
+               Repo.get!(Import, import.id)
+    end
+
+    test "[RM_10_12] counts the rows of each import that settle together" do
+      one = insert!([customer(1), customer(2)])
+      other = insert!([customer(1)])
+      [first, second, third] = pending(10, [])
+      failed = {:failed, "email_mismatch"}
+
+      assert {:ok, [%Import{id: id}]} =
+               ImportStore.settle([{third, failed}, {first, :applied}])
+
+      assert id == other.id
+      assert %Import{applied_rows: 1, failed_rows: 0} = Repo.get!(Import, one.id)
+      assert %Import{applied_rows: 0, failed_rows: 1} = Repo.get!(Import, other.id)
+
+      assert {:ok, [%Import{status: :completed, applied_rows: 1, failed_rows: 1}]} =
+               ImportStore.settle([{second, failed}])
+    end
+
+    test "[RM_10_12] cannot be of more rows than it has" do
+      %Import{id: id} = insert!([customer(1)])
+
+      assert SqlConstraints.error_code("UPDATE imports SET applied_rows = 2 WHERE id = $1", [id]) ==
+               :check_violation
+    end
+
+    test "[RM_10_12] lists an import's rows by line, all or those of a status" do
+      import = insert!([customer(1), customer(2), row(3)])
+      insert!([customer(1)])
+      [_first, second | _rest] = pending(10, [])
+      {:ok, _completed} = ImportStore.settle([{second, {:failed, "email_mismatch"}}])
+      {:ok, import} = ImportStore.fetch_import(@partner, import.public_id)
+
+      assert %{entries: [%Row{line: 1}, %Row{line: 2}], total: 3} =
+               ImportStore.list_rows(import, %{}, page(1, 2))
+
+      assert %{entries: [%Row{line: 3, record: :operation}], total: 3} =
+               ImportStore.list_rows(import, %{}, page(2, 2))
+
+      assert %{entries: [%Row{line: 2, reason: "email_mismatch"}], total: 1} =
+               ImportStore.list_rows(import, %{status: :failed}, page(1, 9))
+
+      assert %{entries: [], total: 0} =
+               ImportStore.list_rows(import, %{status: :applied}, page(1, 9))
+
+      assert %{entries: [%Row{line: 1}, %Row{line: 3}], total: 2} =
+               ImportStore.list_rows(import, %{status: :pending}, page(1, 9))
+    end
+
+    # The tables that the function reads, one per query.
+    defp sources_read(fun) do
+      test = self()
+      handler = make_ref()
+      event = Repo.config()[:telemetry_prefix] || [:loyalty_engine, :infrastructure, :repo]
+
+      :telemetry.attach(
+        handler,
+        event ++ [:query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == test, do: send(test, {handler, metadata.source})
+        end,
+        nil
+      )
+
+      fun.()
+      :telemetry.detach(handler)
+      received(handler)
+    end
+
+    defp received(handler) do
+      receive do
+        {^handler, source} -> [source | received(handler)]
+      after
+        0 -> []
+      end
+    end
   end
 end

@@ -18,6 +18,9 @@ defmodule LoyaltyEngine.Imports.Ports.ImportHistory do
   @callback fetch_import(Ecto.UUID.t(), Ecto.UUID.t()) ::
               {:ok, Import.t()} | {:error, :not_found}
 
-  @doc "A page of an import's rows that match the filter, by line, and their total."
+  @doc """
+  A page of an import's rows that match the filter, by line, and their total, as
+  of when the import was read.
+  """
   @callback list_rows(Import.t(), row_filter(), Page.t()) :: Page.result(Row.t())
 end

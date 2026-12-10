@@ -3197,7 +3197,7 @@ and so be two members with two wallets.
 ## D68. Import a partner's file with one Broadway pipeline over PostgreSQL
 
 **Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
-steps 10.9 and 10.11 amend its recovery.
+steps 10.9 and 10.11 amend its recovery, and step 10.12 its progress.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3268,6 +3268,11 @@ stopped.
   pipeline starts again when any of its processes dies, with a watchdog and a
   one for all supervisor, since Broadway starts again only some, and the rows
   in flight of the dead one would never end or would be applied twice.
+- **Progress.** Since step 10.12 an import keeps how many of its rows are
+  applied and how many failed, instead of counting them at each read, which was
+  up to 50,000 rows every time a client asked. The counters change in the
+  transaction that settles the rows, and only for those that were pending, so
+  they cannot drift from them.
 - **Who acts.** The import keeps the actor that uploaded it, a partner's user,
   an operator, or an API key, and its movements record that actor (D52). The
   audit log records the upload, not its rows.

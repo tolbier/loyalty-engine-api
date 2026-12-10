@@ -72,9 +72,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
   @spec settle([{Row.t(), Outcome.t()}]) :: {:ok, [Import.t()]}
   def settle(outcomes) do
     Repo.transact(fn ->
-      outcomes |> Enum.map(&values/1) |> settle_rows()
-      completed = outcomes |> Enum.map(fn {row, _} -> row.import_id end) |> complete_imports()
-      {:ok, put_progress(completed)}
+      settled = outcomes |> Enum.map(&values/1) |> settle_rows()
+      {:ok, settled |> count_settled() |> Enum.flat_map(&complete/1)}
     end)
   end
 
@@ -88,44 +87,54 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
   defp values(id, status, reason, transaction_id),
     do: %{id: id, status: status, reason: reason, transaction_id: transaction_id}
 
+  # Returns the import and the status of each row that was pending.
   defp settle_rows(values) do
     types = %{id: :integer, status: :string, reason: :string, transaction_id: Ecto.UUID}
 
-    Repo.update_all(
-      from(r in Row,
-        join: v in values(values, types),
-        on: v.id == r.id,
-        where: r.status == :pending,
-        update: [set: [status: v.status, reason: v.reason, transaction_id: v.transaction_id]]
-      ),
-      []
-    )
-  end
-
-  # The imports are locked first, so of two processes that settle the last
-  # rows of one, the second sees the rows of the first.
-  defp complete_imports(ids) do
-    Repo.all(
-      from i in Import, where: i.id in ^ids, order_by: i.id, select: i.id, lock: "FOR UPDATE"
-    )
-
-    {_count, completed} =
+    {_count, settled} =
       Repo.update_all(
-        from(i in Import,
-          as: :import,
-          where: i.id in ^ids and i.status == :processing and not exists(pending_rows()),
-          select: i
+        from(r in Row,
+          join: v in values(values, types),
+          on: v.id == r.id,
+          where: r.status == :pending,
+          update: [set: [status: v.status, reason: v.reason, transaction_id: v.transaction_id]],
+          select: {r.import_id, r.status}
         ),
-        set: [status: :completed, updated_at: DateTime.utc_now()]
+        []
       )
 
-    completed
+    settled
   end
 
-  defp pending_rows do
-    from r in Row,
-      where: r.import_id == parent_as(:import).id and r.status == :pending,
-      select: 1
+  # Adds the rows settled to their imports, which it returns. Each stays locked,
+  # so of two processes that settle the last rows of one, the second sees those
+  # of the first, and in order, so neither waits for the other for ever.
+  defp count_settled(settled) do
+    settled
+    |> Enum.group_by(fn {import_id, _status} -> import_id end, fn {_id, status} -> status end)
+    |> Enum.sort()
+    |> Enum.map(fn {import_id, statuses} -> add_rows(import_id, Enum.frequencies(statuses)) end)
+  end
+
+  defp add_rows(import_id, counts) do
+    {1, [import]} =
+      Repo.update_all(
+        from(i in Import, where: i.id == ^import_id, select: i),
+        inc: [
+          applied_rows: Map.get(counts, :applied, 0),
+          failed_rows: Map.get(counts, :failed, 0)
+        ]
+      )
+
+    import
+  end
+
+  # The import, if it is completed.
+  defp complete(import) do
+    case Import.count_rows(import, :pending) do
+      0 -> [import |> Ecto.Changeset.change(status: :completed) |> Repo.update!()]
+      _pending -> []
+    end
   end
 
   @impl true
@@ -133,62 +142,37 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
   def list_imports(partner_id, page) do
     query = from i in Import, where: i.partner_id == ^partner_id
 
-    %{entries: imports} = result = paginate(query, [desc: :id], page)
-    %{result | entries: put_progress(imports)}
+    %{entries: list_page(query, [desc: :id], page), total: Repo.aggregate(query, :count)}
   end
 
   @impl true
   @spec fetch_import(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Import.t()} | {:error, :not_found}
   def fetch_import(partner_id, public_id) do
     case Repo.get_by(Import, partner_id: partner_id, public_id: public_id) do
-      nil ->
-        {:error, :not_found}
-
-      import ->
-        [import] = put_progress([import])
-        {:ok, import}
+      nil -> {:error, :not_found}
+      import -> {:ok, import}
     end
   end
 
   @impl true
   @spec list_rows(Import.t(), ImportHistory.row_filter(), Page.t()) :: Page.result(Row.t())
-  def list_rows(%Import{id: id}, filter, page) do
-    from(r in Row, where: r.import_id == ^id)
-    |> filter_rows(filter)
-    |> paginate([asc: :line], page)
+  def list_rows(%Import{id: id} = import, filter, page) do
+    query = from(r in Row, where: r.import_id == ^id)
+
+    %{
+      entries: query |> filter_rows(filter) |> list_page([asc: :line], page),
+      total: count_rows(import, filter)
+    }
   end
 
   defp filter_rows(query, %{status: status}), do: where(query, [r], r.status == ^status)
   defp filter_rows(query, _filter), do: query
 
-  defp paginate(query, order, page) do
-    entries =
-      Repo.all(from q in query, order_by: ^order, limit: ^page.size, offset: ^Page.offset(page))
+  # The import keeps the counts, so a page counts none of the rows.
+  defp count_rows(import, %{status: status}), do: Import.count_rows(import, status)
+  defp count_rows(import, _filter), do: import.total_rows
 
-    %{entries: entries, total: Repo.aggregate(query, :count)}
-  end
-
-  # The rows are counted after the imports are read, so a completed import
-  # has all of its rows counted.
-  defp put_progress([]), do: []
-
-  defp put_progress(imports) do
-    ids = Enum.map(imports, & &1.id)
-
-    counts =
-      from(r in Row,
-        where: r.import_id in ^ids,
-        group_by: r.import_id,
-        select:
-          {r.import_id,
-           %{
-             applied_rows: filter(count(), r.status == :applied),
-             failed_rows: filter(count(), r.status == :failed)
-           }}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    Enum.map(imports, &struct!(&1, Map.fetch!(counts, &1.id)))
+  defp list_page(query, order, page) do
+    Repo.all(from q in query, order_by: ^order, limit: ^page.size, offset: ^Page.offset(page))
   end
 end
