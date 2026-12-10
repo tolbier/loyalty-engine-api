@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Infrastructure.Page
+  alias LoyaltyEngine.QueryLog
   alias LoyaltyEngine.SqlConstraints
 
   @partner "00000000-0000-4000-8000-000000000001"
@@ -239,7 +240,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       {:ok, _completed} = ImportStore.settle([{row, :applied}])
 
       sources =
-        sources_read(fn ->
+        QueryLog.sources(fn ->
           ImportStore.fetch_import(@partner, import.public_id)
           ImportStore.list_imports(@partner, page(1, 9))
         end)
@@ -247,7 +248,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert Enum.uniq(sources) == ["imports"]
 
       # A page of rows reads only its own.
-      sources = sources_read(fn -> ImportStore.list_rows(import, %{}, page(1, 1)) end)
+      sources = QueryLog.sources(fn -> ImportStore.list_rows(import, %{}, page(1, 1)) end)
       assert sources == ["import_rows"]
     end
 
@@ -308,34 +309,6 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
 
       assert %{entries: [%Row{line: 1}, %Row{line: 3}], total: 2} =
                ImportStore.list_rows(import, %{status: :pending}, page(1, 9))
-    end
-
-    # The tables that the function reads, one per query.
-    defp sources_read(fun) do
-      test = self()
-      handler = make_ref()
-      event = Repo.config()[:telemetry_prefix] || [:loyalty_engine, :infrastructure, :repo]
-
-      :telemetry.attach(
-        handler,
-        event ++ [:query],
-        fn _event, _measurements, metadata, _config ->
-          if self() == test, do: send(test, {handler, metadata.source})
-        end,
-        nil
-      )
-
-      fun.()
-      :telemetry.detach(handler)
-      received(handler)
-    end
-
-    defp received(handler) do
-      receive do
-        {^handler, source} -> [source | received(handler)]
-      after
-        0 -> []
-      end
     end
   end
 end

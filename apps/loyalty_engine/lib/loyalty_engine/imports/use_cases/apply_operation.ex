@@ -23,14 +23,15 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyOperation do
   @spec call(Row.t()) :: Outcome.t()
   def call(%Row{record: :operation, import: %Import{partner_id: partner_id}} = row) do
     case Members.fetch_member_by_reference(partner_id, row.customer_reference) do
-      {:ok, enrolment} -> row |> move(wallet_id(partner_id, enrolment.member)) |> outcome()
+      {:ok, enrolment} -> row |> move(wallet_id(enrolment.member)) |> outcome()
       {:error, :not_found} -> {:failed, "unknown_customer"}
     end
   end
 
-  defp wallet_id(partner_id, %{public_id: member_id}) do
-    %{^member_id => [wallet]} = Ledger.list_wallets_by_members(partner_id, [member_id])
-    wallet.public_id
+  # Every member has a wallet, opened with them.
+  defp wallet_id(%{public_id: member_id}) do
+    {:ok, wallet_id} = Ledger.fetch_wallet_id(member_id)
+    wallet_id
   end
 
   defp move(%Row{import: import, data: data}, wallet_id) do

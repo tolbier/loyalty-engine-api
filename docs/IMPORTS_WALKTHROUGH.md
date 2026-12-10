@@ -461,8 +461,8 @@ sequenceDiagram
     Note over R: failed, unknown_customer
   else it has
     M-->>R: Ada
-    R->>L: list_wallets_by_members(Acme, Ada)
-    L-->>R: Ada's wallet
+    R->>L: fetch_wallet_id(Ada)
+    L-->>R: the id of Ada's wallet
     R->>L: earn_points(Acme, 100 ACME, actor, notify: false)
     L->>DB: BEGIN
     L->>DB: INSERT the transaction, unless its key has one

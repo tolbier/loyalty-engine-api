@@ -37,6 +37,15 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore do
   end
 
   @impl true
+  @spec fetch_id(Wallet.member_id()) :: {:ok, Ecto.UUID.t()} | {:error, :not_found}
+  def fetch_id(member_id) do
+    case Repo.one(from w in Wallet, where: w.member_id == ^member_id, select: w.public_id) do
+      nil -> {:error, :not_found}
+      public_id -> {:ok, public_id}
+    end
+  end
+
+  @impl true
   @spec list_wallets_by_member(Ecto.UUID.t(), Wallet.member_id(), Page.t()) ::
           Page.result(Wallet.t())
   def list_wallets_by_member(partner_id, member_id, page) do
