@@ -7,8 +7,7 @@ defmodule LoyaltyEngine.Identity.UseCases.VerifyEmail do
   """
 
   alias LoyaltyEngine.Identity.Ports.EmailVerifier
-  alias LoyaltyEngine.Identity.Ports.MemberLookup
-  alias LoyaltyEngine.Identity.Ports.SessionStarter
+  alias LoyaltyEngine.Identity.UseCases.LinkMember
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
@@ -24,7 +23,7 @@ defmodule LoyaltyEngine.Identity.UseCases.VerifyEmail do
     Repo.transact(fn ->
       with {:ok, user, email} <-
              email_verifier().redeem_email_verification(UserToken.hash(token), valid_since) do
-        {:ok, link_member(user, email)}
+        {:ok, LinkMember.call(user, email)}
       end
     end)
     |> case do
@@ -35,19 +34,6 @@ defmodule LoyaltyEngine.Identity.UseCases.VerifyEmail do
 
   def call(_token), do: {:error, :invalid_link}
 
-  defp link_member(user, email) do
-    case member_lookup().fetch_member_by_email(email) do
-      {:ok, member} -> session_starter().link_member(user, member.id)
-      {:error, :not_found} -> user
-    end
-  end
-
   @spec email_verifier() :: EmailVerifier.t()
   defp email_verifier, do: Config.fetch!(LoyaltyEngine.Identity, :email_verifier)
-
-  @spec member_lookup() :: MemberLookup.t()
-  defp member_lookup, do: Config.fetch!(LoyaltyEngine.Identity, :member_lookup)
-
-  @spec session_starter() :: SessionStarter.t()
-  defp session_starter, do: Config.fetch!(LoyaltyEngine.Identity, :session_starter)
 end

@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Identity.MemberLink do
   @moduledoc """
   A user's link to a member of the `Members` context, by the member's public
-  id (D67). A user may be several members; a member is at most one user.
+  id (D67). A user may be several members; a member may be linked to
+  several users.
   """
 
   use Ecto.Schema

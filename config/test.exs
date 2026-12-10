@@ -61,6 +61,7 @@ config :loyalty_engine, LoyaltyEngine.Audit,
 
 config :loyalty_engine, LoyaltyEngine.Identity,
   member_lookup: LoyaltyEngine.Identity.MemberLookupMock,
+  member_linker: LoyaltyEngine.Identity.MemberLinkerMock,
   user_registrar: LoyaltyEngine.Identity.UserRegistrarMock,
   user_directory: LoyaltyEngine.Identity.UserDirectoryMock,
   demo_link_manager: LoyaltyEngine.Identity.DemoLinkManagerMock,

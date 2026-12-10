@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.IdentityTest do
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Identity.MemberLinkerMock
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
   alias LoyaltyEngine.SqlConstraints
@@ -458,5 +459,16 @@ defmodule LoyaltyEngine.IdentityTest do
     assert ExUnit.CaptureLog.capture_log(fn ->
              assert Identity.add_email(user, "ada@work.example") == :ok
            end) =~ "email verification"
+  end
+
+  test "[RM_9_5] a repeat sign-in neither inserts nor reloads the member link" do
+    member_id = SqlConstraints.insert_member!("ada@example.com")
+    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert Identity.member_ids(user) == [member_id]
+
+    stub(MemberLinkerMock, :link_member, fn _user, _member_id -> flunk("linked again") end)
+
+    assert {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert Identity.member_ids(again) == [member_id]
   end
 end

@@ -4,8 +4,9 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   sign-in links, invitations (D51), sessions, personal tokens (D42), demo
   links (D65), and email verifications (D67). It implements the
   `SignInLinkIssuer`, `InvitationIssuer`, `SessionStarter`, `TokenVerifier`,
-  `PersonalTokenManager`, `DemoLinkManager`, and `EmailVerifier` ports, and stores the users' links to members (D67).
-  Every user it returns has their links loaded. Every token is stored by
+  `PersonalTokenManager`, `DemoLinkManager`, and `EmailVerifier` ports, and
+  `MemberLinker`, storing the users' links to members (D67). Every user it
+  returns has their links loaded. Every token is stored by
   the hash of its secret. Redeeming a link or an invitation deletes it with
   one `DELETE ... RETURNING`, so two requests cannot both use it. A user
   lists and deletes only their own personal tokens. Emails are compared
@@ -15,6 +16,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @behaviour LoyaltyEngine.Identity.Ports.DemoLinkManager
   @behaviour LoyaltyEngine.Identity.Ports.EmailVerifier
   @behaviour LoyaltyEngine.Identity.Ports.InvitationIssuer
+  @behaviour LoyaltyEngine.Identity.Ports.MemberLinker
   @behaviour LoyaltyEngine.Identity.Ports.PersonalTokenManager
   @behaviour LoyaltyEngine.Identity.Ports.SessionStarter
   @behaviour LoyaltyEngine.Identity.Ports.SignInLinkIssuer

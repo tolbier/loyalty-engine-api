@@ -425,7 +425,7 @@ and its operators read what the demo receiver took, and no read writes.
 - [x] **9.4** Let a member add another email, `POST /me/emails`, and verify
   it, `POST /email-verifications`, to link the member enrolled with it
   (D67).
-- [ ] **9.5** Link a member through one Identity function and its own port,
+- [x] **9.5** Link a member through one Identity function and its own port,
   shared by `SignIn` and `VerifyEmail`, so verifying no longer depends on
   `SessionStarter` and a repeat sign-in neither inserts nor reloads a link.
 - [ ] **9.6** Let `Ledger.list_member_transactions` return each movement's
