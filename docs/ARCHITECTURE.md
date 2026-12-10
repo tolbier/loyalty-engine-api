@@ -530,7 +530,7 @@ Since step 7.10 operators see every partner and member at
 `/api/v1/operator/*` (D49), since step 7.13 they onboard a partner with
 `POST /api/v1/operator/partners` (D51), and since step 7.18 they summarize
 the platform with `GET /api/v1/operator/summary` (D53). The `operator`
-pipeline runs `Auth`, without API keys, then `RequireOperator`, which answers
+pipeline runs `Auth`, without API keys, then `RequireRole`, which answers
 `403` `operator_required` to a user who is not an operator; an API key answers
 `403` `api_key_not_allowed` and missing credentials `401`. Each controller composes
 the facades, which read through ports of their own, separate from the
@@ -549,7 +549,7 @@ partner-scoped ones.
 ```mermaid
 sequenceDiagram
   participant C as Operator client
-  participant P as Auth and RequireOperator
+  participant P as Auth and RequireRole
   participant T as Operator.Members.Controller
   participant M as Members
   participant L as Ledger
@@ -621,8 +621,9 @@ sequenceDiagram
 
 Since step 9.2 a signed-in member reads their own balances and movements in
 every partner's program (D67), read only. The `member` pipeline runs `Auth`
-then `RequireMember`, which answers `403` `member_required` to a user without
-the member role. `MemberWallets.Controller` takes the user's members from
+then `RequireRole`, the plug it shares with the `operator` pipeline since step
+9.9, which answers `403` `member_required` to a user without the member role.
+`MemberWallets.Controller` takes the user's members from
 `Identity.member_ids/1`, so there is no id to guess, reads their wallets and
 transactions from `Ledger`, and the partners' names from `Partners`. Its
 resources name the partner, program, and currency, and nothing a partner keeps
@@ -650,7 +651,7 @@ wallets, and the ledger are never merged.
 ```mermaid
 sequenceDiagram
   participant C as Member client
-  participant P as Auth and RequireMember
+  participant P as Auth and RequireRole
   participant T as MemberWallets.Controller
   participant I as Identity
   participant L as Ledger
@@ -1257,8 +1258,9 @@ sequenceDiagram
 - **Cookie.** `le_session` is `HttpOnly`, `Secure`, `SameSite=Lax`, for the
   API's host, and lasts 60 days, like its session.
 - **Rate limit.** `Sessions.Throttle` counts requests for links in one-hour
-  windows of `RateLimit`, by client address and by email, and answers `429`
-  with `Retry-After`. On Fly.io the address comes from `Fly-Client-IP`.
+  windows of `RateLimit`, by client address and by email, and builds the `429`
+  with `Retry-After` that both routes answer. On Fly.io the address comes from
+  `Fly-Client-IP`.
 - **Email.** Swoosh sends a plain-text email through `Infrastructure.Mailer`,
   shared with the enrolment notices (D46), from "Loyalty Engine" at
   `MAIL_FROM`: to the local mailbox in development, at `/dev/mailbox`, which
