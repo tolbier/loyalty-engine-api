@@ -1,0 +1,23 @@
+defmodule LoyaltyEngine.Imports.Ports.RowQueue do
+  @moduledoc """
+  Outbound port of `Imports.Pipeline` (D68): the rows of every import as a
+  queue, whose pending ones are taken in order and then settled.
+  """
+
+  alias LoyaltyEngine.Imports.Outcome
+  alias LoyaltyEngine.Imports.Row
+
+  @typedoc "A module that implements this port."
+  @type t :: module()
+
+  @doc """
+  Returns the pending rows that can be applied, each with its import, oldest
+  first, up to a limit and leaving out those with the given ids, or
+  `{:error, :unavailable}` when they cannot be read now.
+  """
+  @callback list_pending(limit :: pos_integer(), except :: [pos_integer()]) ::
+              {:ok, [Row.t()]} | {:error, :unavailable}
+
+  @doc "Stores the outcomes of rows, together; a row already settled keeps its own."
+  @callback settle([{Row.t(), Outcome.t()}]) :: :ok
+end

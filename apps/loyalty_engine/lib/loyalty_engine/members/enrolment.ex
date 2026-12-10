@@ -69,17 +69,25 @@ defmodule LoyaltyEngine.Members.Enrolment do
     %__MODULE__{partner_id: partner_id}
     |> cast(attrs, @fields)
     |> update_change(:customer_reference, &String.trim/1)
-    |> update_change(:name, &String.trim/1)
     |> update_change(:email, &String.trim/1)
     |> validate_required(@fields)
     |> validate_length(:customer_reference, max: @max_length, count: :codepoints)
-    |> validate_length(:name, max: @max_length, count: :codepoints)
+    |> validate_name()
     |> validate_format(:email, @email_format)
-    |> validate_without_nul(@fields)
+    |> validate_without_nul([:customer_reference, :email])
     |> unique_constraint(:customer_reference,
       name: :enrolments_partner_id_customer_reference_index
     )
     |> unique_constraint(:member_id, name: :enrolments_partner_id_member_id_index)
+  end
+
+  @doc "Changes the name of an enrolment, with the same rules as when it was made."
+  @spec name_changeset(t(), term()) :: Ecto.Changeset.t()
+  def name_changeset(%__MODULE__{} = enrolment, name) do
+    enrolment
+    |> cast(%{name: name}, [:name])
+    |> validate_required([:name])
+    |> validate_name()
   end
 
   @doc "Returns the first error code of each invalid field of a changeset."
@@ -88,6 +96,13 @@ defmodule LoyaltyEngine.Members.Enrolment do
     errors
     |> Enum.reverse()
     |> Map.new(fn {field, {_message, opts}} -> {field, error_code(opts[:validation])} end)
+  end
+
+  defp validate_name(changeset) do
+    changeset
+    |> update_change(:name, &String.trim/1)
+    |> validate_length(:name, max: @max_length, count: :codepoints)
+    |> validate_without_nul([:name])
   end
 
   defp validate_without_nul(changeset, fields),

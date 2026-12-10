@@ -463,7 +463,7 @@ pace the database allows.
   operator managing the partner, or an API key: store its rows as pending and
   answer `202`. Reject the whole file when a line is not a valid record, a
   customer comes after an operation, or it exceeds 10 MB or 50,000 lines.
-- [ ] **10.3** Add the pipeline and apply the customers: enrol an unknown one
+- [x] **10.3** Add the pipeline and apply the customers: enrol an unknown one
   without sending a notice, and update only the name of a known one, failing
   the row with `email_mismatch` when its email differs. A failed row does not
   stop the others.

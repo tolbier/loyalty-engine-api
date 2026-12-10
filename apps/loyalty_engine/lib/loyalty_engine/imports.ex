@@ -2,10 +2,13 @@ defmodule LoyaltyEngine.Imports do
   @moduledoc """
   Public facade of the imports context (D68), which takes a partner's file of
   customers and operations on them. Accepting a file stores its rows as
-  pending.
+  pending, and `Imports.Pipeline` applies its customers through the `Members`
+  facade.
   """
 
-  use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Import]
+  use Boundary,
+    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Members],
+    exports: [Import, Pipeline]
 
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile

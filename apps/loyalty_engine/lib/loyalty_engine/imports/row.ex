@@ -28,8 +28,9 @@ defmodule LoyaltyEngine.Imports.Row do
     belongs_to :import, Import
     field :line, :integer
     field :record, Ecto.Enum, values: [:customer, :operation]
-    field :customer_reference, :string
-    field :data, :map
+    # Redacted, so a customer's data stays out of the logs of a crash.
+    field :customer_reference, :string, redact: true
+    field :data, :map, redact: true
     field :status, Ecto.Enum, values: [:pending, :applied, :failed], default: :pending
     field :reason, :string
   end

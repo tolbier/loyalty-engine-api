@@ -518,7 +518,10 @@ and stored since step 10.2. The uploaded file itself is not kept.
 | `customer_reference` | string | Trimmed, as an enrolment's |
 | `data` | JSON map | The record's other fields: a customer's `name` and `email`, or an operation's `operation_id`, `type`, `currency`, `amount`, and `external_reference` |
 | `status` | string | `pending`, `applied`, or `failed` |
-| `reason` | string, nullable | Why it failed |
+| `reason` | string, nullable | The code of why it failed |
+
+A partial index on the pending rows, since step 10.3, finds the next ones of
+every import in order. A row goes from `pending` to `applied` or `failed` once.
 
 ### Imports invariants
 

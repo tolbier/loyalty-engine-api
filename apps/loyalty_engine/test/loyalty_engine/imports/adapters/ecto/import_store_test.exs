@@ -60,4 +60,61 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
              [id]
            ) == :check_violation
   end
+
+  describe "the rows as a queue" do
+    defp customer(line) do
+      %{line: line, record: :customer, customer_reference: "C-#{line}", data: %{name: "Ada"}}
+    end
+
+    defp insert!(rows) do
+      {:ok, import} = ImportStore.insert_import(new_import(length(rows)), rows)
+      import
+    end
+
+    defp pending(limit, except) do
+      {:ok, rows} = ImportStore.list_pending(limit, except)
+      rows
+    end
+
+    test "[RM_10_3] lists the pending customers with their import, oldest first" do
+      insert!([customer(1), customer(2), customer(3), row(4)])
+
+      assert [
+               %Row{line: 1, data: %{"name" => "Ada"}, import: %Import{partner_id: @partner}},
+               %Row{line: 2} = second,
+               %Row{line: 3}
+             ] = pending(10, [])
+
+      assert [%Row{line: 1}, %Row{line: 3}] = pending(10, [second.id])
+      assert [%Row{line: 1}] = pending(1, [])
+    end
+
+    test "[RM_10_3] settles rows, which are no longer pending" do
+      import = insert!([customer(1), customer(2), customer(3)])
+      [first, second, third] = pending(10, [])
+
+      assert :ok = ImportStore.settle([{first, :applied}, {second, {:failed, "email_mismatch"}}])
+
+      assert [%Row{id: id}] = pending(10, [])
+      assert id == third.id
+
+      assert [{:applied, nil}, {:failed, "email_mismatch"}, {:pending, nil}] =
+               Repo.all(
+                 from r in Row,
+                   where: r.import_id == ^import.id,
+                   order_by: r.line,
+                   select: {r.status, r.reason}
+               )
+    end
+
+    test "[RM_10_3] keeps the outcome of a row already settled" do
+      insert!([customer(1)])
+      [row] = pending(1, [])
+
+      :ok = ImportStore.settle([{row, :applied}])
+      :ok = ImportStore.settle([{row, {:failed, "internal_error"}}])
+
+      assert %Row{status: :applied, reason: nil} = Repo.get!(Row, row.id)
+    end
+  end
 end
