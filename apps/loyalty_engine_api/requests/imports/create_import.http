@@ -42,6 +42,17 @@ Content-Type: application/jsonl
 ?? status == 422
 ?? js response.parsedBody.errors[0].code == customer_after_operation
 
+### Upload a line that is too long
+# Expected: 422 with code line_too_long: a line has at most 10,000 bytes.
+POST {{baseUrl}}/api/v1/imports
+Authorization: Bearer {{apiKey}}
+Content-Type: application/jsonl
+
+{"record":"customer","customerReference":"C-1","name":"{{"x".repeat(10000)}}"}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == line_too_long
+
 ### Upload a JSON:API document
 # Expected: 415: this route takes only JSON Lines.
 POST {{baseUrl}}/api/v1/imports

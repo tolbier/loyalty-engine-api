@@ -4297,7 +4297,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid, a customer comes after an operation, or it has over 10 MB or\n50,000 lines. An `operationId` identifies an operation among\nthe partner's, with 1 to 200 printable ASCII characters, so uploading it\nagain applies nothing twice.\n",
+        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid or has over 10,000 bytes, a customer comes after an operation,\nor it has over 10 MB or 50,000 lines. An `operationId` identifies an\noperation among the partner's, with 1 to 200 printable ASCII characters, so\nuploading it again applies nothing twice.\n",
         "operationId": "createImport",
         "parameters": [
           {

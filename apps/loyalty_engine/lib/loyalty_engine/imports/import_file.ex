@@ -17,7 +17,7 @@ defmodule LoyaltyEngine.Imports.ImportFile do
         }
 
   @typedoc "Why a line is invalid."
-  @type line_error :: ImportRecord.error() | :customer_after_operation
+  @type line_error :: ImportRecord.error() | :line_too_long | :customer_after_operation
 
   @typedoc "Why a file is rejected; an invalid line, with its number."
   @type error ::
@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.Imports.ImportFile do
 
   @max_bytes 10_000_000
   @max_lines 50_000
+  @max_line_bytes 10_000
   @spaces ~c" \t\r\v\f"
   @byte_order_mark "\uFEFF"
 
@@ -38,6 +39,10 @@ defmodule LoyaltyEngine.Imports.ImportFile do
   @doc "The number of lines of the longest file, without the blank ones."
   @spec max_lines() :: pos_integer()
   def max_lines, do: @max_lines
+
+  @doc "The size of the longest line, in bytes, without the spaces before its record."
+  @spec max_line_bytes() :: pos_integer()
+  def max_line_bytes, do: @max_line_bytes
 
   @doc "The rows of the file, in order, or why it is rejected."
   @spec parse(binary()) :: {:ok, [row()]} | {:error, error()}
@@ -74,7 +79,11 @@ defmodule LoyaltyEngine.Imports.ImportFile do
     end
   end
 
-  # The record of a line, after the rows read before it, last first.
+  # The record of a line, after the rows read before it, last first. A line too
+  # long is not decoded, since a JSON takes many times its size in memory.
+  defp next_record(line, _rows) when byte_size(line) > @max_line_bytes,
+    do: {:error, :line_too_long}
+
   defp next_record(line, rows) do
     case {ImportRecord.parse(line), rows} do
       {{:ok, %{record: :customer}}, [%{record: :operation} | _rows]} ->

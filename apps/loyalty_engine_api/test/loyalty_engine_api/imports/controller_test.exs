@@ -380,4 +380,24 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       end
     end
   end
+
+  test "[RM_10_15] answers 422 to a line that is too long, naming it", %{token: token} do
+    content = @file_content <> String.duplicate("x", Imports.max_line_bytes() + 1)
+
+    assert %{"code" => "line_too_long", "detail" => "line 3: it is over 10000 bytes"} =
+             token |> bearer() |> upload(content) |> error(422)
+  end
+
+  # An answer on the connection as it was before the body was read makes the
+  # server read it again, and so take the next request of a client for it.
+  test "[RM_10_15] a rejected file's body is read once", %{token: token} do
+    too_large = String.duplicate(" ", Imports.max_bytes() + 1)
+
+    for {content, status, left} <- [{"{", 422, ""}, {"", 422, ""}, {too_large, 413, " "}] do
+      conn = token |> bearer() |> upload(content)
+
+      assert conn.status == status
+      assert {:ok, ^left, _conn} = Plug.Conn.read_body(conn)
+    end
+  end
 end

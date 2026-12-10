@@ -256,8 +256,9 @@ sequenceDiagram
   C-->>P: 422 invalid_json, line 3
 ```
 
-`ImportFile` reads a line at a time, up to the first that is not valid, and the
-database does not take part. It leaves no trace: no import, no rows, and no
+`ImportFile` reads a line at a time, up to the first that is not valid, without
+decoding one of over 10,000 bytes, so no line takes much memory. The database
+does not take part. A rejected file leaves no trace: no import, no rows, and no
 audit entry. The partner fixes the file and uploads it again. [The
 architecture](ARCHITECTURE.md#imports) has the list of the codes.
 
