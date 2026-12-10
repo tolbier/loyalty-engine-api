@@ -72,7 +72,9 @@ flowchart TB
   DomainSup --> PubSub[Phoenix.PubSub]
   DomainSup --> Oban[Oban, queue webhooks]
   Oban --> Worker[DeliveryWorker jobs]
-  DomainSup --> Pipeline[Imports.Pipeline, Broadway]
+  DomainSup --> PipelineSup[Imports.PipelineSupervisor, one for all]
+  PipelineSup --> Pipeline[Imports.Pipeline, Broadway]
+  PipelineSup --> Watchdog[Pipeline.Watchdog]
   Pipeline --> Producer[1 Producer, GenStage]
   Pipeline --> Processors[4 processors]
   Pipeline --> Batcher[1 batcher and its batch processor]
@@ -134,22 +136,23 @@ exports its `User` and `UserToken` entities, `Ledger` its `Program`, `Wallet`,
 `Transaction`, `Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its
 `Endpoint`, `Event`, `Attempt`, and `Signature`, `Members` its `Member` and
 `Enrolment`, `Partners` its `Partner`, `Audit` its `Entry`, `Imports` its
-`Import`, `Pipeline`, and its `Ports.CompletionNotifier`, and `Infrastructure`
-exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`,
-and `EncryptedBinary`. The domain boundary checks the API application
-explicitly, so a domain reference to an API module is a `Boundary` violation.
-Violations are compiler warnings, which fail the build only with
-`--warnings-as-errors`. In that mode, a domain reference to the API also fails
-earlier, because Elixir cannot find the module from the domain application.
-`DataCase` is a top-level boundary without checks, compiled only for tests. Both
-test helpers enable the manual sandbox through it, so they do not name `Repo`.
-`ConnCase` also makes the audit log's doubles use its real store through
-`DataCase.stub_audit_log/0`, since every successful write of the API records an
-entry (D57), and the movements' notifier use the real webhooks adapters through
-`DataCase.stub_webhooks/0`, so every partner registered in a test gets its
-endpoint and every movement of the API notifies as in production (D62). The demo
-partner's endpoint comes from the migrations, as every existing partner's, so no
-test creates it; tests that change an endpoint register a partner of their own.
+`Import`, `PipelineSupervisor`, and its `Ports.CompletionNotifier`, and
+`Infrastructure` exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`,
+`PublicId`, `Transaction`, and `EncryptedBinary`. The domain boundary checks the
+API application explicitly, so a domain reference to an API module is a
+`Boundary` violation. Violations are compiler warnings, which fail the build
+only with `--warnings-as-errors`. In that mode, a domain reference to the API
+also fails earlier, because Elixir cannot find the module from the domain
+application. `DataCase` is a top-level boundary without checks, compiled only
+for tests. Both test helpers enable the manual sandbox through it, so they do
+not name `Repo`. `ConnCase` also makes the audit log's doubles use its real
+store through `DataCase.stub_audit_log/0`, since every successful write of the
+API records an entry (D57), and the movements' notifier use the real webhooks
+adapters through `DataCase.stub_webhooks/0`, so every partner registered in a
+test gets its endpoint and every movement of the API notifies as in production
+(D62). The demo partner's endpoint comes from the migrations, as every existing
+partner's, so no test creates it; tests that change an endpoint register a
+partner of their own.
 
 ### HTTP behavior
 
@@ -835,6 +838,8 @@ apps/loyalty_engine/lib/loyalty_engine/
     outcome.ex                # what applying a row resulted in
     pipeline.ex               # Broadway pipeline that applies the rows
     pipeline/producer.ex      # reads the pending rows on demand
+    pipeline/watchdog.ex      # stops when a stage of the pipeline dies
+    pipeline_supervisor.ex    # starts it all again when any of it dies
     use_cases/                # accept_file.ex, apply_row.ex,
                               # apply_customer.ex, apply_operation.ex,
                               # settle_rows.ex, review_imports.ex
@@ -1573,6 +1578,13 @@ flowchart LR
   reads them again, and applying them twice changes nothing. The same holds when
   the whole pipeline dies: step 10.7 kills it halfway through a file, and [the
   walkthrough](IMPORTS_WALKTHROUGH.md#see-it-recover) shows how to see it.
+- `PipelineSupervisor` starts the whole pipeline again when any of its
+  processes dies, since step 10.11. Broadway starts again some of them by
+  themselves, but the rows that a dead one had would stay in flight for the
+  producer, and never end, and a new producer would send again those that the
+  processors still have. `Pipeline.Watchdog` monitors every stage, and stops
+  when one dies; and Broadway's own `max_restarts` is 0, so when a processor
+  dies no other takes later rows of its customers.
 
 `ApplyCustomer` looks for the customer reference among the partner's
 enrolments with `Members.fetch_member_by_reference/2`. It enrols an unknown one
@@ -1881,7 +1893,7 @@ its operation declares for that status (D40).
 | Type | Current tests |
 | --- | --- |
 | `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, with the ledger reconciled and a rejected redemption still rejected, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

@@ -492,7 +492,7 @@ pace the database allows.
 - [x] **10.10** Bound the memory of reading a file: read it a line at a time,
   stopping at the first invalid line or over the limit, and before the
   transaction of the audit log opens.
-- [ ] **10.11** Recover the rows of a pipeline process that dies alone, whose
+- [x] **10.11** Recover the rows of a pipeline process that dies alone, whose
   producer goes on excluding them as in flight: start the whole pipeline again.
 - [ ] **10.12** Keep the progress of an import as two counters in `imports`,
   updated as its rows settle, instead of counting its rows at each read.

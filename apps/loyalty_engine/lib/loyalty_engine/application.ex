@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Application do
   # webhooks (D68).
   defp import_pipeline do
     if Config.fetch!(LoyaltyEngine.Imports, :start_pipeline),
-      do: [LoyaltyEngine.Imports.Pipeline],
+      do: [LoyaltyEngine.Imports.PipelineSupervisor],
       else: []
   end
 end
