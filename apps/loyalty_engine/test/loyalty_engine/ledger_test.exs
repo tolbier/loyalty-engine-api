@@ -10,10 +10,13 @@ defmodule LoyaltyEngine.LedgerTest do
 
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Ledger.Account
   alias LoyaltyEngine.Ledger.ActivitySummarizerMock
   alias LoyaltyEngine.Ledger.Discrepancy
+  alias LoyaltyEngine.Ledger.Entry
   alias LoyaltyEngine.Ledger.LedgerOverviewMock
   alias LoyaltyEngine.Ledger.LedgerReconcilerMock
+  alias LoyaltyEngine.Ledger.MemberMovement
   alias LoyaltyEngine.Ledger.Program
   alias LoyaltyEngine.Ledger.ProgramCreatorMock
   alias LoyaltyEngine.Ledger.ProgramDirectoryMock
@@ -227,5 +230,50 @@ defmodule LoyaltyEngine.LedgerTest do
     expect(ActivitySummarizerMock, :totals_by_program, fn ^partner -> totals end)
 
     assert Ledger.summarize_activity(partner) == %{programs: totals}
+  end
+
+  test "[RM_9_6] lists the members' movements with their own signed amount and program" do
+    [first, second, _other] = ids = for _member <- 1..3, do: Ecto.UUID.generate()
+    program = %Program{name: "Acme Points", currency: "ACME"}
+
+    member_entries =
+      for {id, amount} <- Enum.zip(ids, [-20, 5, 99]),
+          do: %Entry{
+            amount: amount,
+            account: %Account{program: program, wallet: %Wallet{member_id: id}}
+          }
+
+    system_entry = %Entry{amount: -84, account: %Account{program: program, wallet: nil}}
+
+    transaction = %Transaction{
+      public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
+      type: :reversal,
+      reason: "refund",
+      inserted_at: ~U[2026-12-10 10:00:00.000000Z],
+      entries: [system_entry | Enum.reverse(member_entries)]
+    }
+
+    page = %Page{number: 1, size: 20}
+
+    expect(TransactionHistoryMock, :list_member_transactions, fn [^first, ^second], ^page ->
+      {:ok, %{entries: [transaction], total: 1}}
+    end)
+
+    assert Ledger.list_member_transactions([first, second], %{}) ==
+             {:ok,
+              %{
+                entries: [
+                  %MemberMovement{
+                    public_id: transaction.public_id,
+                    type: :reversal,
+                    amount: -15,
+                    program: program,
+                    reason: "refund",
+                    inserted_at: transaction.inserted_at
+                  }
+                ],
+                total: 1,
+                page: page
+              }}
   end
 end

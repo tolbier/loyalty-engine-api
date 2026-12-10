@@ -8,6 +8,7 @@ defmodule LoyaltyEngineApi.MemberWallets.JSON do
 
   use LoyaltyEngineApi, :verified_routes
 
+  alias LoyaltyEngine.Ledger
   alias LoyaltyEngineApi.JsonApi.Pagination
 
   @typedoc "The public ids of partners mapped to their names."
@@ -24,17 +25,12 @@ defmodule LoyaltyEngineApi.MemberWallets.JSON do
 
   @doc """
   A document with a page of the member's movements, its pagination links,
-  and the total. The amount of each is the sum of its entries in the
-  accounts of the given members.
+  and the total.
   """
-  @spec movements(
-          %{entries: [map()], total: non_neg_integer(), page: Pagination.page()},
-          [String.t()],
-          partner_names()
-        ) :: map()
-  def movements(%{entries: transactions, total: total, page: page}, member_ids, partner_names) do
+  @spec movements(Ledger.member_transaction_listing(), partner_names()) :: map()
+  def movements(%{entries: movements, total: total, page: page}, partner_names) do
     %{
-      data: Enum.map(transactions, &movement(&1, member_ids, partner_names)),
+      data: Enum.map(movements, &movement(&1, partner_names)),
       links: Pagination.links(~p"/api/v1/me/transactions", page, total),
       meta: Pagination.meta(total)
     }
@@ -48,25 +44,18 @@ defmodule LoyaltyEngineApi.MemberWallets.JSON do
     }
   end
 
-  defp movement(transaction, member_ids, partner_names) do
-    own =
-      for %{account: %{wallet: %{member_id: member_id}}} = entry <- transaction.entries,
-          member_id in member_ids,
-          do: entry
-
+  defp movement(movement, partner_names) do
     attributes =
-      own
-      |> hd()
-      |> then(& &1.account.program)
+      movement.program
       |> program(partner_names)
       |> Map.merge(%{
-        kind: transaction.type,
-        amount: own |> Enum.map(& &1.amount) |> Enum.sum(),
-        reason: transaction.reason,
-        insertedAt: transaction.inserted_at
+        kind: movement.type,
+        amount: movement.amount,
+        reason: movement.reason,
+        insertedAt: movement.inserted_at
       })
 
-    %{type: "memberMovements", id: transaction.public_id, attributes: attributes}
+    %{type: "memberMovements", id: movement.public_id, attributes: attributes}
   end
 
   defp program(program, partner_names) do
