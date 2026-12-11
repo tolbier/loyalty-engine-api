@@ -97,7 +97,7 @@ classDiagram
       text email nullable
       timestamp inserted_at
     }
-    class MemberLink:::identity {
+    class UserMember:::identity {
       bigint id PK
       bigint user_id FK
       uuid member_id FK
@@ -250,7 +250,7 @@ classDiagram
 
   Member "1" --> "0..*" Enrolment : enrolled as
   User "1" --> "0..*" UserToken : signs in with
-  User "1" --> "0..*" MemberLink : linked by
+  User "1" --> "0..*" UserMember : linked by
   User "0..1" --> "0..*" ApiKey : creates
   User "0..1" --> "0..*" ApiKey : revokes
   Program "1" --> "0..*" Account : has
@@ -269,7 +269,7 @@ classDiagram
   Partner "1" ..> "0..*" Import : uploads
   Partner "1" ..> "0..1" Endpoint : notified at
   Partner "1" ..> "0..*" Event : notified of
-  Member "1" ..> "0..*" MemberLink : linked by
+  Member "1" ..> "0..*" UserMember : linked by
   Member "1" ..> "1" Wallet : owns
   User "0..1" ..> "0..*" Transaction : records
   ApiKey "0..1" ..> "0..*" Transaction : records
@@ -668,7 +668,7 @@ erDiagram
 | `last_signed_in_at` | timestamp | Optional; set when a session starts, so an operator is `invited` until then (D64) |
 | `inserted_at`, `updated_at` | timestamp | Microseconds, UTC |
 
-### Member link
+### User member
 
 Since step 9.3, in `user_members`, a user's link to a member of the `Members`
 context, which gives the `member` role (D67). Signing in links the member of

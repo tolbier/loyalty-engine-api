@@ -1,4 +1,4 @@
-defmodule LoyaltyEngine.Identity.MemberLink do
+defmodule LoyaltyEngine.Identity.UserMember do
   @moduledoc """
   A user's link to a member of the `Members` context, by the member's public
   id (D67). A user may be several members; a member may be linked to

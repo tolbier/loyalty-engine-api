@@ -24,8 +24,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
 
   import Ecto.Query, only: [from: 2]
 
-  alias LoyaltyEngine.Identity.MemberLink
   alias LoyaltyEngine.Identity.User
+  alias LoyaltyEngine.Identity.UserMember
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Repo
 
@@ -83,12 +83,12 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   @impl true
   @spec link_member(User.t(), Ecto.UUID.t()) :: User.t()
   def link_member(%User{id: user_id} = user, member_id) do
-    Repo.insert!(%MemberLink{user_id: user_id, member_id: member_id},
+    Repo.insert!(%UserMember{user_id: user_id, member_id: member_id},
       on_conflict: :nothing,
       conflict_target: [:user_id, :member_id]
     )
 
-    Repo.preload(user, [member_links: by_link()], force: true)
+    Repo.preload(user, [user_members: by_link()], force: true)
   end
 
   @impl true
@@ -211,7 +211,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   defp owned(%User{id: user_id}),
     do: from(t in UserToken, where: t.user_id == ^user_id and t.context == :personal)
 
-  defp with_links(user), do: Repo.preload(user, member_links: by_link())
+  defp with_links(user), do: Repo.preload(user, user_members: by_link())
 
-  defp by_link, do: from(link in MemberLink, order_by: link.id)
+  defp by_link, do: from(link in UserMember, order_by: link.id)
 end

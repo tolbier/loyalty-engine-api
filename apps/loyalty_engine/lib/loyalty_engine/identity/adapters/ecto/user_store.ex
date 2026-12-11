@@ -12,8 +12,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
 
   import Ecto.Query, only: [from: 2]
 
-  alias LoyaltyEngine.Identity.MemberLink
   alias LoyaltyEngine.Identity.User
+  alias LoyaltyEngine.Identity.UserMember
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Repo
 
@@ -22,7 +22,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
           {:ok, User.t()} | {:error, :email_taken | :partner_not_found}
   def register(changeset) do
     case Repo.insert(changeset) do
-      {:ok, user} -> {:ok, %{user | member_links: []}}
+      {:ok, user} -> {:ok, %{user | user_members: []}}
       {:error, %Ecto.Changeset{errors: [email: _unique]}} -> {:error, :email_taken}
       {:error, %Ecto.Changeset{errors: [partner_id: _foreign]}} -> {:error, :partner_not_found}
     end
@@ -35,7 +35,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
       from user in User,
         where: user.partner_id == ^partner_id,
         order_by: [asc: user.inserted_at, asc: user.id],
-        preload: [member_links: ^by_link()]
+        preload: [user_members: ^by_link()]
     )
   end
 
@@ -46,7 +46,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
       from user in User,
         where: user.operator,
         order_by: [asc: user.inserted_at, asc: user.id],
-        preload: [member_links: ^by_link()]
+        preload: [user_members: ^by_link()]
     )
   end
 
@@ -73,7 +73,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
         where: user.public_id in ^public_ids and user.operator,
         order_by: user.id,
         lock: "FOR UPDATE",
-        preload: [member_links: ^by_link()]
+        preload: [user_members: ^by_link()]
     )
   end
 
@@ -91,7 +91,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStore do
     with_links(user)
   end
 
-  defp with_links(user), do: Repo.preload(user, member_links: by_link())
+  defp with_links(user), do: Repo.preload(user, user_members: by_link())
 
-  defp by_link, do: from(link in MemberLink, order_by: link.id)
+  defp by_link, do: from(link in UserMember, order_by: link.id)
 end
