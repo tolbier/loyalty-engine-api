@@ -1,13 +1,12 @@
 defmodule LoyaltyEngineApi.Members.JSON do
   @moduledoc """
   Renders a partner's enrolments as JSON:API `members` resources (D17, D46).
-  The resource `id` is the member's public id, and its attributes are what
-  the partner gave: the customer reference, name, and email. Internal ids are
-  never rendered. The `wallets`
-  relationship has the identifiers of the member's wallets and a `related` link
-  to their collection, and the wallets themselves, with their
-  `/api/wallets/:id` link and their accounts, are in the top-level `included`
-  array.
+  The resource `id` is the member's public id, and its attributes are the
+  customer reference and name the partner gave and the member's email.
+  Internal ids are never rendered. The `wallets` relationship has the
+  identifiers of the member's wallets and a `related` link to their collection,
+  and the wallets themselves, with their `/api/wallets/:id` link and their
+  accounts, are in the top-level `included` array.
   """
 
   use LoyaltyEngineApi, :verified_routes
@@ -17,10 +16,13 @@ defmodule LoyaltyEngineApi.Members.JSON do
 
   @typedoc "The enrolment fields that are rendered; other fields are ignored."
   @type member :: %{
-          :member => %{:public_id => String.t(), optional(atom()) => term()},
+          :member => %{
+            :public_id => String.t(),
+            :email => String.t(),
+            optional(atom()) => term()
+          },
           :customer_reference => String.t(),
           :name => String.t(),
-          :email => String.t(),
           optional(atom()) => term()
         }
 
@@ -78,7 +80,7 @@ defmodule LoyaltyEngineApi.Members.JSON do
       attributes: %{
         customerReference: member.customer_reference,
         name: member.name,
-        email: member.email
+        email: member.member.email
       },
       relationships: %{
         wallets: %{

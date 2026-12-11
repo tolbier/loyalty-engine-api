@@ -517,7 +517,7 @@ an operation twice, and a crash changes no outcome.
 A general review of the application, its data model, and its use cases. It grows
 with a step for each improvement that the review finds.
 
-- [ ] **11.1** Remove the email of an enrolment, which repeats its member's, and
+- [x] **11.1** Remove the email of an enrolment, which repeats its member's, and
   read the member's instead. Amend D46.
 
 Acceptance: every improvement that the review accepted is delivered, and the

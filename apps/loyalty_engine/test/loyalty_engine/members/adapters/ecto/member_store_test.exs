@@ -131,8 +131,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     end
 
     @insert_enrolment "INSERT INTO enrolments " <>
-                        "(partner_id, member_id, customer_reference, name, email, inserted_at, updated_at) " <>
-                        "VALUES ($1, $2, $3, $4, 'ada@example.com', now(), now())"
+                        "(partner_id, member_id, customer_reference, name, inserted_at, updated_at) " <>
+                        "VALUES ($1, $2, $3, $4, now(), now())"
 
     defp insert_enrolment(partner_id, member_id, reference, name),
       do: error_code(@insert_enrolment, [Ecto.UUID.dump!(partner_id), member_id, reference, name])

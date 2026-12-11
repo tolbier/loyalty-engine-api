@@ -1,15 +1,16 @@
 defmodule LoyaltyEngine.Members.Enrolment do
   @moduledoc """
   A partner's customer: the link between a partner and a global member, with
-  the customer reference, name, and email the partner gave (D46). It is the
-  context's entity and its Ecto schema.
+  the customer reference and name the partner gave (D46). It is the context's
+  entity and its Ecto schema.
 
   A partner sees its members only through their enrolments. The customer
   reference is unique per partner, and a partner enrols a member at most once.
   The enrolment rules live in `enrolment_changeset/2`: values are trimmed, a
   customer reference and a name are required and have at most 100 code points,
   as the `enrolments_*_length` constraints count them, and an email is
-  required and has a basic `local@domain.tld` format.
+  required and has a basic `local@domain.tld` format. The email only finds or
+  creates the member, which keeps it: `email` is virtual, for the input.
   """
 
   use Ecto.Schema
@@ -25,7 +26,6 @@ defmodule LoyaltyEngine.Members.Enrolment do
           member: Member.t() | Ecto.Association.NotLoaded.t() | nil,
           customer_reference: String.t() | nil,
           name: String.t() | nil,
-          email: String.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -52,7 +52,7 @@ defmodule LoyaltyEngine.Members.Enrolment do
     belongs_to :member, Member
     field :customer_reference, :string
     field :name, :string
-    field :email, :string
+    field :email, :string, virtual: true
 
     timestamps()
   end

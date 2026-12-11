@@ -130,7 +130,6 @@ erDiagram
     bigint member_id FK
     text customer_reference "unique per partner"
     text name
-    text email
   }
 ```
 

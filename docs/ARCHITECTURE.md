@@ -385,8 +385,8 @@ flowchart LR
 | `{:error, :wallet_exists}` or `{:error, :partner_not_found}`, which a new member and the scope cannot cause | `500` `internal_server_error` |
 
 - A `members` resource is a partner's enrolment of a member (D46): its `id` is
-  the member's public id, and `customerReference`, `name`, and `email` are
-  what the partner gave. It has a `wallets` relationship with
+  the member's public id, and `customerReference` and `name` are what the
+  partner gave, and `email` is the member's. It has a `wallets` relationship with
   the identifiers of the member's wallets in `data` and a `related` link to
   `/api/v1/members/:id/wallets`, and `links.self`. Member documents include those
   wallets in the top-level `included` array, each with its `links.self`

@@ -471,6 +471,20 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
+  test "[RM_11_1] shows the member's email to a partner that enrolled it in another case", %{
+    conn: conn
+  } do
+    %{member_id: member_id} =
+      enrol_member!(%{name: "A. Lovelace", email: "ada@example.com"}, insert_partner!("Acme"))
+
+    created = post_member(conn, %{"name" => "Ada", "email" => "ADA@example.com"})
+
+    for conn <- [created, get(conn, ~p"/api/v1/members/#{member_id}")] do
+      assert %{"id" => ^member_id, "attributes" => %{"email" => "ada@example.com"}} =
+               Jason.decode!(conn.resp_body)["data"]
+    end
+  end
+
   # Every member gets a customer reference unless the test gives one.
   defp post_member(conn, attributes) do
     attributes = Map.put_new(attributes, "customerReference", "C-#{attributes["email"]}")

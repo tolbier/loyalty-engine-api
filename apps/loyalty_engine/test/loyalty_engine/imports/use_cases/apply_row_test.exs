@@ -48,7 +48,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
   defp enrolments do
     {:ok, %{entries: entries}} = Members.list_members(Partners.demo_partner_id(), %{})
-    Enum.map(entries, &{&1.customer_reference, &1.name, &1.email})
+    Enum.map(entries, &{&1.customer_reference, &1.name, &1.member.email})
   end
 
   test "[RM_10_3] enrols an unknown customer with their wallet, once" do

@@ -33,8 +33,7 @@ defmodule LoyaltyEngine.MembersTest do
     partner_id: @partner_id,
     member: @member,
     customer_reference: "C-1",
-    name: "Ada Lovelace",
-    email: "ada@example.com"
+    name: "Ada Lovelace"
   }
   @attrs %{customer_reference: " C-1 ", name: " Ada Lovelace ", email: "ada@example.com"}
 

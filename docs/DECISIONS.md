@@ -2004,11 +2004,11 @@ session can live in an `HttpOnly` cookie.
   signs in. The partner's member registration of section 5 becomes this
   enrolment (step 7.7).
 - **Visibility.** A partner sees only what it gave in its enrolments, the
-  customer reference and the email, and the accounts of its programs. It
-  never sees a member's global email, other partners' enrolments, or accounts
-  in their programs. Operators see the global identity. Members see their own
-  data from section 9, which decides how they link enrolments made with
-  another email.
+  customer reference and the email, and the accounts of its programs. It never
+  sees a member's global email (which step 11.1 amends in D46), other partners'
+  enrolments, or accounts in their programs. Operators see the global identity.
+  Members see their own data from section 9, which decides how they link
+  enrolments made with another email.
 - **Versioning.** Resource endpoints move under `/api/v1` (step 7.3). The
   health check stays at `/api/health`, where Fly.io probes it, and
   `/api/openapi` and `/api/docs` stay unversioned and describe the current
@@ -2196,7 +2196,7 @@ of partners competing for codes.
 
 ## D46. Enrol a partner's customers as links to global members
 
-**Status.** Accepted in step 7.7.
+**Status.** Accepted in step 7.7; amended in step 11.1.
 
 **Context.** D42 decided that a member is global, that a partner enrols its
 customers with its own reference and an email, and that a partner sees only
@@ -2208,9 +2208,9 @@ and members have no verified email until members sign in (section 9).
 
 - **Enrolments.** The `Members` context owns an `enrolments` table: the
   partner's public id, the member, the customer reference, unique per
-  partner, and the name and email the partner gave. A partner enrols a member
-  once. The member keeps only its email, and its name moves to the
-  enrolments, so each partner gives its own.
+  partner, and the name the partner gave. A partner enrols a member once. The
+  member keeps only its email, and its name moves to the enrolments, so each
+  partner gives its own.
 - **Link by email.** An enrolment links the member whose email matches,
   without regard to case, or creates one with its wallet, in the same
   transaction. Section 9 adds verification when members sign in; until then
@@ -2218,9 +2218,10 @@ and members have no verified email until members sign in (section 9).
 - **Same routes.** `POST /api/v1/members` enrols, with `customerReference`
   required, and the members' `GET` routes, including their wallets, answer
   only the partner's enrolments, with `404` for other members. The resource
-  keeps its type and the member's public id, and its attributes are what the
-  partner gave. A wallet fetched by its id and the movements on it stay global
-  like the member, showing only the partner's accounts (D45).
+  keeps its type and the member's public id, and its attributes are the
+  reference and name the partner gave and the member's email. A wallet fetched
+  by its id and the movements on it stay global like the member, showing only
+  the partner's accounts (D45).
 - **Notice.** After the commit, the customer gets a plain-text email naming
   the partner and the reference. A failed notice is only logged. The seed of
   fake members passes `notify: false`.
@@ -2233,6 +2234,10 @@ and members have no verified email until members sign in (section 9).
   and `Identity` (D56).
 - **One mailer.** `Infrastructure.Mailer` sends every email, and `MAIL_FROM`
   moves to the `Infrastructure` configuration.
+- **One email.** Until step 11.1 the enrolment also kept the email the partner
+  gave. It could differ from the member's only in case, since it is what links
+  them and neither changes, so step 11.1 removed it. A partner still gives the
+  email to enrol a customer, and reads the member's.
 - **Existing members.** The migration enrols every member in the demo
   partner, with its public id as reference and the name and email it was
   registered with, then removes `members.name`.
@@ -2247,7 +2252,11 @@ people why a platform they never used has their email.
 
 - Two partners can link the same person only when they give the same email;
   section 9 decides how a member links enrolments made with other emails.
-- The first partner's email becomes the member's, which no partner sees.
+- The first partner's email becomes the member's, and the other partners read
+  it in that case. So a partner may notice that another one enrolled the
+  member before, but not which.
+- If members can change their email one day, what their partners read must be
+  decided again: today it would show them the new one.
 - Earning on a wallet by its id does not check the enrolment; a partner learns
   wallet ids only from its own members, and step 7.9 requires credentials.
 - Every enrolment sends an email in production, through Resend.
@@ -3249,7 +3258,7 @@ stopped.
   the earn that pays for it.
 - **Customers.** An unknown reference is enrolled with `notify: false`. A known
   one changes only its name; a missing name or email changes nothing, and an
-  email other than the one the partner gave, without regard to case, fails the
+  email other than the member's, without regard to case, fails the
   row with `email_mismatch`. The operations of a customer whose enrolment
   failed fail with `unknown_customer`.
 - **Operations.** The idempotency key of a movement (D28) is
@@ -3313,7 +3322,7 @@ points behind, so a file cannot do it.
 - The demo's machine stops when no request arrives, so an import may pause and
   continue at the next request. The web client's polling keeps it awake.
 - The producer queries once a second while idle.
-- The rows keep customers' names and emails, as the enrolments do, and nothing
+- The rows keep customers' names and emails, as the members do, and nothing
   deletes them yet.
 - `Ledger` needs an option that skips the notification of a movement, and
   `Members` a use case that renames an enrolment.

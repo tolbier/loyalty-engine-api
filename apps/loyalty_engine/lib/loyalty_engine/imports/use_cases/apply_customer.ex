@@ -50,7 +50,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
 
   defp same_email?(_enrolment, nil), do: true
 
-  defp same_email?(%Enrolment{email: known}, email),
+  defp same_email?(%Enrolment{member: %{email: known}}, email),
     do: String.downcase(known) == String.downcase(email)
 
   defp outcome({:ok, %Enrolment{}}), do: :applied
