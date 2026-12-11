@@ -31,11 +31,12 @@ API clients
 ## Roadmap
 
 Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5, section 10
-imports operations in bulk, sections 11 to 13 cover the product expansion of
-Sprint 6, section 14 opens the public demo, and section 15 absorbs load with
-asynchronous batch earning. Each section is refined before it starts, following
-the use cases and their order decided in step 6.1. The GitHub Project's backlog
-orders the tickets of this repository and of the web client together.
+imports operations in bulk, section 11 reviews the whole application, sections
+12 to 14 cover the product expansion of Sprint 6, section 15 opens the public
+demo, and section 16 absorbs load with asynchronous batch earning. Each section
+is refined before it starts, following the use cases and their order decided in
+step 6.1. The GitHub Project's backlog orders the tickets of this repository and
+of the web client together.
 
 The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
 `[BE_7_3]`. Commits before 2026-12-04 used `[RM_X_Y]`, and test names keep
@@ -511,61 +512,72 @@ Acceptance: a partner uploads a file and is answered at once, every row ends
 applied or failed with its reason, neither a crash nor a repeated upload applies
 an operation twice, and a crash changes no outcome.
 
-### 11. Expire points
+### 11. Review the application
 
-- [ ] **11.1** Decide the expiration rule, per earned lot or global, and its
+A general review of the application, its data model, and its use cases. It grows
+with a step for each improvement that the review finds.
+
+- [ ] **11.1** Remove the email of an enrolment, which repeats its member's, and
+  read the member's instead. Amend D46.
+
+Acceptance: every improvement that the review accepted is delivered, and the
+documentation describes the result.
+
+### 12. Expire points
+
+- [ ] **12.1** Decide the expiration rule, per earned lot or global, and its
   ledger entries.
-- [ ] **11.2** Expire the points with a scheduled job and verify it.
+- [ ] **12.2** Expire the points with a scheduled job and verify it.
 
 Acceptance: expired points leave the balance through ledger entries, and the
 ledger reconciles.
 
-### 12. Exchange points between programs
+### 13. Exchange points between programs
 
-- [ ] **12.1** Decide exchange rates, their source, and the entries of an
+- [ ] **13.1** Decide exchange rates, their source, and the entries of an
   exchange across two currencies.
-- [ ] **12.2** Implement atomic, idempotent exchanges and their endpoint.
-- [ ] **12.3** Record the settlement between programs and reconcile it,
+- [ ] **13.2** Implement atomic, idempotent exchanges and their endpoint.
+- [ ] **13.3** Record the settlement between programs and reconcile it,
   without real payments.
 
 Acceptance: an exchange moves the points of both programs in one transaction,
 each currency sums to zero, and the settlement reconciles.
 
-### 13. Add real-time updates
+### 14. Add real-time updates
 
-- [ ] **13.1** Decide topics, event payloads, subscription access, and how a
+- [ ] **14.1** Decide topics, event payloads, subscription access, and how a
   client recovers state after reconnecting.
-- [ ] **13.2** Publish events only after successful database commits.
-- [ ] **13.3** Expose the events through Phoenix Channels, testing subscription,
+- [ ] **14.2** Publish events only after successful database commits.
+- [ ] **14.3** Expose the events through Phoenix Channels, testing subscription,
   payloads, and disconnect and reconnect behavior.
 
 Acceptance: a subscribed client receives a confirmed movement, and a failed
 operation publishes nothing.
 
-### 14. Open the public demo
+### 15. Open the public demo
 
-- [ ] **14.1** Decide rate limits and abuse prevention, and whether the demo
+- [ ] **15.1** Decide rate limits and abuse prevention, and whether the demo
   data is reset periodically or isolated per visitor, together with the web
   client's public demo.
-- [ ] **14.2** Implement them and verify them against the deployed API.
+- [ ] **15.2** Implement them and verify them against the deployed API.
 
 Acceptance: the demo can be public without visitors altering each other's
 data or exhausting the API.
 
-### 15. Absorb load with asynchronous batch earning
+### 16. Absorb load with asynchronous batch earning
 
-- [ ] **15.1** Decide asynchronous batch earning for campaigns, such as 50
+- [ ] **16.1** Decide asynchronous batch earning for campaigns, such as 50
   points to 100,000 members: the batch resource and its states, the `202`
   answer, how partners learn the outcome (status polling or the webhooks of
   section 8), the idempotency key of a batch and its items, and the queue,
   such as Oban. Redemptions stay synchronous, since they need the balance
   check at once.
-- [ ] **15.2** Accept a batch, store it with its items, and answer `202`
+- [ ] **16.2** Accept a batch, store it with its items, and answer `202`
   without applying any movement.
-- [ ] **15.3** Apply the items with supervised workers in bounded database
+- [ ] **16.3** Apply the items with supervised workers in bounded database
   transactions, at a controlled rate, retrying failures without applying an
   item twice.
-- [ ] **15.4** Expose the batch status and each item's outcome, and verify
+- [ ] **16.4** Expose the batch status and each item's outcome, and verify
   retries, duplicates, and a load test against the synchronous endpoints.
 
 Acceptance: a large earn campaign is accepted at once, every item is applied
@@ -610,9 +622,9 @@ Prefix new test names and roadmap commit subjects with the corresponding
 
 ## Scope and limitations
 
-The product expansion of sections 11 to 13 is refined once the ledger is
+The product expansion of sections 12 to 14 is refined once the ledger is
 stable, checking current provider pricing and limits. The demo API already
-accepts public writes: section 7 adds authentication, and section 14 rate
+accepts public writes: section 7 adds authentication, and section 15 rate
 limiting and abuse prevention. Section 7 also decides the visibility of
 member emails, which `GET /api/members` and `GET /api/members/:id` show to any
 client until then.

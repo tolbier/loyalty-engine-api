@@ -1103,7 +1103,7 @@ performs them, so step 6.1 defines them first in
   were already spent is rejected, so a member account never becomes negative.
 - An earn or a redemption can carry an optional external reference of the
   partner, separate from the idempotency key.
-- The expiration rule, per earned lot or global, is left to step 11.1, and the
+- The expiration rule, per earned lot or global, is left to step 12.1, and the
   model of section 6 must not prevent expiration per lot.
 
 **Reason.** Deciding the operations first keeps the model driven by the domain
@@ -1394,7 +1394,7 @@ could disagree with its account.
   tests in `Ledger.TablesTest` document and verify them.
 - Tests check deferred triggers with `SET CONSTRAINTS ALL IMMEDIATE`, because
   the sandbox never commits.
-- Settlement accounts in a currency of no points program, in section 12, may
+- Settlement accounts in a currency of no points program, in section 13, may
   need the currency on the account instead of its program.
 - The RM6 review found that a later database transaction could still insert a
   balanced pair of entries into a committed transaction, which the balance
@@ -1546,7 +1546,7 @@ earns and redemptions.
 - Adding a reason is a migration that inserts a row. If section 7 lets
   partners or operators define their own reasons, the catalog gains an owner
   and an API; the existing codes stay valid.
-- Reversing an exchange of section 12, with entries in two member accounts,
+- Reversing an exchange of section 13, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
 - Step 6.18, from the RM6 review, loads the original's entries with their
@@ -2019,7 +2019,7 @@ session can live in an `HttpOnly` cookie.
   Cloudflare, with its key as a Fly.io secret. Step 7.5 configures it.
 - **Cloudflare Access** keeps protecting the web client while sign-in and
   authorization are built, and is removed only when the public demo opens
-  (section 14 and the web client's step 12.1).
+  (section 15 and the web client's step 13.1).
 
 **Reason.** Magic links avoid storing passwords and need one flow for every
 role, including members enrolled by a partner who never chose a password.
@@ -2161,7 +2161,7 @@ operator's onboarding of partners and the invitations of their users.
   has the `partner_user` role.
 - **Currencies unique on the platform.** A currency code names one program in
   every view: a member's wallet holds accounts of several partners, operators
-  see them all, and exchanges between programs (section 12) name both. Two
+  see them all, and exchanges between programs (section 13) name both. Two
   partners cannot use the same code, and a taken code answers
   `currency_taken`.
 - **The scope is an argument.** Every `Ledger` operation but opening a wallet
@@ -3317,5 +3317,5 @@ points behind, so a file cannot do it.
   deletes them yet.
 - `Ledger` needs an option that skips the notification of a movement, and
   `Members` a use case that renames an enrolment.
-- The asynchronous batches of section 15 may become unnecessary; that section
+- The asynchronous batches of section 16 may become unnecessary; that section
   is reviewed when its turn comes.
