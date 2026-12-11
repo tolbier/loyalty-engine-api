@@ -36,7 +36,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
     assert {:ok, %{entries: members, total: 3}} =
              Members.list_members(Partners.demo_partner_id(), %{})
 
-    assert Enum.map(members, & &1.email) ==
+    assert Enum.map(members, & &1.member.email) ==
              ~w(member-001@example.com member-002@example.com member-003@example.com)
 
     assert Enum.map(members, & &1.customer_reference) == ~w(fake-001 fake-002 fake-003)

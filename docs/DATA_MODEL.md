@@ -71,7 +71,6 @@ classDiagram
       bigint member_id FK
       text customer_reference
       text name
-      text email
       timestamp inserted_at
       timestamp updated_at
     }
@@ -316,13 +315,15 @@ partner gave (D46). A partner sees its members only through them.
 | `member_id` | bigint | Required, foreign key to `members.id` with restricted deletion, inside the context |
 | `customer_reference` | text | Required, 1 to 100 code points, unique per partner |
 | `name` | text | Required, 1 to 100 code points |
-| `email` | text | Required, basic format; matches the member's email without regard to case |
 | `inserted_at`, `updated_at` | UTC timestamps | Set on creation |
 
 Values are trimmed, without NUL characters, and keep the case in which they
 were entered. The migration that creates the table enrols every existing
 member in the demo partner, with the member's public id as reference and the
-name and email it was registered with, then removes `members.name`.
+name and email it was registered with, then removes `members.name`. Step 11.1
+removes `enrolments.email`, which repeated the member's: a partner still gives
+an email when it enrols a customer, to find or create the member, which keeps
+it.
 
 ### Members invariants
 
@@ -330,7 +331,7 @@ name and email it was registered with, then removes `members.name`.
 | --- | --- | --- |
 | An email belongs to one member, without regard to case | `MemberStore.link_member/1` inserts with `ON CONFLICT DO NOTHING` and reads the existing member | Unique index `members_lower_email_index` on `lower(email)` |
 | A public id identifies one member | The application generates a UUID | Unique index on `public_id` |
-| An enrolment has a customer reference, a name, and an email | `Enrolment.enrolment_changeset/2` returns errors per field | `NOT NULL` columns |
+| An enrolment has a customer reference and a name, and is made with an email | `Enrolment.enrolment_changeset/2` returns errors per field | `NOT NULL` columns, the email's in `members` |
 | The reference and the name are 1 to 100 code points | `Enrolment.enrolment_changeset/2`, which counts code points as `char_length` does | `CHECK` constraints `enrolments_customer_reference_length` and `enrolments_name_length` |
 | A customer reference names one customer of a partner | `enrol` returns `{:error, :customer_reference_taken}` | Unique index on `(partner_id, customer_reference)` |
 | A partner enrols a member once | `enrol` returns `{:error, :already_enrolled}` | Unique index on `(partner_id, member_id)` |
@@ -338,7 +339,7 @@ name and email it was registered with, then removes `members.name`.
 
 Since step 10.3, an import changes the name of a customer already enrolled,
 if it gives one, which must be valid as a new one; if it gives an email other
-than the enrolment's, its row fails. The reference and the emails never
+than the member's, its row fails. The reference and the emails never
 change, and nothing deletes members or enrolments.
 
 ## Ledger context
@@ -387,7 +388,6 @@ erDiagram
     bigint member_id FK
     text customer_reference "unique per partner"
     text name
-    text email
     timestamp inserted_at
     timestamp updated_at
   }

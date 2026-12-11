@@ -16,7 +16,7 @@ defmodule LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer do
   def notify(%Enrolment{} = enrolment, partner_name) do
     message =
       new()
-      |> to({enrolment.name, enrolment.email})
+      |> to({enrolment.name, enrolment.member.email})
       |> from(Mailer.sender())
       |> subject("#{partner_name} enrolled you in its loyalty program")
       |> text_body("""

@@ -40,7 +40,13 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStore do
   @spec enrol(Ecto.Changeset.t(), Member.t()) ::
           {:ok, Enrolment.t()} | {:error, MemberEnroller.error()}
   def enrol(changeset, member) do
-    case changeset |> Ecto.Changeset.put_assoc(:member, member) |> Repo.insert() do
+    # The member keeps the email, so the stored enrolment has none.
+    changeset =
+      changeset
+      |> Ecto.Changeset.delete_change(:email)
+      |> Ecto.Changeset.put_assoc(:member, member)
+
+    case Repo.insert(changeset) do
       {:ok, enrolment} ->
         {:ok, enrolment}
 
