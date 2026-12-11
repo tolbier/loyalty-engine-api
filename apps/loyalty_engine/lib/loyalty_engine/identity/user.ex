@@ -16,7 +16,7 @@ defmodule LoyaltyEngine.Identity.User do
 
   import Ecto.Changeset
 
-  alias LoyaltyEngine.Identity.MemberLink
+  alias LoyaltyEngine.Identity.UserMember
 
   @type t :: %__MODULE__{
           id: pos_integer() | nil,
@@ -25,7 +25,7 @@ defmodule LoyaltyEngine.Identity.User do
           operator: boolean(),
           partner_id: Ecto.UUID.t() | nil,
           last_signed_in_at: DateTime.t() | nil,
-          member_links: [MemberLink.t()] | Ecto.Association.NotLoaded.t(),
+          user_members: [UserMember.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -49,7 +49,7 @@ defmodule LoyaltyEngine.Identity.User do
     field :operator, :boolean, default: false
     field :partner_id, Ecto.UUID
     field :last_signed_in_at, :utc_datetime_usec
-    has_many :member_links, MemberLink
+    has_many :user_members, UserMember
 
     timestamps()
   end
@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.Identity.User do
 
   @doc "The public ids of the members the user is, in the order they were linked (D67)."
   @spec member_ids(t()) :: [Ecto.UUID.t()]
-  def member_ids(%__MODULE__{member_links: links}) when is_list(links),
+  def member_ids(%__MODULE__{user_members: links}) when is_list(links),
     do: Enum.map(links, & &1.member_id)
 
   @doc """

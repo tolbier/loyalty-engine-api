@@ -519,6 +519,8 @@ with a step for each improvement that the review finds.
 
 - [x] **11.1** Remove the email of an enrolment, which repeats its member's, and
   read the member's instead. Amend D46.
+- [x] **11.2** Rename `Identity.MemberLink` to `UserMember`, after its table,
+  `user_members`.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

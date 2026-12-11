@@ -30,7 +30,7 @@ defmodule LoyaltyEngine.Identity.UseCases.LinkMember do
       else: member_linker().link_member(user, member_id)
   end
 
-  defp linked?(user, member_id), do: Enum.any?(user.member_links, &(&1.member_id == member_id))
+  defp linked?(user, member_id), do: Enum.any?(user.user_members, &(&1.member_id == member_id))
 
   @spec member_linker() :: MemberLinker.t()
   defp member_linker, do: Config.fetch!(LoyaltyEngine.Identity, :member_linker)
