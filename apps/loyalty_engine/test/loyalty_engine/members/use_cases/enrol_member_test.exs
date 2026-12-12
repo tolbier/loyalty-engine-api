@@ -35,8 +35,8 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
 
     assert Members.enrol(Partners.demo_partner_id(), ada("C-1")) == {:error, :wallet_exists}
 
-    assert count("members") == 0
-    assert count("enrolments") == 0
+    assert count("members.members") == 0
+    assert count("members.enrolments") == 0
     refute_email_sent()
   end
 
@@ -72,7 +72,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     assert Members.enrol(Partners.demo_partner_id(), %{ada("C-1") | name: "Ada\0"}) ==
              {:error, {:invalid, %{name: :invalid_format}}}
 
-    assert count("members") == 0
+    assert count("members.members") == 0
   end
 
   test "[RM_7_21] inside a larger transaction, emails the notice only after it commits" do
@@ -85,7 +85,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
              {:error, :rolled_back}
            end) == {:error, :rolled_back}
 
-    assert count("members") == 0
+    assert count("members.members") == 0
     refute_email_sent()
 
     assert {:ok, _enrolment} =
@@ -103,8 +103,8 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     {:ok, by_acme} = Members.enrol(acme, %{ada("A-9", "LIN@example.com") | name: "A. Lovelace"})
 
     assert by_acme.member.public_id == by_demo.member.public_id
-    assert count("members") == 1
-    assert count("wallets") == 1
+    assert count("members.members") == 1
+    assert count("ledger.wallets") == 1
 
     assert {:ok, %{entries: [%{customer_reference: "C-1", name: "Ada Lovelace"}]}} =
              Members.list_members(demo, %{})

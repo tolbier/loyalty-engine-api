@@ -25,6 +25,7 @@ defmodule LoyaltyEngine.Ledger.Wallet do
           inserted_at: DateTime.t() | nil
         }
 
+  @schema_prefix "ledger"
   schema "wallets" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :member_id, Ecto.UUID

@@ -549,11 +549,12 @@ with a step for each improvement that the review finds.
   configuration, read in `config/runtime.exs` from environment variables with
   their current values as defaults, validated, and documented. Record the
   decision.
-- [ ] **11.10** Move each table to a PostgreSQL schema named after its context,
+- [x] **11.10** Move each table to a PostgreSQL schema named after its context,
   `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
   `imports`, and drop the prefixes that repeat it, such as `webhooks.events`
-  for `webhook_events` and `imports.rows` for `import_rows`. Oban's tables and
-  `schema_migrations` stay in `public`. Record the decision.
+  for `webhook_events` and `imports.rows` for `import_rows`. Oban's tables move
+  to an `oban` schema, and only `schema_migrations` stays in `public`. Record
+  the decision.
 - [x] **11.11** Allow `PATCH` in the CORS policy, so the web client can send
   the `PATCH /api/v1/api-keys/:id` of step 11.3. Amend D47.
 

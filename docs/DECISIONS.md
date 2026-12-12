@@ -3351,3 +3351,67 @@ points behind, so a file cannot do it.
   `Members` a use case that renames an enrolment.
 - The asynchronous batches of section 16 may become unnecessary; that section
   is reviewed when its turn comes.
+
+## D69. Keep each context's tables in a PostgreSQL schema of its own
+
+**Status.** Accepted and implemented in step 11.10.
+
+**Context.** Every table belongs to one context, but until step 11.10 all of
+them lived in `public`. Some names, such as `entries` or `accounts`, gave no
+hint of their context, while others, such as `webhook_events` and
+`import_rows`, carried it as a prefix, so the database followed no rule.
+
+**Decision.**
+
+- **A schema per context.** The tables of `Members`, `Ledger`, `Identity`,
+  `Partners`, `Audit`, `Webhooks`, and `Imports` live in the schemas
+  `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
+  `imports`.
+- **Oban apart, Ecto in public.** Oban's `oban_jobs` and `oban_peers`, and
+  its `oban_job_state` type, live in an `oban` schema with their own names,
+  which Oban's `prefix` option names. They serve any context, not only
+  `Webhooks`. Only Ecto's `schema_migrations` stays in `public`: Ecto reads and
+  locks it while it migrates, so a migration cannot move it safely, and its
+  location option would also change the default schema of every migration.
+- **No repeated prefix.** A table's name does not repeat its schema's:
+  `audit_entries` became `audit.entries`, `webhook_endpoints`,
+  `webhook_events`, and `webhook_attempts` became `webhooks.endpoints`,
+  `webhooks.events`, and `webhooks.attempts`, and `import_rows` became
+  `imports.rows`. Their indexes, constraints, sequences, and triggers were
+  renamed after them, such as `rows_status` and `entries_append_only`, since
+  changesets derive constraint names from the table. The other tables keep
+  their names, `imports.imports` among them.
+- **Named, not searched.** Each Ecto schema sets `@schema_prefix`, and SQL
+  written by hand, in tests too, names the schema. The search path stays
+  `public`: both `ledger.entries` and `audit.entries` exist, and a search path
+  would pick one silently.
+- **Functions beside their tables.** The ledger's trigger functions moved to
+  `ledger` without their `ledger_` prefix, such as `ledger.assert_balanced`,
+  and qualify the tables and functions they call. The append-only functions of
+  the audit log and of webhook attempts moved to `audit.reject_change` and
+  `webhooks.reject_attempt_change`.
+- **One reversible migration.** `ALTER TABLE ... SET SCHEMA` moves each table
+  with its indexes, constraints, owned sequences, and triggers, and data stays
+  in place. Rolling back restores every name in `public`. The data migration of
+  step 8.7 that creates the missing webhook endpoints writes to `public`
+  explicitly, since the `Endpoint` schema now points to `webhooks`.
+
+**Reason.** A schema shows a table's owner in the database, where migrations,
+`psql`, and the operators' tools see it, and states with the database what
+the contexts state with Boundary in the code. Separate schemas also let a
+context's tables be granted, dumped, or moved to another database together
+later. A prefix in every name would have said the same with longer names and
+no grouping. Naming the schema everywhere keeps queries unambiguous across the
+two `entries` tables.
+
+**Consequences.**
+
+- A new table states its schema in its migration, with `prefix:` or a
+  qualified name, and its Ecto schema sets `@schema_prefix`.
+- Foreign keys across contexts, such as `enrolments` to `partners`, cross
+  schemas, which PostgreSQL allows without change.
+- Ad hoc SQL against the database names the schema, such as
+  `SELECT * FROM ledger.transactions`.
+- An upgrade of Oban runs its migrations with `prefix: "oban"`, and tests that
+  read its jobs name the schema, such as `use Oban.Testing` with `prefix:`.
+- Earlier decisions and steps keep the table names of their time.

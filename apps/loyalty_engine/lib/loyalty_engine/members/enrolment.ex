@@ -47,6 +47,7 @@ defmodule LoyaltyEngine.Members.Enrolment do
 
   @timestamps_opts [type: :utc_datetime_usec]
 
+  @schema_prefix "members"
   schema "enrolments" do
     field :partner_id, Ecto.UUID
     belongs_to :member, Member

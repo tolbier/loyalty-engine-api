@@ -43,6 +43,7 @@ defmodule LoyaltyEngine.Identity.User do
 
   @timestamps_opts [type: :utc_datetime_usec]
 
+  @schema_prefix "identity"
   schema "users" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :email, :string

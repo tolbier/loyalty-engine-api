@@ -225,7 +225,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       SqlConstraints.insert_transaction!(key)
 
       %{rows: [[transaction_id]]} =
-        Repo.query!("SELECT public_id FROM transactions WHERE idempotency_key = $1", [key])
+        Repo.query!("SELECT public_id FROM ledger.transactions WHERE idempotency_key = $1", [key])
 
       transaction_id = Ecto.UUID.load!(transaction_id)
       {:ok, [operation]} = ImportStore.list_pending(10, [])

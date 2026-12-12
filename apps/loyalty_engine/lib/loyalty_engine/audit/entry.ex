@@ -86,7 +86,8 @@ defmodule LoyaltyEngine.Audit.Entry do
           inserted_at: DateTime.t() | nil
         }
 
-  schema "audit_entries" do
+  @schema_prefix "audit"
+  schema "entries" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :action, Ecto.Enum, values: @actions
     field :actor_type, Ecto.Enum, values: [:user, :api_key]

@@ -25,7 +25,8 @@ defmodule LoyaltyEngine.Imports.Row do
           transaction_id: Ecto.UUID.t() | nil
         }
 
-  schema "import_rows" do
+  @schema_prefix "imports"
+  schema "rows" do
     belongs_to :import, Import
     field :line, :integer
     field :record, Ecto.Enum, values: [:customer, :operation]

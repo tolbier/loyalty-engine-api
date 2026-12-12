@@ -1,6 +1,6 @@
 defmodule LoyaltyEngine.WebhooksTest do
   use LoyaltyEngine.DataCase, async: true
-  use Oban.Testing, repo: LoyaltyEngine.Infrastructure.Repo
+  use Oban.Testing, repo: LoyaltyEngine.Infrastructure.Repo, prefix: "oban"
 
   @moduletag :integration
 
@@ -378,7 +378,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, _transaction} = earn(ctx)
 
       assert %{failure: 1} = Oban.drain_queue(queue: :webhooks)
-      [job] = Repo.all(Oban.Job)
+      [job] = Repo.all(Oban.Job, prefix: "oban")
       assert job.state == "retryable"
       assert_in_delta DateTime.diff(job.scheduled_at, job.attempted_at), 5, 1
 
@@ -558,7 +558,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert id == created.id
 
       %{rows: [[stored]]} =
-        Repo.query!("SELECT secret FROM webhook_endpoints WHERE partner_id = $1", [
+        Repo.query!("SELECT secret FROM webhooks.endpoints WHERE partner_id = $1", [
           Ecto.UUID.dump!(partner)
         ])
 
@@ -663,7 +663,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       :ok = Webhooks.record_import(completed_import(ctx.partner))
 
       for change <- ["type = 'transaction.earned'", "import_id = NULL"] do
-        assert SqlConstraints.error_code("UPDATE webhook_events SET #{change}", []) ==
+        assert SqlConstraints.error_code("UPDATE webhooks.events SET #{change}", []) ==
                  :check_violation
       end
     end

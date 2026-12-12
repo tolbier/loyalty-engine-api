@@ -37,6 +37,7 @@ defmodule LoyaltyEngine.Ledger.Transaction do
   # Printable ASCII, as in the database check (D28).
   @idempotency_key_format ~r/\A[\x20-\x7E]{1,255}\z/
 
+  @schema_prefix "ledger"
   schema "transactions" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :type, Ecto.Enum, values: [:earn, :redeem, :reversal]

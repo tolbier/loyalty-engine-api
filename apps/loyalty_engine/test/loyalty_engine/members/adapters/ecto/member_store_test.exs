@@ -11,7 +11,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   alias LoyaltyEngine.Members.Member
   alias LoyaltyEngine.Partners
 
-  @insert_member "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+  @insert_member "INSERT INTO members.members (public_id, email, inserted_at, updated_at) " <>
                    "VALUES (gen_random_uuid(), $1, now(), now())"
 
   defp enrol!(partner_id, reference, email) do
@@ -45,7 +45,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
 
     test "[RM_5_2] reject a repeated public id", %{member: member} do
       assert error_code(
-               "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+               "INSERT INTO members.members (public_id, email, inserted_at, updated_at) " <>
                  "VALUES ($1, 'copy@example.com', now(), now())",
                [Ecto.UUID.dump!(member.public_id)]
              ) == :unique_violation
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert member.email == "ada@example.com"
       assert is_integer(member.id)
       assert {:ok, _} = Ecto.UUID.cast(member.public_id)
-      assert count("members") == 1
+      assert count("members.members") == 1
     end
 
     test "[RM_7_7] links the member with the same email, without regard to case" do
@@ -68,7 +68,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert {:ok, linked, :existing} = MemberStore.link_member("ADA@example.com")
       assert linked.id == member.id
       assert linked.email == "ada@example.com"
-      assert count("members") == 1
+      assert count("members.members") == 1
     end
   end
 
@@ -94,7 +94,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
 
       assert %{partner_id: ^partner, customer_reference: "C-1", name: "Ada Lovelace"} = enrolment
       assert enrolment.member.public_id == member.public_id
-      assert count("enrolments") == 1
+      assert count("members.enrolments") == 1
     end
 
     test "[RM_7_7] rejects a customer reference the partner already uses", %{member: member} do
@@ -119,8 +119,8 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert {:ok, _} = MemberStore.enrol(changeset(Partners.demo_partner_id(), "C-1"), member)
       assert {:ok, _} = MemberStore.enrol(changeset(other_partner, "C-1"), member)
 
-      assert count("enrolments") == 2
-      assert count("members") == 1
+      assert count("members.enrolments") == 2
+      assert count("members.members") == 1
     end
   end
 
@@ -130,7 +130,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       %{member_id: member.id}
     end
 
-    @insert_enrolment "INSERT INTO enrolments " <>
+    @insert_enrolment "INSERT INTO members.enrolments " <>
                         "(partner_id, member_id, customer_reference, name, inserted_at, updated_at) " <>
                         "VALUES ($1, $2, $3, $4, now(), now())"
 

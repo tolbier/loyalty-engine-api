@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.Ledger.Account do
           updated_at: DateTime.t() | nil
         }
 
+  @schema_prefix "ledger"
   schema "accounts" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :kind, Ecto.Enum, values: [:member, :issuance, :redemption, :expiration]

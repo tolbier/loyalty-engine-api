@@ -78,8 +78,8 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     assert Partners.onboard(%{@attrs | currency: "DEMO"}) == {:error, :currency_taken}
     assert Partners.onboard(%{@attrs | name: "Demo partner"}) == {:error, :name_taken}
 
-    assert count("partners") == 1
-    assert count("programs") == 1
+    assert count("partners.partners") == 1
+    assert count("ledger.programs") == 1
   end
 
   test "[RM_7_13] reports invalid fields by the field of the onboarding" do

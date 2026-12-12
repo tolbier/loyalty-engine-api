@@ -22,7 +22,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     wallet_id = insert_wallet!(member_id)
 
     %{rows: [[public_id]]} =
-      Repo.query!("SELECT public_id FROM wallets WHERE id = $1", [wallet_id])
+      Repo.query!("SELECT public_id FROM ledger.wallets WHERE id = $1", [wallet_id])
 
     program_id = insert_program!("ACME")
 
@@ -53,7 +53,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   defp member_balance(wallet_id) do
-    %{rows: rows} = Repo.query!("SELECT balance FROM accounts WHERE wallet_id = $1", [wallet_id])
+    %{rows: rows} =
+      Repo.query!("SELECT balance FROM ledger.accounts WHERE wallet_id = $1", [wallet_id])
+
     rows
   end
 
@@ -62,14 +64,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
              LedgerStore.earn(@partner, request(ctx, %{external_reference: "receipt-7"}))
 
     %{rows: [[member_account]]} =
-      Repo.query!("SELECT id FROM accounts WHERE wallet_id = $1", [ctx.wallet_id])
+      Repo.query!("SELECT id FROM ledger.accounts WHERE wallet_id = $1", [ctx.wallet_id])
 
     assert Enum.sort(Enum.map(entries, &{&1.account_id, &1.amount})) ==
              Enum.sort([{ctx.issuance, -100}, {member_account, 100}])
 
     assert member_balance(ctx.wallet_id) == [[100]]
-    assert count("transactions") == 1
-    assert count("entries") == 2
+    assert count("ledger.transactions") == 1
+    assert count("ledger.entries") == 2
     assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
   end
 
@@ -80,7 +82,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       LedgerStore.earn(@partner, request(ctx, %{amount: 50, idempotency_key: "order-43"}))
 
     assert member_balance(ctx.wallet_id) == [[150]]
-    assert count("transactions") == 2
+    assert count("ledger.transactions") == 2
   end
 
   test "[RM_6_8] earns in the demo program created by the migrations", ctx do
@@ -95,8 +97,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert retry.id == original.id
     assert [%Entry{}, %Entry{}] = retry.entries
     assert member_balance(ctx.wallet_id) == [[100]]
-    assert count("transactions") == 1
-    assert count("entries") == 2
+    assert count("ledger.transactions") == 1
+    assert count("ledger.entries") == 2
   end
 
   test "[RM_6_8] rejects a key reused for another request, without changing anything", ctx do
@@ -106,7 +108,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
              {:error, :idempotency_key_reused}
 
     assert member_balance(ctx.wallet_id) == [[100]]
-    assert count("transactions") == 1
+    assert count("ledger.transactions") == 1
   end
 
   test "[RM_6_8] rejects an unknown wallet or program, without storing anything", ctx do
@@ -116,8 +118,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert LedgerStore.earn(@partner, request(ctx, %{currency: "NOPE"})) ==
              {:error, :program_not_found}
 
-    assert count("accounts WHERE kind = 'member'") == 0
-    assert count("transactions") == 0
+    assert count("ledger.accounts WHERE kind = 'member'") == 0
+    assert count("ledger.transactions") == 0
   end
 
   describe "redeem/1" do
@@ -146,8 +148,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                {:error, :insufficient_balance}
 
       assert member_balance(ctx.wallet_id) == [[100]]
-      assert count("transactions") == 1
-      assert count("entries") == 2
+      assert count("ledger.transactions") == 1
+      assert count("ledger.entries") == 2
     end
 
     test "[RM_6_9] rejects a redemption in a program without an account, opening none", ctx do
@@ -157,7 +159,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert LedgerStore.redeem(@partner, redeem_request(ctx, %{currency: "BETA"})) ==
                {:error, :insufficient_balance}
 
-      assert count("accounts WHERE kind = 'member'") == 1
+      assert count("ledger.accounts WHERE kind = 'member'") == 1
     end
 
     test "[RM_6_9] returns the original redemption for a retry, without redeeming twice", ctx do
@@ -212,7 +214,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                ctx.earn |> entry_amounts() |> Enum.map(fn {id, amount} -> {id, -amount} end)
 
       assert member_balance(ctx.wallet_id) == [[0]]
-      assert count("transactions") == 2
+      assert count("ledger.transactions") == 2
       assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
     end
 
@@ -230,7 +232,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                {:error, :insufficient_balance}
 
       assert member_balance(ctx.wallet_id) == [[20]]
-      assert count("transactions") == 2
+      assert count("ledger.transactions") == 2
     end
 
     test "[RM_6_10] reverses a transaction at most once", ctx do
@@ -252,7 +254,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                LedgerStore.reverse(@partner, reversal_request(ctx.earn))
 
       assert id == reversal.id
-      assert count("transactions") == 2
+      assert count("ledger.transactions") == 2
     end
 
     test "[RM_6_10] rejects reversing a reversal", ctx do
@@ -274,7 +276,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert LedgerStore.reverse(@partner, reversal_request(ctx.earn, %{reason: "whim"})) ==
                {:error, :unknown_reason}
 
-      assert count("transactions") == 1
+      assert count("ledger.transactions") == 1
     end
   end
 
@@ -292,9 +294,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
 
     test "[RM_6_12] reports a member balance that differs from its entries", ctx do
       %{rows: [[account_id, public_id]]} =
-        Repo.query!("SELECT id, public_id FROM accounts WHERE wallet_id = $1", [ctx.wallet_id])
+        Repo.query!("SELECT id, public_id FROM ledger.accounts WHERE wallet_id = $1", [
+          ctx.wallet_id
+        ])
 
-      Repo.query!("UPDATE accounts SET balance = 500 WHERE id = $1", [account_id])
+      Repo.query!("UPDATE ledger.accounts SET balance = 500 WHERE id = $1", [account_id])
 
       assert LedgerStore.reconcile() ==
                {:ok,
@@ -315,7 +319,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       insert_entry!(transaction_id, ctx.redemption, 30)
 
       %{rows: [[public_id]]} =
-        Repo.query!("SELECT public_id FROM transactions WHERE id = $1", [transaction_id])
+        Repo.query!("SELECT public_id FROM ledger.transactions WHERE id = $1", [transaction_id])
 
       assert LedgerStore.reconcile() ==
                {:ok,
@@ -393,7 +397,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       other_wallet = insert_wallet!(insert_member!("grace@example.com"))
 
       %{rows: [[public_id]]} =
-        Repo.query!("SELECT public_id FROM wallets WHERE id = $1", [other_wallet])
+        Repo.query!("SELECT public_id FROM ledger.wallets WHERE id = $1", [other_wallet])
 
       {:ok, page} = Page.new(%{})
 
@@ -529,7 +533,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     key = insert_api_key!()
 
     assert error_code(
-             "INSERT INTO transactions (public_id, type, idempotency_key, request_fingerprint, " <>
+             "INSERT INTO ledger.transactions (public_id, type, idempotency_key, request_fingerprint, " <>
                "acted_by_user_id, acted_by_api_key_id, inserted_at) " <>
                "VALUES (gen_random_uuid(), 'earn', 'both', '\\x00', $1, $2, now())",
              [Ecto.UUID.dump!(user), Ecto.UUID.dump!(key)]

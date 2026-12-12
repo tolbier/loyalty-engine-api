@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.Ledger.Program do
   @max_name_length 100
   @currency_format ~r/\A[A-Z0-9]{2,10}\z/
 
+  @schema_prefix "ledger"
   schema "programs" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :partner_id, Ecto.UUID

@@ -22,7 +22,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStoreTest do
              ProgramStore.create(changeset(partner, "ACME"))
 
     %{rows: kinds} =
-      Repo.query!("SELECT kind FROM accounts WHERE program_id = $1 ORDER BY kind", [program.id])
+      Repo.query!("SELECT kind FROM ledger.accounts WHERE program_id = $1 ORDER BY kind", [
+        program.id
+      ])
 
     assert kinds == [["issuance"], ["redemption"]]
   end
@@ -31,7 +33,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.ProgramStoreTest do
     partner: partner
   } do
     assert {:error, :currency_taken} = ProgramStore.create(changeset(partner, "DEMO"))
-    assert count("programs") == 1
+    assert count("ledger.programs") == 1
   end
 
   test "[RM_7_6] lists only the partner's programs, with the total", %{partner: partner} do

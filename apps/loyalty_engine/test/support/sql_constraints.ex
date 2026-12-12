@@ -49,7 +49,7 @@ defmodule LoyaltyEngine.SqlConstraints do
   def insert_member!(email) do
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO members (public_id, email, inserted_at, updated_at) " <>
+        "INSERT INTO members.members (public_id, email, inserted_at, updated_at) " <>
           "VALUES (gen_random_uuid(), $1, now(), now()) RETURNING public_id",
         [email]
       )
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.SqlConstraints do
 
   def insert_wallet!(member_id) do
     one!(
-      "INSERT INTO wallets (public_id, member_id, inserted_at) " <>
+      "INSERT INTO ledger.wallets (public_id, member_id, inserted_at) " <>
         "VALUES (gen_random_uuid(), $1, now()) RETURNING id",
       [Ecto.UUID.dump!(member_id)]
     )
@@ -68,7 +68,7 @@ defmodule LoyaltyEngine.SqlConstraints do
   # A program belongs to the demo partner unless the test gives another.
   def insert_program!(currency, partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
     one!(
-      "INSERT INTO programs (public_id, partner_id, name, currency, inserted_at) " <>
+      "INSERT INTO ledger.programs (public_id, partner_id, name, currency, inserted_at) " <>
         "VALUES (gen_random_uuid(), $2, 'Program', $1, now()) RETURNING id",
       [currency, Ecto.UUID.dump!(partner_id)]
     )
@@ -77,7 +77,7 @@ defmodule LoyaltyEngine.SqlConstraints do
   def insert_partner!(name) do
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO partners (public_id, name, inserted_at) " <>
+        "INSERT INTO partners.partners (public_id, name, inserted_at) " <>
           "VALUES (gen_random_uuid(), $1, now()) RETURNING public_id",
         [name]
       )
@@ -89,7 +89,7 @@ defmodule LoyaltyEngine.SqlConstraints do
   def insert_user!(email) do
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO users (public_id, email, operator, inserted_at, updated_at) " <>
+        "INSERT INTO identity.users (public_id, email, operator, inserted_at, updated_at) " <>
           "VALUES (gen_random_uuid(), $1, false, now(), now()) RETURNING public_id",
         [email]
       )
@@ -101,7 +101,7 @@ defmodule LoyaltyEngine.SqlConstraints do
   def insert_api_key!(partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
+        "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
           "VALUES (gen_random_uuid(), $1, md5(random()::text), '\\x00', 'Key', now()) " <>
           "RETURNING public_id",
         [Ecto.UUID.dump!(partner_id)]
@@ -112,7 +112,7 @@ defmodule LoyaltyEngine.SqlConstraints do
 
   def insert_member_account!(program_id, wallet_id, balance \\ 0) do
     one!(
-      "INSERT INTO accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
+      "INSERT INTO ledger.accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
         "VALUES (gen_random_uuid(), $1, 'member', $2, $3, now(), now()) RETURNING id",
       [program_id, wallet_id, balance]
     )
@@ -120,14 +120,14 @@ defmodule LoyaltyEngine.SqlConstraints do
 
   def insert_system_account!(program_id, kind) do
     one!(
-      "INSERT INTO accounts (public_id, program_id, kind, inserted_at, updated_at) " <>
+      "INSERT INTO ledger.accounts (public_id, program_id, kind, inserted_at, updated_at) " <>
         "VALUES (gen_random_uuid(), $1, $2, now(), now()) RETURNING id",
       [program_id, kind]
     )
   end
 
   # A reversal gets the reason `correction`, so the reason check passes.
-  @insert_transaction "INSERT INTO transactions " <>
+  @insert_transaction "INSERT INTO ledger.transactions " <>
                         "(public_id, type, idempotency_key, request_fingerprint, reverses_id, reason, inserted_at) " <>
                         "VALUES (gen_random_uuid(), $1, $2, $3, $4, " <>
                         "CASE WHEN $1 = 'reversal' THEN 'correction' END, now()) RETURNING id"
@@ -138,7 +138,7 @@ defmodule LoyaltyEngine.SqlConstraints do
     one!(@insert_transaction, [type, key, :crypto.hash(:sha256, key), reverses_id])
   end
 
-  @insert_entry "INSERT INTO entries (transaction_id, account_id, amount, inserted_at) " <>
+  @insert_entry "INSERT INTO ledger.entries (transaction_id, account_id, amount, inserted_at) " <>
                   "VALUES ($1, $2, $3, now()) RETURNING id"
 
   def insert_entry_sql, do: @insert_entry

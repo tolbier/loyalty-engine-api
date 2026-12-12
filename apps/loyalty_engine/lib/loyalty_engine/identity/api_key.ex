@@ -52,6 +52,7 @@ defmodule LoyaltyEngine.Identity.ApiKey do
 
   @timestamps_opts [type: :utc_datetime_usec, updated_at: false]
 
+  @schema_prefix "identity"
   schema "api_keys" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :partner_id, Ecto.UUID
