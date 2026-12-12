@@ -554,6 +554,8 @@ with a step for each improvement that the review finds.
   `imports`, and drop the prefixes that repeat it, such as `webhooks.events`
   for `webhook_events` and `imports.rows` for `import_rows`. Oban's tables and
   `schema_migrations` stay in `public`. Record the decision.
+- [ ] **11.11** Allow `PATCH` in the CORS policy, so the web client can send
+  the `PATCH /api/v1/api-keys/:id` of step 11.3. Amend D47.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

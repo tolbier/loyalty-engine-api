@@ -46,25 +46,27 @@ defmodule LoyaltyEngineApi.CorsTest do
   end
 
   test "[RM_7_5] gives no preflight permission for a method that is not allowed", %{conn: conn} do
-    conn = preflight(conn, @allowed_origin, "PATCH", "accept")
+    conn = preflight(conn, @allowed_origin, "TRACE", "accept")
 
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_8_26] answers a preflight request from a configured origin, with the idempotency key, CSRF, and partner headers, PUT and DELETE, and credentials",
+  test "[RM_11_11] answers a preflight request from a configured origin, with the idempotency key, CSRF, and partner headers, PUT, PATCH, and DELETE, and credentials",
        %{conn: conn} do
     conn =
       preflight(
         conn,
         @allowed_origin,
-        "PUT",
+        "PATCH",
         "accept, content-type, idempotency-key, x-csrf-token, x-partner-id"
       )
 
     assert conn.status == 200
     assert conn.halted
     assert get_resp_header(conn, "access-control-allow-origin") == [@allowed_origin]
-    assert allowed(conn, "access-control-allow-methods") == ["DELETE", "GET", "POST", "PUT"]
+
+    assert allowed(conn, "access-control-allow-methods") ==
+             ["DELETE", "GET", "PATCH", "POST", "PUT"]
 
     assert allowed(conn, "access-control-allow-headers") ==
              ["accept", "content-type", "idempotency-key", "x-csrf-token", "x-partner-id"]

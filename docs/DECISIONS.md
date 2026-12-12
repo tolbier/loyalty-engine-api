@@ -2327,7 +2327,8 @@ exception of D42 a property of the routes, not of each controller.
   - They are set on creation, `allowedIps`, recorded in the details of
     `api_key_created` when there are any, and replaced on an active key with
     `PATCH /api-keys/:id`, recorded as `api_key_allowed_ips_set`; a revoked
-    key answers `409` `api_key_revoked`.
+    key answers `409` `api_key_revoked`. Since step 11.11 the CORS policy
+    allows `PATCH`, so the web client can send it.
   - The client's address is the peer, or the header that `client_ip_header`
     names, `fly-client-ip` behind Fly.io's proxy, which sets it. An IPv4
     range also contains its addresses mapped into IPv6. A key with ranges is
