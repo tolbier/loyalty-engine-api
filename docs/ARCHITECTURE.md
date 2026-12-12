@@ -991,7 +991,7 @@ transaction rolls back.
 | `points_earned`, `points_redeemed` | `POST /wallets/:id/earn`, `/redeem` | the transaction |
 | `transaction_reversed` | `POST /transactions/:id/reversal` | the reversal |
 | `partner_onboarded` | `POST /operator/partners` | the new partner |
-| `api_key_created`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
+| `api_key_created`, `api_key_allowed_ips_set`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `PATCH /api-keys/:id`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
 | `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `POST /users` | the invited user |
 | `operator_invited`, `operator_revoked` | `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
@@ -1153,6 +1153,7 @@ requires these credentials or an API key (D48).
 | `DELETE /api/v1/me/tokens/:id` | `revokePersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `204`, or `404` for a token of someone else |
 | `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included and archived ones not, without secrets |
 | `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
+| `PATCH /api/v1/api-keys/:id` | `updateApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with its new `allowedIps`; `409` `api_key_revoked` for a revoked key, `422` for an invalid range |
 | `DELETE /api/v1/api-keys/:id` | `revokeApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `200`, the key with `revokedAt`, or `404` for a key of another partner |
 | `POST /api/v1/api-keys/:id/archival` | `archiveApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `204`, a revoked key deleted for good, archived; `409` `api_key_active` for a key not yet revoked, `404` for an archived key or another partner's |
 | `GET /api/v1/users` | `listPartnerUsers` | A partner user's cookie or personal token | `200`, the partner's users, oldest first |
@@ -1162,12 +1163,20 @@ Since step 7.8 a partner's systems send its API keys (D47). A key is a bearer
 token recognized by its `le_live_` prefix: on the partner's routes, the
 `partner_scoped` pipeline runs `Auth` with `api_keys: true`, which finds the
 active key by its lookup id, compares the hash of the secret in constant
-time, records its use, and assigns `:current_api_key`; `PartnerScope` then
+time, checks the client's address against the key's ranges, if it has any,
+records its use, and assigns `:current_api_key`; `PartnerScope` then
 acts for the key's partner. On the user's routes, a key answers `403`
 `api_key_not_allowed`, so keys never manage keys or users nor reach the
 operator's views (D49). A user of no
 partner answers `403` `partner_user_required` on the key routes, and a
 revoked or unknown key `401`.
+
+Since step 11.3 a key may be limited to address ranges, `allowedIps`, set
+when it is created or replaced with `PATCH /api/v1/api-keys/:id`: from any
+other address it answers `403` `api_key_address_not_allowed`, without
+recording a use. `ClientAddress` gives the client's address, the request's
+peer or, behind Fly.io's proxy, its `fly-client-ip` header, as the throttle
+of sign-in links counts it.
 
 Since step 7.14 a partner user invites a colleague with `POST /api/v1/users`
 (D59), on the same `partner_users_scoped` routes as the keys, so an API key
@@ -1900,7 +1909,7 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret and changeset, the sign-in mailer with Swoosh's test adapter, the throttle behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret, changeset, and address ranges, the sign-in mailer with Swoosh's test adapter, the throttle and the client's address behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
 | `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 

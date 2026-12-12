@@ -1,6 +1,6 @@
-# ManageApiKeys: GET, POST /api/v1/api-keys, DELETE /api/v1/api-keys/:id,
-# and POST /api/v1/api-keys/:id/archival, and AuthenticateApiKey on a
-# partner's route (D42, D47).
+# ManageApiKeys: GET, POST /api/v1/api-keys, PATCH and DELETE
+# /api/v1/api-keys/:id, and POST /api/v1/api-keys/:id/archival, and
+# AuthenticateApiKey on a partner's route (D42, D47).
 # Run with httpyac from top to bottom against the local or requests
 # environment, which sign_in.http describes: it signs in through the
 # development mailbox as partner@example.com, a user of a partner that
@@ -93,6 +93,64 @@ Authorization: Bearer {{createKey.data.attributes.key}}
 ?? status == 403
 ?? js response.parsedBody.errors[0].code == api_key_not_allowed
 
+### Limit the key to a range of addresses this client is not in
+# Expected: 200 with the range in canonical form. 203.0.113.0/24 is reserved
+# for documentation, so no client sends from it.
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "id": "{{createKey.data.id}}", "attributes": {"allowedIps": ["203.0.113.0/24", "2001:DB8::1"]}}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.allowedIps.join() == 203.0.113.0/24,2001:db8::1/128
+
+### Use the key from another address
+# Expected: 403 with code api_key_address_not_allowed.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer {{createKey.data.attributes.key}}
+
+?? status == 403
+?? js response.parsedBody.errors[0].code == api_key_address_not_allowed
+
+### Limit the key to an invalid range
+# Expected: 422 with code invalid_format on /data/attributes/allowedIps: the
+# address has bits set after the prefix.
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "id": "{{createKey.data.id}}", "attributes": {"allowedIps": ["203.0.113.7/24"]}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].source.pointer == /data/attributes/allowedIps
+
+### Accept the key from any address again
+# Expected: 200 with no ranges.
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "id": "{{createKey.data.id}}", "attributes": {"allowedIps": []}}}
+
+?? status == 200
+?? js response.parsedBody.data.attributes.allowedIps.length == 0
+
+### Use the key again
+# Expected: 200.
+# @no-cookie-jar
+GET {{baseUrl}}/api/v1/programs
+Authorization: Bearer {{createKey.data.attributes.key}}
+
+?? status == 200
+
 ### Delete the active key for good
 # Expected: 409 with code api_key_active: a key is revoked first.
 # @no-cookie-jar
@@ -121,6 +179,19 @@ Authorization: Bearer {{createKey.data.attributes.key}}
 
 ?? status == 401
 ?? js response.parsedBody.errors[0].code == unauthenticated
+
+### Limit the revoked key
+# Expected: 409 with code api_key_revoked.
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/v1/api-keys/{{createKey.data.id}}
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "apiKeys", "id": "{{createKey.data.id}}", "attributes": {"allowedIps": []}}}
+
+?? status == 409
+?? js response.parsedBody.errors[0].code == api_key_revoked
 
 ### Delete the revoked key for good
 # Expected: 204: the key leaves the list, while its transactions still name it.

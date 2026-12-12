@@ -373,7 +373,8 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "operator_invited",
       "operator_revoked",
       "signed_in_with_demo_link",
-      "import_created"
+      "import_created",
+      "api_key_allowed_ips_set"
     ]
 
     actor = reference.(["users", "apiKeys"])

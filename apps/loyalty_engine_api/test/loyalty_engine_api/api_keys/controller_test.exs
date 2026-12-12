@@ -204,6 +204,100 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert :api_key_archived in audit_actions(partner)
   end
 
+  test "[RM_11_3] a key created with address ranges reaches the partner's data only from them",
+       %{token: token, partner: partner} do
+    conn =
+      token
+      |> bearer()
+      |> put_req_header("content-type", @media_type)
+      |> post(
+        ~p"/api/v1/api-keys",
+        Jason.encode!(%{
+          "data" => %{
+            "type" => "apiKeys",
+            "attributes" => %{"name" => "Shop", "allowedIps" => ["203.0.113.0/24", "2001:db8::1"]}
+          }
+        })
+      )
+
+    assert %{"data" => %{"attributes" => %{"key" => key, "allowedIps" => allowed_ips}}} =
+             json_response(conn, 201, @media_type)
+
+    assert allowed_ips == ["203.0.113.0/24", "2001:db8::1/128"]
+
+    from = fn address -> %{bearer(key) | remote_ip: address} end
+
+    assert from.({203, 0, 113, 7}) |> get(~p"/api/v1/programs") |> json_response(200, @media_type)
+
+    conn = from.({198, 51, 100, 1}) |> get(~p"/api/v1/programs")
+
+    assert %{"errors" => [%{"code" => "api_key_address_not_allowed"}]} =
+             json_response(conn, 403, @media_type)
+
+    assert [%{"attributes" => %{"allowedIps" => ^allowed_ips}}] =
+             token
+             |> bearer()
+             |> get(~p"/api/v1/api-keys")
+             |> json_response(200, @media_type)
+             |> Map.fetch!("data")
+
+    assert :api_key_created in audit_actions(partner)
+  end
+
+  test "[RM_11_3] a partner user replaces the address ranges of an active key",
+       %{token: token, partner: partner} do
+    %{"data" => %{"id" => id, "attributes" => %{"key" => key, "allowedIps" => []}}} =
+      token |> bearer() |> create_key() |> json_response(201, @media_type)
+
+    set = fn allowed_ips ->
+      token
+      |> bearer()
+      |> put_req_header("content-type", @media_type)
+      |> patch(
+        ~p"/api/v1/api-keys/#{id}",
+        Jason.encode!(%{
+          "data" => %{
+            "type" => "apiKeys",
+            "id" => id,
+            "attributes" => %{"allowedIps" => allowed_ips}
+          }
+        })
+      )
+    end
+
+    assert %{"data" => %{"attributes" => %{"allowedIps" => ["203.0.113.7/32"]}}} =
+             json_response(set.(["203.0.113.7"]), 200, @media_type)
+
+    conn = key |> bearer() |> get(~p"/api/v1/programs")
+
+    assert %{"errors" => [%{"code" => "api_key_address_not_allowed"}]} =
+             json_response(conn, 403, @media_type)
+
+    assert [
+             %{
+               "code" => "invalid_format",
+               "source" => %{"pointer" => "/data/attributes/allowedIps"}
+             }
+           ] =
+             json_response(set.(["203.0.113.7/24"]), 422, @media_type)["errors"]
+
+    assert %{"data" => %{"attributes" => %{"allowedIps" => []}}} =
+             json_response(set.([]), 200, @media_type)
+
+    assert key |> bearer() |> get(~p"/api/v1/programs") |> json_response(200, @media_type)
+    assert :api_key_allowed_ips_set in audit_actions(partner)
+
+    token |> bearer() |> delete(~p"/api/v1/api-keys/#{id}") |> json_response(200, @media_type)
+
+    assert %{"errors" => [%{"code" => "api_key_revoked"}]} =
+             json_response(set.([]), 409, @media_type)
+
+    conn = key |> bearer() |> patch(~p"/api/v1/api-keys/#{id}")
+
+    assert %{"errors" => [%{"code" => "api_key_not_allowed"}]} =
+             json_response(conn, 403, @media_type)
+  end
+
   defp audit_actions(partner) do
     {:ok, %{entries: entries}} = Audit.list_entries(%{}, %{partner_id: partner})
     Enum.map(entries, & &1.action)

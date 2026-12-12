@@ -1,7 +1,7 @@
 defmodule LoyaltyEngine.Identity.Ports.ApiKeyManager do
   @moduledoc """
   Outbound port of the client that manages a partner's API keys: it stores,
-  lists, revokes, and archives them (D47).
+  lists, revokes, and archives them, and replaces their address ranges (D47).
   """
 
   alias LoyaltyEngine.Identity.ApiKey
@@ -27,6 +27,15 @@ defmodule LoyaltyEngine.Identity.Ports.ApiKeyManager do
               revoked_by_user_id :: Ecto.UUID.t()
             ) ::
               {:ok, ApiKey.t()} | {:error, :not_found}
+
+  @doc """
+  Replaces the address ranges of a partner's active key by public id with
+  ranges already in canonical form. Returns `{:error, :revoked}` for a revoked
+  key, and `{:error, :not_found}` for an archived key, a key of another
+  partner, or none.
+  """
+  @callback update_allowed_ips(partner_id :: Ecto.UUID.t(), Ecto.UUID.t(), [String.t()]) ::
+              {:ok, ApiKey.t()} | {:error, :revoked | :not_found}
 
   @doc """
   Archives a partner's revoked key by public id at the given time, so no list

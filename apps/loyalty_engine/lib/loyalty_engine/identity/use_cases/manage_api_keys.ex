@@ -1,9 +1,10 @@
 defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
   @moduledoc """
   Use case that creates, lists, revokes, and archives the API keys of a
-  partner (D42, D47): its own users and operators, who act for any partner
-  (D52), manage them, and each key records who created and who revoked it. The secret of a
-  new key is returned only when it is created.
+  partner, and replaces the address ranges an active key may be used from
+  (D42, D47): its own users and operators, who act for any partner (D52),
+  manage them, and each key records who created and who revoked it. The
+  secret of a new key is returned only when it is created.
   """
 
   alias LoyaltyEngine.Identity.ApiKey
@@ -18,7 +19,10 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
   @typedoc "Why a user may not manage a partner's keys."
   @type not_allowed :: :not_allowed
 
-  @doc "Creates a key of the partner with a name, recording the user who creates it."
+  @doc """
+  Creates a key of the partner with a name and, optionally, the address ranges
+  it may be used from, recording the user who creates it.
+  """
   @spec create(User.t(), Ecto.UUID.t(), term()) ::
           {:ok, created()} | {:error, {:invalid, ApiKey.errors()} | not_allowed()}
   def create(user, partner_id, attrs) do
@@ -52,6 +56,23 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
   end
 
   @doc """
+  Replaces the address ranges of an active key of the partner by public id
+  with `allowed_ips`; an empty list allows any address.
+  """
+  @spec set_allowed_ips(User.t(), Ecto.UUID.t(), term(), term()) ::
+          {:ok, ApiKey.t()}
+          | {:error, {:invalid, ApiKey.errors()} | :revoked | :not_found | not_allowed()}
+  def set_allowed_ips(user, partner_id, public_id, attrs) do
+    changeset = ApiKey.allowed_ips_changeset(%ApiKey{}, attrs)
+
+    with :ok <- allowed(user, partner_id),
+         {:ok, public_id} <- PublicId.cast(public_id),
+         {:ok, %ApiKey{allowed_ips: allowed_ips}} <- valid(changeset) do
+      api_key_manager().update_allowed_ips(partner_id, public_id, allowed_ips)
+    end
+  end
+
+  @doc """
   Archives a revoked key of the partner by public id, its deletion for good:
   no list shows it again, while its transactions still name it.
   """
@@ -63,6 +84,11 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageApiKeys do
       api_key_manager().archive(partner_id, public_id, DateTime.utc_now())
     end
   end
+
+  defp valid(%Ecto.Changeset{valid?: true} = changeset),
+    do: {:ok, Ecto.Changeset.apply_changes(changeset)}
+
+  defp valid(changeset), do: {:error, {:invalid, ApiKey.error_codes(changeset)}}
 
   defp allowed(user, partner_id),
     do: if(User.manages_partner?(user, partner_id), do: :ok, else: {:error, :not_allowed})
