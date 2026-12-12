@@ -224,9 +224,10 @@ service.
 
 ## Tuning
 
-Since step 11.9 the validities of links and sessions, the sign-in rate
-limits, the import limits and pipeline, and the webhook queue read their
-values from the environment, with the code's former values as defaults (D70).
+Since step 11.9 the validities of links and sessions, and since step 11.4
+those of personal tokens, the sign-in rate limits, the import limits and
+pipeline, and the webhook queue read their values from the environment, with
+the code's former values as defaults (D70).
 [The configuration](CONFIGURATION.md) lists the variables. To change one, set
 it in the `[env]` section of `fly.toml` and deploy, or with `fly secrets set`
 to apply it with a restart. An invalid value stops the release, and the

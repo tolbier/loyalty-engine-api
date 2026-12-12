@@ -525,10 +525,11 @@ with a step for each improvement that the review finds.
   IPv4 or IPv6 CIDR ranges, set when it is created and editable later: a key
   with one authenticates only from those addresses, and from any other answers
   `403`. Amend D47.
-- [ ] **11.4** Make personal tokens expire, 24 hours after they are created by
+- [x] **11.4** Make personal tokens expire, 24 hours after they are created by
   default and at most 30 days, as the user asks, and existing tokens 24 hours
   after the migration. An expired token never authenticates, and the list
-  shows when each expires. Amend D42.
+  shows when each expires. Both values are configurable and published in
+  `GET /api/v1/settings`. Amend D42.
 - [ ] **11.5** Require the creator of an API key: delete for good the keys
   without one, made before step 7.17, with the transactions they recorded and
   what depends on them, and make `created_by_user_id` not null. Amend D52 and

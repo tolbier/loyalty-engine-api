@@ -10,11 +10,15 @@ defmodule LoyaltyEngine.Identity.Ports.PersonalTokenManager do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @doc "Stores a new named personal token of a user."
-  @callback insert_personal(User.t(), hash :: binary(), name :: String.t()) ::
-              {:ok, UserToken.t()}
+  @doc "Stores a new named personal token of a user, which expires at `expires_at`."
+  @callback insert_personal(
+              User.t(),
+              hash :: binary(),
+              name :: String.t(),
+              expires_at :: DateTime.t()
+            ) :: {:ok, UserToken.t()}
 
-  @doc "Lists a user's personal tokens, oldest first."
+  @doc "Lists a user's personal tokens, oldest first, expired ones included."
   @callback list_personal(User.t()) :: [UserToken.t()]
 
   @doc "Deletes a personal token of a user by public id."

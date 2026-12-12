@@ -547,4 +547,40 @@ defmodule LoyaltyEngine.IdentityTest do
 
     assert {:ok, _verified} = Identity.verify_email(valid)
   end
+
+  test "[RM_11_4] a personal token expires after 24 hours, or the days asked, at most 30" do
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    before = DateTime.utc_now()
+
+    assert {:ok, %{token: day}} = Identity.create_personal_token(user, %{name: "CLI"})
+
+    assert {:ok, %{token: unset}} =
+             Identity.create_personal_token(user, %{name: "CLI", expires_in_days: nil})
+
+    assert {:ok, %{token: month}} =
+             Identity.create_personal_token(user, %{name: "CI", expires_in_days: 30})
+
+    assert DateTime.diff(day.expires_at, before, :hour) == 24
+    assert DateTime.diff(unset.expires_at, before, :hour) == 24
+    assert DateTime.diff(month.expires_at, before, :day) == 30
+
+    for days <- [0, 31, -1, 1.5, "7", "many"] do
+      assert Identity.create_personal_token(user, %{name: "CLI", expires_in_days: days}) ==
+               {:error, {:invalid, %{expires_in_days: :out_of_range}}}
+    end
+  end
+
+  test "[RM_11_4] an expired personal token never authenticates" do
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, %{token: token, secret: secret}} = Identity.create_personal_token(user, %{name: "CLI"})
+
+    Repo.query!(
+      "UPDATE identity.users_tokens SET expires_at = now() - interval '1 second' WHERE public_id = $1",
+      [Ecto.UUID.dump!(token.public_id)]
+    )
+
+    assert Identity.authenticate(:personal, secret) == {:error, :unauthenticated}
+    assert [%{public_id: public_id}] = Identity.list_personal_tokens(user)
+    assert public_id == token.public_id
+  end
 end

@@ -40,6 +40,8 @@ unit its name gives, with the value the code had as its default (D70):
 | `SIGN_IN_LINK_VALIDITY_MINUTES` | How long an emailed sign-in link works | 15 |
 | `INVITATION_VALIDITY_DAYS` | How long an invitation's link works (D51) | 7 |
 | `SESSION_VALIDITY_DAYS` | How long a web session lasts, and its cookie | 60 |
+| `PERSONAL_TOKEN_VALIDITY_HOURS` | How long a personal token lasts when it asks for no validity, since step 11.4 (D42) | 24 |
+| `PERSONAL_TOKEN_MAX_VALIDITY_DAYS` | The most days a personal token may ask for in `expiresInDays`, since step 11.4 | 30 |
 | `EMAIL_VERIFICATION_VALIDITY_MINUTES` | How long a member's email verification link works (D67) | 15 |
 | `SIGN_IN_RATE_WINDOW_MINUTES` | The window of the limits on requests for links | 60 |
 | `SIGN_IN_RATE_PER_ADDRESS` | The requests for links from one client address per window | 20 |
@@ -141,6 +143,7 @@ apply them, so configured values are included (D71):
 | `pagination` | `defaultSize`, `maxSize` | `Infrastructure.Page`, with `PAGE_DEFAULT_SIZE` and `PAGE_MAX_SIZE` |
 | `movements` | `maxAmount` | `MovementRequest` |
 | `apiKeys` | `maxAllowedIps` | `ApiKey` |
+| `personalTokens` | `defaultValiditySeconds`, `maxValidityDays` | `ManagePersonalTokens`, with `PERSONAL_TOKEN_VALIDITY_HOURS` and `PERSONAL_TOKEN_MAX_VALIDITY_DAYS`, since step 11.4 |
 
 It describes the API, not the caller: clients read it to adapt, and keep their
 own choices, such as a view's page size, in their code. The partner API's
@@ -150,5 +153,5 @@ Its descriptions of the configured limits state the defaults and point to
 `settings`, since the document is built at compile time. The longest names
 and references stay written in each resource's schema.
 
-Step 11.4 adds the personal tokens' default and longest validity, 24 hours and
-30 days, as configuration too.
+Since step 11.4 the personal tokens' default and longest validity, 24 hours
+and 30 days, are configuration too, and `settings` publishes them.

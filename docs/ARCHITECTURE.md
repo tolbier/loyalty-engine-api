@@ -466,6 +466,7 @@ flowchart LR
   S -->|pagination| P[Infrastructure.Page.default_size, max_size]
   S -->|movements| L[Ledger.max_amount]
   S -->|apiKeys| K[Identity.max_allowed_ips]
+  S -->|personalTokens| T[Identity.personal_token_validity_s, max_personal_token_days]
 ```
 
 It describes the API, not the caller: clients read it to adapt, and keep
@@ -1186,8 +1187,8 @@ requires these credentials or an API key (D48).
 | `POST /api/v1/sessions` | `signIn` | The link's token in the body | `201`, the user, a CSRF token, and the `le_session` cookie |
 | `DELETE /api/v1/sessions/current` | `signOut` | Cookie and `X-CSRF-Token` | `204`, the session and cookie deleted |
 | `GET /api/v1/me` | `fetchCurrentUser` | Cookie or bearer token | `200`, the user and roles, and a CSRF token with the cookie |
-| `GET /api/v1/me/tokens` | `listPersonalTokens` | Cookie or bearer token | `200`, without secrets |
-| `POST /api/v1/me/tokens` | `createPersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `201`, the secret shown once |
+| `GET /api/v1/me/tokens` | `listPersonalTokens` | Cookie or bearer token | `200`, without secrets, expired ones included, with their `expiresAt` |
+| `POST /api/v1/me/tokens` | `createPersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `201`, the secret shown once, with `expiresAt`: after `expiresInDays`, from 1 to 30 by default, or 24 hours by default; `422` `out_of_range` for another validity |
 | `DELETE /api/v1/me/tokens/:id` | `revokePersonalToken` | Cookie and `X-CSRF-Token`, or bearer token | `204`, or `404` for a token of someone else |
 | `GET /api/v1/api-keys` | `listApiKeys` | A partner user's cookie or personal token | `200`, the partner's keys, revoked ones included and archived ones not, without secrets |
 | `POST /api/v1/api-keys` | `createApiKey` | A partner user's cookie and `X-CSRF-Token`, or personal token | `201`, the secret `le_live_<id>_<secret>` shown once |
@@ -1301,8 +1302,10 @@ sequenceDiagram
   without regard to case, and its `operator` flag, and `UserToken`, which
   stores the SHA-256 hash of each secret with its context: a sign-in link,
   valid once; an invitation, valid once (D51); a session; or a named
-  personal token, valid until revoked. The first three last 15 minutes, 7
-  days, and 60 days unless configured otherwise (D70). Its ports serve one
+  personal token, valid until its `expires_at` or until revoked. The first
+  three last 15 minutes, 7 days, and 60 days, and a personal token 24 hours,
+  or the days its user asks for, at most 30, unless configured otherwise
+  (D70, step 11.4). Its ports serve one
   client each (D46, D56): `UserRegistrar` for `RegisterUser`, implemented by
   `Adapters.Ecto.UserStore`; `SignInLinkIssuer` for `RequestSignInLink`,
   `InvitationIssuer` for `InviteUser`, `SessionStarter` for `SignIn`,

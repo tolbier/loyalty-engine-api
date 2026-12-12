@@ -8,6 +8,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Infrastructure.Repo
 
   @media_type "application/vnd.api+json"
 
@@ -40,12 +41,17 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
     |> get_in(["meta", "csrfToken"])
   end
 
-  defp create_token(conn, name) do
+  defp create_token(conn, name, attributes \\ %{}) do
     conn
     |> put_req_header("content-type", @media_type)
     |> post(~p"/api/v1/me/tokens", %{
-      "data" => %{"type" => "personalTokens", "attributes" => %{"name" => name}}
+      "data" => %{"type" => "personalTokens", "attributes" => Map.put(attributes, "name", name)}
     })
+  end
+
+  defp expiry(attributes) do
+    {:ok, expires_at, 0} = DateTime.from_iso8601(attributes["expiresAt"])
+    expires_at
   end
 
   describe "GET /api/v1/me" do
@@ -167,6 +173,61 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
                json_response(response, 403, @media_type)["errors"]
 
       assert_documented(response)
+    end
+
+    test "[RM_11_4] a token expires after 24 hours, or the days asked, which the list shows",
+         %{session: session} do
+      conn =
+        session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
+
+      before = DateTime.utc_now()
+      day = conn |> create_token("CLI") |> json_response(201, @media_type)
+
+      month =
+        conn |> create_token("CI", %{"expiresInDays" => 30}) |> json_response(201, @media_type)
+
+      assert DateTime.diff(expiry(day["data"]["attributes"]), before, :hour) == 24
+      assert DateTime.diff(expiry(month["data"]["attributes"]), before, :day) == 30
+
+      listed = conn |> get(~p"/api/v1/me/tokens") |> json_response(200, @media_type)
+
+      assert Enum.map(listed["data"], &expiry(&1["attributes"])) ==
+               Enum.map([day, month], &expiry(&1["data"]["attributes"]))
+    end
+
+    test "[RM_11_4] answers 422 for a validity that is not a whole number of days from 1 to 30",
+         %{session: session} do
+      conn =
+        session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
+
+      for days <- [0, 31, 1.5, "7"] do
+        response = create_token(conn, "CLI", %{"expiresInDays" => days})
+
+        assert [
+                 %{
+                   "code" => "out_of_range",
+                   "detail" => "expiresInDays is not a whole number from 1 to 30",
+                   "source" => %{"pointer" => "/data/attributes/expiresInDays"}
+                 }
+               ] = json_response(response, 422, @media_type)["errors"]
+      end
+    end
+
+    test "[RM_11_4] an expired token answers 401" do
+      {:ok, user} = Identity.register_user(%{email: "grace@example.com"})
+
+      {:ok, %{token: token, secret: secret}} =
+        Identity.create_personal_token(user, %{name: "CLI"})
+
+      Repo.query!(
+        "UPDATE identity.users_tokens SET expires_at = now() WHERE public_id = $1",
+        [Ecto.UUID.dump!(token.public_id)]
+      )
+
+      response = secret |> with_bearer() |> get(~p"/api/v1/me")
+
+      assert [%{"code" => "unauthenticated"}] =
+               json_response(response, 401, @media_type)["errors"]
     end
   end
 

@@ -116,12 +116,28 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   def fetch_session_user(hash, valid_since), do: fetch_user(:session, hash, valid_since)
 
   @impl true
-  @spec fetch_personal_user(binary()) :: {:ok, User.t()} | {:error, :not_found}
-  def fetch_personal_user(hash), do: fetch_user(:personal, hash, nil)
+  @spec fetch_personal_user(binary(), DateTime.t()) :: {:ok, User.t()} | {:error, :not_found}
+  def fetch_personal_user(hash, now) do
+    query =
+      from t in valid(:personal, hash, nil),
+        where: t.expires_at > ^now,
+        join: u in assoc(t, :user),
+        select: u
+
+    fetch_one_user(query)
+  end
 
   @impl true
-  @spec insert_personal(User.t(), binary(), String.t()) :: {:ok, UserToken.t()}
-  def insert_personal(user, hash, name), do: insert(user, :personal, hash, name)
+  @spec insert_personal(User.t(), binary(), String.t(), DateTime.t()) :: {:ok, UserToken.t()}
+  def insert_personal(%User{id: user_id}, hash, name, expires_at) do
+    Repo.insert(%UserToken{
+      user_id: user_id,
+      context: :personal,
+      token_hash: hash,
+      name: name,
+      expires_at: expires_at
+    })
+  end
 
   @impl true
   @spec list_personal(User.t()) :: [UserToken.t()]
@@ -175,13 +191,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   defp demo_link_of(%User{id: user_id}),
     do: from(t in UserToken, where: t.user_id == ^user_id and t.context == :demo_link)
 
-  defp insert!(user, context, hash) do
-    {:ok, _token} = insert(user, context, hash, nil)
+  defp insert!(%User{id: user_id}, context, hash) do
+    Repo.insert!(%UserToken{user_id: user_id, context: context, token_hash: hash})
     :ok
   end
-
-  defp insert(%User{id: user_id}, context, hash, name),
-    do: Repo.insert(%UserToken{user_id: user_id, context: context, token_hash: hash, name: name})
 
   # The tokens of a context and hash, issued at or after `valid_since` unless it is `nil`.
   defp valid(context, hash, nil),
@@ -191,8 +204,12 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
     do: from(t in valid(context, hash, nil), where: t.inserted_at >= ^valid_since)
 
   defp fetch_user(context, hash, valid_since) do
-    query = from t in valid(context, hash, valid_since), join: u in assoc(t, :user), select: u
+    fetch_one_user(
+      from t in valid(context, hash, valid_since), join: u in assoc(t, :user), select: u
+    )
+  end
 
+  defp fetch_one_user(query) do
     case Repo.one(query) do
       %User{} = user -> {:ok, with_links(user)}
       nil -> {:error, :not_found}

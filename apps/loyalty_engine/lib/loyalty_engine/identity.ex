@@ -106,16 +106,28 @@ defmodule LoyaltyEngine.Identity do
   defdelegate sign_out(session_token), to: SignIn, as: :sign_out
 
   @doc """
-  Creates a personal token with a `:name` for a user's tools. Its secret is
-  returned only here.
+  Creates a personal token with a `:name` for a user's tools, which expires
+  after `:expires_in_days`, or after the configured validity when it is `nil`
+  (step 11.4). Its secret is returned only here.
   """
   @spec create_personal_token(User.t(), term()) ::
           {:ok, ManagePersonalTokens.created()} | {:error, {:invalid, UserToken.errors()}}
   defdelegate create_personal_token(user, attrs), to: ManagePersonalTokens, as: :create
 
-  @doc "Lists a user's personal tokens, oldest first, without their secrets."
+  @doc """
+  Lists a user's personal tokens, oldest first, without their secrets,
+  expired ones included.
+  """
   @spec list_personal_tokens(User.t()) :: [UserToken.t()]
   defdelegate list_personal_tokens(user), to: ManagePersonalTokens, as: :list
+
+  @doc "How long a personal token lasts when its user asks for no validity, in seconds (step 11.4)."
+  @spec personal_token_validity_s() :: pos_integer()
+  defdelegate personal_token_validity_s(), to: ManagePersonalTokens, as: :default_validity_s
+
+  @doc "The most days that a personal token may last (step 11.4)."
+  @spec max_personal_token_days() :: pos_integer()
+  defdelegate max_personal_token_days(), to: ManagePersonalTokens, as: :max_validity_days
 
   @doc """
   The users of a partner, oldest first, to one of them or to an operator;

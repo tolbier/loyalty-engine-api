@@ -13,6 +13,7 @@ defmodule LoyaltyEngine.Identity.Ports.TokenVerifier do
   @callback fetch_session_user(hash :: binary(), valid_since :: DateTime.t()) ::
               {:ok, User.t()} | {:error, :not_found}
 
-  @doc "Returns the user of a personal token, which is valid until it is deleted."
-  @callback fetch_personal_user(hash :: binary()) :: {:ok, User.t()} | {:error, :not_found}
+  @doc "Returns the user of a personal token that expires after `now`."
+  @callback fetch_personal_user(hash :: binary(), now :: DateTime.t()) ::
+              {:ok, User.t()} | {:error, :not_found}
 end

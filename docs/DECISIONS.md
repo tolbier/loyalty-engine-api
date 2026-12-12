@@ -1942,7 +1942,8 @@ as the real HTTP stack, and still merge.
 
 ## D42. Sign people in with magic links and partner systems with API keys
 
-**Status.** Accepted in step 7.2; implemented by steps 7.3 to 7.10.
+**Status.** Accepted in step 7.2; implemented by steps 7.3 to 7.10; amended
+in step 11.4.
 
 **Context.** The demo API is public: anyone can register members and move
 points, and the web client is behind Cloudflare Access because it has no
@@ -1978,6 +1979,18 @@ session can live in an `HttpOnly` cookie.
     allowed origins, since other subdomains of `tolbier.com` share the site.
   - Tools such as httpyac, `curl`, and `mix requests` use personal tokens in
     `Authorization: Bearer`, which need no CSRF token.
+  - Since step 11.4 a personal token expires: a token forgotten in a tool's
+    file, or leaked, otherwise kept its user's rights, an operator's
+    included, until revoked. `POST /me/tokens` takes an optional
+    `expiresInDays`, from 1 to `PERSONAL_TOKEN_MAX_VALIDITY_DAYS`, 30 by
+    default; without it the token lasts `PERSONAL_TOKEN_VALIDITY_HOURS`, 24
+    by default (D70). Other values answer `422` `out_of_range`, a JSON
+    string included. `users_tokens.expires_at` keeps the expiry, required
+    exactly for personal tokens; an expired token answers `401` and stays
+    listed, with its `expiresAt`, until revoked. The tokens made before step
+    11.4 expired 24 hours after its migration. `GET /api/v1/settings`
+    publishes both values (D71), and the OpenAPI document states the
+    defaults, since it is built at compile time.
   - `GET /api/v1/me` returns the current user and their roles, so the app
     shows the sections those roles allow.
 - **API keys.** A partner user creates and revokes the partner's keys. A key
@@ -2038,6 +2051,8 @@ secret against every stored hash.
 - The member emails stop being public, closing what D21 left open.
 - Sign-in depends on email delivery; losing the domain or the provider's
   account blocks it.
+- Since step 11.4 a tool needs a new personal token at least every 30 days by
+  default; `mix requests` creates its own in each run.
 - Passwords, social sign-in, and two-factor authentication can be added
   later without changing users, roles, or sessions.
 

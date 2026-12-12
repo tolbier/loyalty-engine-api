@@ -37,7 +37,8 @@ Content-Type: application/vnd.api+json
 }}
 
 ### Create a personal token with the session cookie
-# Expected: 201 with the token's secret, shown only now, and its Location.
+# Expected: 201 with the token's secret, shown only now, and its Location;
+# it expires after 24 hours, since it asks for no validity.
 # @name createToken
 # @no-cookie-jar
 POST {{baseUrl}}/api/v1/me/tokens
@@ -49,6 +50,21 @@ X-CSRF-Token: {{signIn.meta.csrfToken}}
 
 ?? status == 201
 ?? js response.parsedBody.data.attributes.token startsWith le_pat_
+?? js Math.round((new Date(response.parsedBody.data.attributes.expiresAt) - new Date(response.parsedBody.data.attributes.insertedAt)) / 3600000) == 24
+
+### Create a personal token that lasts 7 days
+# Expected: 201 with an expiresAt 7 days after its insertedAt.
+# @name createWeekToken
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/me/tokens
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "personalTokens", "attributes": {"name": "httpyac week", "expiresInDays": 7}}}
+
+?? status == 201
+?? js Math.round((new Date(response.parsedBody.data.attributes.expiresAt) - new Date(response.parsedBody.data.attributes.insertedAt)) / 86400000) == 7
 
 ### List the personal tokens with the new token
 # Expected: 200 with the tokens, without their secrets.
@@ -57,7 +73,8 @@ GET {{baseUrl}}/api/v1/me/tokens
 Authorization: Bearer {{createToken.data.attributes.token}}
 
 ?? status == 200
-?? js response.parsedBody.data.length >= 1
+?? js response.parsedBody.data.length >= 2
+?? js response.parsedBody.data.every((token) => token.attributes.expiresAt) == true
 
 ### Create a token without a name, with the bearer token and no CSRF token
 # Expected: 422 with code required on /data/attributes/name.
@@ -71,10 +88,32 @@ Authorization: Bearer {{createToken.data.attributes.token}}
 ?? status == 422
 ?? js response.parsedBody.errors[0].code == required
 
+### Create a token for longer than 30 days
+# Expected: 422 with code out_of_range on /data/attributes/expiresInDays.
+# @no-cookie-jar
+POST {{baseUrl}}/api/v1/me/tokens
+Content-Type: application/vnd.api+json
+Authorization: Bearer {{createToken.data.attributes.token}}
+
+{"data": {"type": "personalTokens", "attributes": {"name": "httpyac", "expiresInDays": 31}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == out_of_range
+?? js response.parsedBody.errors[0].source.pointer == /data/attributes/expiresInDays
+
 ### Revoke the token
 # Expected: 204.
 # @no-cookie-jar
 DELETE {{baseUrl}}/api/v1/me/tokens/{{createToken.data.id}}
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+?? status == 204
+
+### Revoke the 7-day token
+# Expected: 204.
+# @no-cookie-jar
+DELETE {{baseUrl}}/api/v1/me/tokens/{{createWeekToken.data.id}}
 Cookie: le_session={{session}}
 X-CSRF-Token: {{signIn.meta.csrfToken}}
 
