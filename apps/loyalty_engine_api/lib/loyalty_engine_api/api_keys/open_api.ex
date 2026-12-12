@@ -50,7 +50,7 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
     @spec relationships() :: %{atom() => Schema.t()}
     def relationships do
       %{
-        createdBy: OpenApiSchema.to_one("users", true),
+        createdBy: OpenApiSchema.to_one("users"),
         revokedBy: OpenApiSchema.to_one("users", true)
       }
     end

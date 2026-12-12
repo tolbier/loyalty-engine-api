@@ -207,7 +207,7 @@
                 "properties": {
                   "data": {
                     "additionalProperties": false,
-                    "nullable": true,
+                    "nullable": false,
                     "properties": {
                       "id": {
                         "type": "string"
@@ -1319,7 +1319,7 @@
                 "properties": {
                   "data": {
                     "additionalProperties": false,
-                    "nullable": true,
+                    "nullable": false,
                     "properties": {
                       "id": {
                         "type": "string"

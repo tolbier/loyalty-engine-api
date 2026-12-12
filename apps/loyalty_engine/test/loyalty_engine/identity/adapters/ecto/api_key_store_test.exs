@@ -10,9 +10,11 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
   alias LoyaltyEngine.Infrastructure.Repo
 
   defp insert!(partner_id, name \\ "Shop") do
+    creator = insert_user!("creator-#{System.unique_integer([:positive])}@example.com")
+
     {:ok, api_key} =
       partner_id
-      |> ApiKey.create_changeset(ApiKey.generate(), nil, %{name: name})
+      |> ApiKey.create_changeset(ApiKey.generate(), creator, %{name: name})
       |> ApiKeyStore.insert()
 
     api_key
@@ -70,9 +72,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
 
     insert = fn partner_id, lookup_id ->
       error_code(
-        "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
-          "VALUES (gen_random_uuid(), $1, $2, 'x', 'Shop', now())",
-        [Ecto.UUID.dump!(partner_id), lookup_id]
+        "INSERT INTO identity.api_keys " <>
+          "(public_id, partner_id, lookup_id, secret_hash, name, created_by_user_id, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, $2, 'x', 'Shop', $3, now())",
+        [Ecto.UUID.dump!(partner_id), lookup_id, Ecto.UUID.dump!(api_key.created_by_user_id)]
       )
     end
 
@@ -104,7 +107,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
   } do
     {:ok, restricted} =
       partner
-      |> ApiKey.create_changeset(ApiKey.generate(), nil, %{
+      |> ApiKey.create_changeset(ApiKey.generate(), insert_user!("ranges@example.com"), %{
         name: "Shop",
         allowed_ips: ["203.0.113.0/24"]
       })
@@ -144,5 +147,13 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
 
     assert %{num_rows: 1} = Repo.query!(sql, [20, api_key.id])
     assert error_code(sql, [21, api_key.id]) == :check_violation
+  end
+
+  test "[RM_11_5] the table requires the user who created a key", %{partner: partner} do
+    assert error_code(
+             "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
+               "VALUES (gen_random_uuid(), $1, 'no-creator', 'x', 'Shop', now())",
+             [Ecto.UUID.dump!(partner)]
+           ) == :not_null_violation
   end
 end

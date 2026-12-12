@@ -126,7 +126,7 @@ classDiagram
       timestamp last_used_at nullable
       timestamp revoked_at nullable
       timestamp archived_at nullable
-      uuid created_by_user_id FK, nullable
+      uuid created_by_user_id FK
       uuid revoked_by_user_id FK, nullable
       timestamp inserted_at
     }
@@ -549,7 +549,7 @@ key with restricted deletion protects them.
 | A transaction is recorded by at most one user or API key, which exists; earlier ones by none | The use cases set the API's actor outside the fingerprint (D52) | Check `transactions_one_actor`, foreign keys to `users.public_id` and `api_keys.public_id` with restricted deletion |
 | An entry's amount is a non-zero integer | `Entry.record_changeset/2` | Check `entries_amount_not_zero` |
 | A transaction has entries, and they sum to zero per currency | `Transaction.record_changeset/1`, with each entry's currency | Deferred constraint triggers `transactions_balanced` and `entries_balanced`, checked at commit |
-| Transactions and entries are never updated, deleted, or truncated | — | Triggers `transactions_immutable`, `entries_immutable`, and their `_not_truncated` triggers |
+| Transactions and entries are never updated, deleted, or truncated | — | Triggers `transactions_immutable`, `entries_immutable`, and their `_not_truncated` triggers; only the migration of step 11.5 disabled them, to delete what the keys without a creator did (D29) |
 | Entries are inserted only with their transaction, in the same database transaction | The store inserts them together | Triggers `transactions_noted` and `entries_with_new_transaction`, since step 6.15 |
 
 A member account's `balance` is a projection: the adapter that records entries
@@ -664,7 +664,7 @@ erDiagram
     text_array allowed_ips
     timestamp last_used_at "nullable"
     timestamp revoked_at "nullable"
-    uuid created_by_user_id FK "nullable"
+    uuid created_by_user_id FK
     uuid revoked_by_user_id FK "nullable"
     timestamp archived_at "nullable"
     timestamp inserted_at
@@ -728,7 +728,7 @@ hash of the whole secret is stored.
 | `allowed_ips` | text[] | The IPv4 or IPv6 ranges, in canonical CIDR form, the key authenticates from; empty, the default, for any address; at most 20 (`api_keys_allowed_ips_count`), since step 11.3 (D47) |
 | `last_used_at` | timestamp | Set each time the key authenticates a request |
 | `revoked_at` | timestamp | Set once when revoked; a revoked key never authenticates |
-| `created_by_user_id` | UUID | The user who created it, foreign key to `users.public_id`; empty before step 7.17 (D52) |
+| `created_by_user_id` | UUID | Required, the user who created it, foreign key to `users.public_id` (D52); since step 11.5, which deleted the keys made before step 7.17 without one |
 | `revoked_by_user_id` | UUID | The user who revoked it, set with `revoked_at` and kept on a later revocation (D52) |
 | `archived_at` | timestamp | Set when the partner deletes a revoked key for good, since step 8.17; only a revoked key (`archived_after_revoked`) |
 | `inserted_at` | timestamp | When it was created |
