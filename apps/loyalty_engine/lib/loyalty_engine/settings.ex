@@ -35,7 +35,8 @@ defmodule LoyaltyEngine.Settings do
           },
           pagination: %{default_size: pos_integer(), max_size: pos_integer()},
           movements: %{max_amount: pos_integer()},
-          api_keys: %{max_allowed_ips: pos_integer()}
+          api_keys: %{max_allowed_ips: pos_integer()},
+          personal_tokens: %{default_validity_s: pos_integer(), max_validity_days: pos_integer()}
         }
 
   @doc "The limits in force."
@@ -50,7 +51,11 @@ defmodule LoyaltyEngine.Settings do
       },
       pagination: %{default_size: Page.default_size(), max_size: Page.max_size()},
       movements: %{max_amount: Ledger.max_amount()},
-      api_keys: %{max_allowed_ips: Identity.max_allowed_ips()}
+      api_keys: %{max_allowed_ips: Identity.max_allowed_ips()},
+      personal_tokens: %{
+        default_validity_s: Identity.personal_token_validity_s(),
+        max_validity_days: Identity.max_personal_token_days()
+      }
     }
   end
 end

@@ -95,7 +95,8 @@ read_header = fn variable, default ->
 end
 
 minute_s = 60
-day_s = 24 * 60 * minute_s
+hour_s = 60 * minute_s
+day_s = 24 * hour_s
 
 # --- Server and network ------------------------------------------------------
 
@@ -229,7 +230,8 @@ sign_in_url =
     :prod -> read_required.("SIGN_IN_URL", "https://app.example.com/sign-in")
   end
 
-# How long each sign-in credential works (D42, D51, D67), in seconds, and
+# How long each sign-in credential works (D42, D51, D67), in seconds, the
+# longest a personal token may ask for, in days (step 11.4), and
 # whether the operators' permanent demo links sign in (D65): off unless
 # DEMO_LINKS_ENABLED is true, and on in tests.
 config :loyalty_engine, LoyaltyEngine.Identity,
@@ -239,6 +241,8 @@ config :loyalty_engine, LoyaltyEngine.Identity,
   sign_in_link_validity_s: read_tuning.("SIGN_IN_LINK_VALIDITY_MINUTES", "15") * minute_s,
   invitation_validity_s: read_tuning.("INVITATION_VALIDITY_DAYS", "7") * day_s,
   session_validity_s: read_tuning.("SESSION_VALIDITY_DAYS", "60") * day_s,
+  personal_token_validity_s: read_tuning.("PERSONAL_TOKEN_VALIDITY_HOURS", "24") * hour_s,
+  personal_token_max_validity_days: read_tuning.("PERSONAL_TOKEN_MAX_VALIDITY_DAYS", "30"),
   email_verification_validity_s:
     read_tuning.("EMAIL_VERIFICATION_VALIDITY_MINUTES", "15") * minute_s,
   demo_links_enabled:

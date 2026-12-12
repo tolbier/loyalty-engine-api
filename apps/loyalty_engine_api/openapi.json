@@ -2661,6 +2661,11 @@
               "attributes": {
                 "additionalProperties": false,
                 "properties": {
+                  "expiresInDays": {
+                    "description": "The days the token lasts, at most 30 by default; when not given, 24 hours by default. See GET /api/v1/settings",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
                   "name": {
                     "maxLength": 100,
                     "type": "string"
@@ -3119,6 +3124,11 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "expiresAt": {
+                "description": "When the token stops authenticating",
+                "format": "date-time",
+                "type": "string"
+              },
               "insertedAt": {
                 "format": "date-time",
                 "type": "string"
@@ -3133,6 +3143,7 @@
               }
             },
             "required": [
+              "expiresAt",
               "insertedAt",
               "name",
               "token"
@@ -3252,6 +3263,26 @@
                 ],
                 "type": "object"
               },
+              "personalTokens": {
+                "additionalProperties": false,
+                "properties": {
+                  "defaultValiditySeconds": {
+                    "description": "How long a personal token lasts when it asks for no validity",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxValidityDays": {
+                    "description": "The most days a personal token may ask for",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "defaultValiditySeconds",
+                  "maxValidityDays"
+                ],
+                "type": "object"
+              },
               "webhooks": {
                 "additionalProperties": false,
                 "properties": {
@@ -3293,6 +3324,7 @@
               "imports",
               "movements",
               "pagination",
+              "personalTokens",
               "webhooks"
             ],
             "type": "object"
@@ -3435,6 +3467,11 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "expiresAt": {
+                "description": "When the token stops authenticating",
+                "format": "date-time",
+                "type": "string"
+              },
               "insertedAt": {
                 "format": "date-time",
                 "type": "string"
@@ -3445,6 +3482,7 @@
               }
             },
             "required": [
+              "expiresAt",
               "insertedAt",
               "name"
             ],
@@ -8496,7 +8534,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Creates a token for tools, sent as `Authorization: Bearer <token>`. The\nsecret is in the answer only; store it then.\n",
+        "description": "Creates a token for tools, sent as `Authorization: Bearer <token>`. The\nsecret is in the answer only; store it then. The token expires after\n`expiresInDays`, from 1 to 30 by default, or after 24 hours by default\nwhen it is not given; an expired token answers `401`. `GET\n/api/v1/settings` gives the values in force.\n",
         "operationId": "createPersonalToken",
         "parameters": [
           {

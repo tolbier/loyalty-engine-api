@@ -29,7 +29,11 @@ defmodule LoyaltyEngineApi.Settings.JSON do
           },
           pagination: %{defaultSize: pagination.default_size, maxSize: pagination.max_size},
           movements: %{maxAmount: settings.movements.max_amount},
-          apiKeys: %{maxAllowedIps: settings.api_keys.max_allowed_ips}
+          apiKeys: %{maxAllowedIps: settings.api_keys.max_allowed_ips},
+          personalTokens: %{
+            defaultValiditySeconds: settings.personal_tokens.default_validity_s,
+            maxValidityDays: settings.personal_tokens.max_validity_days
+          }
         },
         links: %{self: ~p"/api/v1/settings"}
       }

@@ -22,6 +22,7 @@ Accept: application/vnd.api+json
 ?? js response.parsedBody.data.attributes.pagination.maxSize - response.parsedBody.data.attributes.pagination.defaultSize >= 0
 ?? js response.parsedBody.data.attributes.movements.maxAmount == 1000000000
 ?? js response.parsedBody.data.attributes.apiKeys.maxAllowedIps == 20
+?? js response.parsedBody.data.attributes.personalTokens.maxValidityDays > 0
 ?? js response.parsedBody.data.links.self == /api/v1/settings
 
 ### Read the limits with a query parameter

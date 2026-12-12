@@ -43,7 +43,12 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
           attributes:
             OpenApiSchema.object(%{
               name: %Schema{type: :string, maxLength: 100},
-              insertedAt: %Schema{type: :string, format: :"date-time"}
+              insertedAt: %Schema{type: :string, format: :"date-time"},
+              expiresAt: %Schema{
+                type: :string,
+                format: :"date-time",
+                description: "When the token stops authenticating"
+              }
             })
         )
         | title: "PersonalToken"
@@ -67,6 +72,11 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
             OpenApiSchema.object(%{
               name: %Schema{type: :string, maxLength: 100},
               insertedAt: %Schema{type: :string, format: :"date-time"},
+              expiresAt: %Schema{
+                type: :string,
+                format: :"date-time",
+                description: "When the token stops authenticating"
+              },
               token: %Schema{type: :string, description: "The secret, shown only once"}
             })
         )
@@ -153,7 +163,19 @@ defmodule LoyaltyEngineApi.Users.OpenApi do
       %{
         OpenApiSchema.request(
           "personalTokens",
-          OpenApiSchema.object(%{name: %Schema{type: :string, maxLength: 100}})
+          OpenApiSchema.object(
+            %{
+              name: %Schema{type: :string, maxLength: 100},
+              expiresInDays: %Schema{
+                type: :integer,
+                minimum: 1,
+                description:
+                  "The days the token lasts, at most 30 by default; when not given, " <>
+                    "24 hours by default. See GET /api/v1/settings"
+              }
+            },
+            [:expiresInDays]
+          )
         )
         | title: "PersonalTokenCreation"
       },

@@ -46,6 +46,12 @@ defmodule LoyaltyEngineApi.Settings.OpenApi do
               apiKeys:
                 OpenApiSchema.object(%{
                   maxAllowedIps: positive.("The most address ranges of a key")
+                }),
+              personalTokens:
+                OpenApiSchema.object(%{
+                  defaultValiditySeconds:
+                    positive.("How long a personal token lasts when it asks for no validity"),
+                  maxValidityDays: positive.("The most days a personal token may ask for")
                 })
             }),
           links: OpenApiSchema.object(%{self: %Schema{type: :string}})

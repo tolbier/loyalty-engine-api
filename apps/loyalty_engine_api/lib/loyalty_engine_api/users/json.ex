@@ -50,7 +50,7 @@ defmodule LoyaltyEngineApi.Users.JSON do
     %{
       type: "personalTokens",
       id: token.public_id,
-      attributes: %{name: token.name, insertedAt: token.inserted_at}
+      attributes: %{name: token.name, insertedAt: token.inserted_at, expiresAt: token.expires_at}
     }
   end
 end

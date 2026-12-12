@@ -47,7 +47,10 @@ defmodule LoyaltyEngineApi.Users.Controller do
     summary: "Create a personal token",
     description: """
     Creates a token for tools, sent as `Authorization: Bearer <token>`. The
-    secret is in the answer only; store it then.
+    secret is in the answer only; store it then. The token expires after
+    `expiresInDays`, from 1 to 30 by default, or after 24 hours by default
+    when it is not given; an expired token answers `401`. `GET
+    /api/v1/settings` gives the values in force.
     """,
     parameters: [OpenApiSchema.csrf_token_parameter()],
     security: OpenApiSchema.security(),
@@ -105,7 +108,8 @@ defmodule LoyaltyEngineApi.Users.Controller do
              :personal_token_created,
              fn ->
                Identity.create_personal_token(conn.assigns.current_user, %{
-                 name: attributes["name"]
+                 name: attributes["name"],
+                 expires_in_days: attributes["expiresInDays"]
                })
              end,
              &{{:personal_token, &1.token.public_id}, %{name: &1.token.name}}
@@ -153,14 +157,22 @@ defmodule LoyaltyEngineApi.Users.Controller do
 
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =
-      for {field, code} <- errors,
-          do: Error.invalid_attribute(to_string(field), code, detail(field, code))
+      for {field, code} <- errors do
+        attribute = attribute(field)
+        Error.invalid_attribute(attribute, code, detail(attribute, code))
+      end
 
     Response.send_errors(conn, 422, errors)
   end
 
   defp send_error(conn, {:error, reason}), do: Response.send_common_error(conn, reason)
 
-  defp detail(field, :required), do: "#{field} is required"
-  defp detail(field, :too_long), do: "#{field} is longer than 100 characters"
+  defp attribute(:expires_in_days), do: "expiresInDays"
+  defp attribute(field), do: to_string(field)
+
+  defp detail(attribute, :required), do: "#{attribute} is required"
+  defp detail(attribute, :too_long), do: "#{attribute} is longer than 100 characters"
+
+  defp detail(attribute, :out_of_range),
+    do: "#{attribute} is not a whole number from 1 to #{Identity.max_personal_token_days()}"
 end

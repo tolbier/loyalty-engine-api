@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.SettingsTest do
   alias LoyaltyEngine.Webhooks.Adapters.Oban.DeliveryWorker
   alias LoyaltyEngine.Webhooks.DeliveryPolicy
 
-  test "[RM_11_12] gives the limits in force, read from the contexts that apply them" do
+  test "[RM_11_4] gives the limits in force, the personal tokens' included, read from the contexts that apply them" do
     assert Settings.current() == %{
              webhooks: %{
                max_attempts: 8,
@@ -19,7 +19,8 @@ defmodule LoyaltyEngine.SettingsTest do
              imports: %{max_bytes: 10_000_000, max_lines: 50_000, max_line_bytes: 10_000},
              pagination: %{default_size: 20, max_size: 100},
              movements: %{max_amount: 1_000_000_000},
-             api_keys: %{max_allowed_ips: 20}
+             api_keys: %{max_allowed_ips: 20},
+             personal_tokens: %{default_validity_s: 86_400, max_validity_days: 30}
            }
   end
 

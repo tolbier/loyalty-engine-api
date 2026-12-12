@@ -1579,6 +1579,26 @@
                 ],
                 "type": "object"
               },
+              "personalTokens": {
+                "additionalProperties": false,
+                "properties": {
+                  "defaultValiditySeconds": {
+                    "description": "How long a personal token lasts when it asks for no validity",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxValidityDays": {
+                    "description": "The most days a personal token may ask for",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "defaultValiditySeconds",
+                  "maxValidityDays"
+                ],
+                "type": "object"
+              },
               "webhooks": {
                 "additionalProperties": false,
                 "properties": {
@@ -1620,6 +1640,7 @@
               "imports",
               "movements",
               "pagination",
+              "personalTokens",
               "webhooks"
             ],
             "type": "object"

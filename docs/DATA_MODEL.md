@@ -651,6 +651,7 @@ erDiagram
     bytea token_hash "unique with context"
     text name "personal tokens only"
     text email "email verifications only"
+    timestamp expires_at "personal tokens only"
     timestamp inserted_at
   }
   API_KEYS {
@@ -707,7 +708,8 @@ too, and a member may be linked to every user who verified its email.
 | `token_hash` | bytea | SHA-256 of the secret; unique with `context` |
 | `name` | text | Required for a personal token and absent otherwise (`users_tokens_personal_name`), at most 100 characters |
 | `email` | text | The email an `email_verification` link was sent to (since step 9.4); required for that context and absent otherwise (`users_tokens_verification_email`, since step 9.7) |
-| `inserted_at` | timestamp | When it was issued, from which the validity of a token that expires counts |
+| `expires_at` | timestamp | When a personal token stops authenticating (since step 11.4, D42); required for that context and absent otherwise (`users_tokens_personal_expiry`) |
+| `inserted_at` | timestamp | When it was issued, from which the validity of the other tokens that expire counts |
 
 ### API key
 
@@ -749,7 +751,9 @@ hash of the whole secret is stored.
 - A demo link has no expiry and works any number of times, while demo links are
   enabled and its user is an operator, until it is replaced or deleted (D65).
 - A session is valid for 60 days after its sign-in; signing out deletes it.
-  A personal token is valid until it is revoked.
+  A personal token is valid until its `expires_at`, 24 hours after it is
+  created or the days its user asked for, at most 30, unless configured
+  otherwise, or until it is revoked (step 11.4).
 - Expired tokens no longer authenticate, but stay in the table. Only those of
   email verifications are deleted, whenever a new one is issued.
 - Revoking an operator deletes all their tokens (D64).

@@ -21,6 +21,27 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
 
   setup :verify_on_exit!
 
+  test "[RM_11_4] a personal token lasts as configured, and asks for at most the configured days" do
+    stub_with_adapter(UserStore)
+    stub_with_adapter(TokenStore)
+    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    put_setting(LoyaltyEngine.Identity, :personal_token_validity_s, 3_600)
+    put_setting(LoyaltyEngine.Identity, :personal_token_max_validity_days, 7)
+    before = DateTime.utc_now()
+
+    assert {:ok, %{token: token}} = Identity.create_personal_token(user, %{name: "CLI"})
+    assert DateTime.diff(token.expires_at, before, :minute) == 60
+
+    assert {:ok, _created} =
+             Identity.create_personal_token(user, %{name: "CI", expires_in_days: 7})
+
+    assert Identity.create_personal_token(user, %{name: "CI", expires_in_days: 8}) ==
+             {:error, {:invalid, %{expires_in_days: :out_of_range}}}
+
+    assert {Identity.personal_token_validity_s(), Identity.max_personal_token_days()} ==
+             {3_600, 7}
+  end
+
   @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"})
 
   test "[RM_11_9] rejects an import file over the configured size or number of lines" do

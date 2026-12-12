@@ -2,7 +2,7 @@ defmodule LoyaltyEngine.Identity.UseCases.Authenticate do
   @moduledoc """
   Use case that finds the user of a session or a personal token (D42). A
   session lasts the configured time (D70), 60 days by default; a personal
-  token lasts until it is revoked.
+  token lasts until it expires or is revoked (step 11.4).
   """
 
   alias LoyaltyEngine.Identity.Ports.TokenVerifier
@@ -28,7 +28,8 @@ defmodule LoyaltyEngine.Identity.UseCases.Authenticate do
   defp fetch_user(:session, hash),
     do: token_verifier().fetch_session_user(hash, SignIn.session_valid_since())
 
-  defp fetch_user(:personal, hash), do: token_verifier().fetch_personal_user(hash)
+  defp fetch_user(:personal, hash),
+    do: token_verifier().fetch_personal_user(hash, DateTime.utc_now())
 
   @spec token_verifier() :: TokenVerifier.t()
   defp token_verifier, do: Config.fetch!(LoyaltyEngine.Identity, :token_verifier)

@@ -23,7 +23,7 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
     :ok
   end
 
-  test "[RM_11_12] gives an API key the API's limits in force" do
+  test "[RM_11_4] gives an API key the API's limits in force, the personal tokens' included" do
     {:ok, acme} = Partners.register(%{name: "Acme"})
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
     {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
@@ -50,7 +50,11 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
                  },
                  "pagination" => %{"defaultSize" => 20, "maxSize" => 100},
                  "movements" => %{"maxAmount" => 1_000_000_000},
-                 "apiKeys" => %{"maxAllowedIps" => 20}
+                 "apiKeys" => %{"maxAllowedIps" => 20},
+                 "personalTokens" => %{
+                   "defaultValiditySeconds" => 86_400,
+                   "maxValidityDays" => 30
+                 }
                },
                "links" => %{"self" => "/api/v1/settings"}
              }

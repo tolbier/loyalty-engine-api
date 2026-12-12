@@ -20,10 +20,11 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
 
   defp hash, do: :crypto.strong_rand_bytes(32)
   defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
+  defp in_a_day, do: DateTime.add(DateTime.utc_now(), 1, :day)
 
   test "[RM_7_5] neither finds nor deletes a personal token", %{user: user} do
     personal = :crypto.strong_rand_bytes(32)
-    {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
+    {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI", in_a_day())
 
     assert TokenStore.fetch_session_user(personal, ago(60)) == {:error, :not_found}
     assert TokenStore.delete_session(personal) == :ok
@@ -53,34 +54,21 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.redeem_link(session, ago(900)) == {:error, :not_found}
   end
 
-  test "[RM_7_5] finds the user of a token whatever its age" do
-    user = register!("ada@example.com")
-    personal = hash()
-    {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
-
-    Repo.query!(
-      "UPDATE identity.users_tokens SET inserted_at = now() - interval '400 days' WHERE token_hash = $1",
-      [personal]
-    )
-
-    assert TokenStore.fetch_personal_user(personal) == {:ok, user}
-  end
-
   test "[RM_7_5] does not find the user of a session" do
     user = register!("ada@example.com")
     session = hash()
     :ok = TokenStore.insert_session(user, session)
 
-    assert TokenStore.fetch_personal_user(session) == {:error, :not_found}
+    assert TokenStore.fetch_personal_user(session, DateTime.utc_now()) == {:error, :not_found}
   end
 
   test "[RM_7_5] lists and deletes only the tokens of their user" do
     ada = register!("ada@example.com")
     grace = register!("grace@example.com")
-    {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI")
-    {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac")
+    {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI", in_a_day())
+    {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac", in_a_day())
     :ok = TokenStore.insert_session(ada, hash())
-    {:ok, other} = TokenStore.insert_personal(grace, hash(), "CLI")
+    {:ok, other} = TokenStore.insert_personal(grace, hash(), "CLI", in_a_day())
 
     assert ada |> TokenStore.list_personal() |> Enum.map(& &1.name) == ["CLI", "httpyac"]
     assert TokenStore.delete_personal(ada, other.public_id) == {:error, :not_found}
@@ -143,5 +131,34 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
 
     assert SqlConstraints.error_code(insert, without_email) == :check_violation
     assert SqlConstraints.error_code(insert, with_email) == :check_violation
+  end
+
+  test "[RM_11_4] finds the user of a personal token until it expires, whatever its age" do
+    user = register!("ada@example.com")
+    personal = hash()
+    expires_at = in_a_day()
+    {:ok, token} = TokenStore.insert_personal(user, personal, "CLI", expires_at)
+
+    Repo.query!(
+      "UPDATE identity.users_tokens SET inserted_at = now() - interval '400 days' WHERE token_hash = $1",
+      [personal]
+    )
+
+    assert token.expires_at == expires_at
+    assert TokenStore.fetch_personal_user(personal, DateTime.utc_now()) == {:ok, user}
+    assert TokenStore.fetch_personal_user(personal, expires_at) == {:error, :not_found}
+    assert [%UserToken{expires_at: ^expires_at}] = TokenStore.list_personal(user)
+  end
+
+  test "[RM_11_4] the database keeps an expiry exactly in personal tokens", %{user: user} do
+    insert =
+      "INSERT INTO identity.users_tokens (public_id, user_id, context, token_hash, name, expires_at, inserted_at) " <>
+        "VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now())"
+
+    without_expiry = [user.id, "personal", hash(), "CLI", nil]
+    with_expiry = [user.id, "session", hash(), nil, in_a_day()]
+
+    assert SqlConstraints.error_code(insert, without_expiry) == :check_violation
+    assert SqlConstraints.error_code(insert, with_expiry) == :check_violation
   end
 end
