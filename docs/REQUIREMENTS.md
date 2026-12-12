@@ -562,6 +562,11 @@ with a step for each improvement that the review finds.
   of the domain they see, read from the constants and settings that apply
   them: in `GET /api/v1/partner-settings`, and in the API's reference and the
   OpenAPI limits, generated rather than written by hand. Record the decision.
+- [x] **11.13** Organize `config/runtime.exs` by area, without changing what
+  it configures: the helpers first, with one way to fix a setting in tests,
+  then one section per area, with one block per module and what production
+  alone requires inside its section. Stop startup when a required production
+  variable is set but empty.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

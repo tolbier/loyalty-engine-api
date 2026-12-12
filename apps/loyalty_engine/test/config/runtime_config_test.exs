@@ -379,6 +379,22 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
+  for variable <- ~w(DATABASE_URL SECRET_KEY_BASE SIGN_IN_URL RESEND_API_KEY),
+      value <- [nil, ""] do
+    test "[RM_11_13] requires #{variable} in production, rejecting #{inspect(value)}" do
+      put_production_env()
+
+      case unquote(value) do
+        nil -> System.delete_env(unquote(variable))
+        value -> System.put_env(unquote(variable), value)
+      end
+
+      assert_raise RuntimeError, ~r/environment variable #{unquote(variable)} is missing/, fn ->
+        Config.Reader.read!(@runtime_config, env: :prod)
+      end
+    end
+  end
+
   defp client_ip_header(env) do
     @runtime_config
     |> Config.Reader.read!(env: env)
