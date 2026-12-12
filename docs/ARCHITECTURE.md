@@ -1722,6 +1722,11 @@ flowchart LR
   Defaults apply only when a variable is unset. Development also reads
   `DEV_DATABASE`, `loyalty_engine_dev` when unset, which `mix requests` sets
   to its throwaway database.
+- `config/runtime.exs` starts with its helpers, including `fixed_in_test`,
+  which gives tests a fixed value, and then has one section per area: server
+  and network, database, shared infrastructure, Identity, Imports, and
+  Webhooks. Each module is configured in one block, and what production alone
+  requires stays inside its section (step 11.13).
 - Production requires `DATABASE_URL` and `SECRET_KEY_BASE`, and reads
   `POOL_SIZE`, `10` when unset, and `PHX_HOST`, the public host of generated
   URLs behind the platform's HTTPS proxy. It connects to the database with TLS
@@ -1740,7 +1745,9 @@ flowchart LR
 - Development and production read `SIGN_IN_URL`, the web client's sign-in
   page, and `MAIL_FROM`, the sending address. Development defaults to
   `http://localhost:5173/sign-in` and `sign-in@localhost`; production
-  requires `SIGN_IN_URL` and `RESEND_API_KEY` and sends with Resend. Tests use
+  requires `SIGN_IN_URL` and `RESEND_API_KEY` and sends with Resend. Since
+  step 11.13 a required variable that is set but empty stops startup, like
+  an unset one. Tests use
   `https://app.test/sign-in` and `sign-in@mail.test`.
 - Every environment sets `demo_receiver_url`, the demo receiver's URL for
   each partner, from `PHX_HOST` in production and from `PORT` elsewhere, and
