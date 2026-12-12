@@ -12,6 +12,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
 
   @behaviour OpenApiSpex.OpenApi
 
+  alias LoyaltyEngine.Webhooks
   alias LoyaltyEngineApi.ApiSpec
   alias OpenApiSpex.Components
   alias OpenApiSpex.OpenApi
@@ -25,7 +26,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   # operators' choice of partner and the session cookie's CSRF token.
   @internal_headers ["X-Partner-Id", "X-CSRF-Token"]
 
-  @guide """
+  @guide_start """
   The API of a partner's systems: enrol members, earn, redeem, and reverse
   points in their wallets, and read their transactions, as a JSON:API
   (`application/vnd.api+json`). Every request sends the partner's API key,
@@ -36,6 +37,10 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   An error answers with a JSON:API `errors` array. Decide on each error's
   `status`, `code`, and `source.pointer`, which are stable; its `title` and
   `detail` are text for developers and may change.
+
+  `GET /api/v1/settings` gives the API's limits in force, such as the import
+  file's size, the largest page, and how webhooks are delivered; read them
+  there rather than hard-coding them.
 
   ## Webhooks
 
@@ -63,20 +68,11 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   const payload = new Webhook(secret).verify(rawBody, headers);
   ```
 
-  Reject a timestamp more than 5 minutes from your clock, which bounds
-  replays, and compare signatures in constant time; the libraries do both.
+  """
 
-  ### Answering
-
-  Answer any `2xx` within 10 seconds to accept the event; any other status,
-  a timeout, or a connection error fails the attempt. Accept it quickly and
-  do slow work afterwards.
-
-  ### Retries
-
-  A failed attempt is retried 5 seconds, 5 minutes, 30 minutes, 2 hours,
-  5 hours, and 10 hours twice later, 8 attempts in about 28 hours, so an
-  outage of a day loses nothing. After the last one the event is `failed`.
+  # The guide's fixed parts, before and after the delivery policy, which
+  # guide/0 writes from the policy in force (D71).
+  @guide_end """
   `GET /api/v1/webhook-events` lists the events with their status,
   `GET /api/v1/webhook-events/{id}` shows each attempt with its answer or
   error, and `POST /api/v1/webhook-events/{id}/redelivery` sends a failed
@@ -107,7 +103,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
     %OpenApi{
       internal
       | openapi: "3.1.0",
-        info: %{internal.info | title: "Loyalty Engine Partner API", description: @guide},
+        info: %{internal.info | title: "Loyalty Engine Partner API", description: guide()},
         paths: paths,
         components: components(internal.components, paths),
         extensions: %{"webhooks" => webhooks()}
@@ -115,9 +111,55 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   end
 
   @doc """
+  The guide of the reference, with the webhooks' delivery policy in force:
+  their signature's tolerance, the time limit of an answer, and the retries.
+  """
+  @spec guide() :: String.t()
+  def guide do
+    policy = Webhooks.delivery_policy()
+    delays = Enum.map(policy.retry_delays_s, &duration/1)
+    total_hours = round(Enum.sum(policy.retry_delays_s) / 3_600)
+
+    @guide_start <>
+      """
+      Reject a timestamp more than #{duration(policy.signature_tolerance_s)} from
+      your clock, which bounds replays, and compare signatures in constant time;
+      the libraries do both.
+
+      ### Answering
+
+      Answer any `2xx` within #{duration(policy.response_timeout_s)} to accept the
+      event; any other status, a timeout, or a connection error fails the
+      attempt. Accept it quickly and do slow work afterwards.
+
+      ### Retries
+
+      A failed attempt is retried after a wait, in turn: #{enumerate(delays)},
+      #{policy.max_attempts} attempts in about #{total_hours} hours, so an outage
+      of a day loses nothing. After the last one the event is `failed`.
+      """ <> @guide_end
+  end
+
+  defp enumerate(items) do
+    {init, [last]} = Enum.split(items, -1)
+    Enum.join(init, ", ") <> ", and " <> last
+  end
+
+  # A number of seconds in its largest whole unit, such as "5 minutes".
+  defp duration(seconds) do
+    {count, unit} =
+      Enum.find_value([hour: 3_600, minute: 60], {seconds, :second}, fn
+        {unit, size} when rem(seconds, size) == 0 -> {div(seconds, size), unit}
+        _larger -> nil
+      end)
+
+    "#{count} #{unit}#{if count == 1, do: "", else: "s"}"
+  end
+
+  @doc """
   Whether the partner's document describes the route: the health check, and
-  the routes a partner's API key reaches, of the `partner_scoped` pipeline,
-  which admits API keys (D47).
+  the routes a partner's API key reaches, of the `partner_scoped` and
+  `any_caller` pipelines, which admit API keys (D47, D71).
   """
   @spec partner_route?(%{verb: atom(), path: String.t()}) :: boolean()
   def partner_route?(%{path: "/api/health"}), do: true
@@ -127,7 +169,7 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
     method = verb |> Atom.to_string() |> String.upcase()
 
     case Phoenix.Router.route_info(LoyaltyEngineApi.Router, method, sample, nil) do
-      %{pipe_through: pipelines} -> :partner_scoped in pipelines
+      %{pipe_through: pipelines} -> Enum.any?([:partner_scoped, :any_caller], &(&1 in pipelines))
       :error -> false
     end
   end

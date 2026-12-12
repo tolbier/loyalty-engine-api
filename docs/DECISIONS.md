@@ -3472,3 +3472,51 @@ what partners rely on per environment.
   without a build; an invalid value keeps the previous release running.
 - Texts that state a configured value either read it, as the emails do, or
   say it is a default.
+
+## D71. Publish the API's limits in force in one settings resource
+
+**Status.** Accepted and implemented in step 11.12.
+
+**Context.** Clients depend on values that the API fixes or, since step 11.9,
+reads from its configuration: how webhooks are delivered and signed, the size
+of an import file, the page sizes, a movement's largest amount, and the most
+address ranges of an API key. They could read them only in hand-written text
+of the reference, and the web client hard-coded some of them, so a different
+configuration would break it until a new build.
+
+**Decision.**
+
+- **One resource for every client.** `GET /api/v1/settings` answers the
+  singleton `settings`, id `current`, with the limits in force grouped as
+  `webhooks`, `imports`, `pagination`, `movements`, and `apiKeys`. Any
+  authenticated caller reads it: an API key, or any user's session or
+  personal token, through the `any_caller` pipeline, with no partner, since
+  the values are the same for all. The partner API's reference documents it.
+- **Read from what applies them.** `LoyaltyEngine.Settings.current/0`, a
+  facade of its own, gathers each value from the facade of the context that
+  enforces it, and the page sizes from `Infrastructure.Page`, so what is
+  published is what is enforced, configured values included.
+- **A delivery policy in the domain.** `Webhooks.DeliveryPolicy` holds the
+  attempts, the retry delays, the answer's time limit, and the signature's
+  tolerance, which the Oban worker, the HTTP client, and `Signature` used to
+  hold apart.
+- **The reference from the same values.** The partner guide's webhook policy
+  is written from `Webhooks.delivery_policy/0`, and the OpenAPI schemas take a
+  movement's `maximum` and a key's `maxItems` from the domain. The
+  descriptions of configured limits state the defaults and point to
+  `settings`, since the documents are built at compile time.
+- **A description, not a client's configuration.** Nothing changes through
+  it; a client's own choices, such as a view's page size, stay in the client.
+
+**Reason.** A single resource serves the web client, a partner's systems, and
+any other client, which can adapt to a configured limit instead of failing on
+it. Reading from the modules that apply the values keeps the published and
+the enforced values one and the same. A partner-only route would have left
+out the operator's and the member's views of the web client.
+
+**Consequences.**
+
+- A new limit that clients must respect is added to `Settings` and to the
+  resource, read from the module that applies it.
+- The longest names and references stay written in each resource's schema;
+  generating them would need a function per context.

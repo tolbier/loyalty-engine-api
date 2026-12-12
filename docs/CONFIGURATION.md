@@ -66,8 +66,8 @@ set them locally, and [the deployment](DEPLOYMENT.md) which ones Fly.io sets.
 | Kind | Where it lives | Who reads it | Published to partners |
 | --- | --- | --- | --- |
 | A setting that varies per environment | `config/runtime.exs`, from a variable | Its module, with `Config.fetch!` | When it is part of the contract, such as the import limits |
-| A value of the partners' contract | An attribute of the module that applies it, read through its context's facade | The domain, the API's reference, and `partner-settings` | Yes |
-| A rule of the domain | An attribute of the entity or use case that checks it, read through the facade when published | The domain, the OpenAPI document, and `partner-settings` | Yes, when partners send the data it checks |
+| A value of the partners' contract | An attribute of the module that applies it, read through its context's facade | The domain, the API's reference, and `GET /api/v1/settings` | Yes |
+| A rule of the domain | An attribute of the entity or use case that checks it, read through the facade when published | The domain, the OpenAPI document, and `GET /api/v1/settings` | Yes, when clients send the data it checks |
 | A rule of the infrastructure | A private attribute of its adapter | That module only | No |
 
 Rules of the domain do not vary per environment: changing one changes which
@@ -128,15 +128,27 @@ some have a database constraint with the same value.
 | [`Outage` `@first_pause_ms`, `@longest_pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/outage.ex#L10-L11) | 50 ms, 5 seconds | The waits while the database is unavailable | internal |
 | [`seed_members` `@default_count`](../apps/loyalty_engine/lib/mix/tasks/loyalty_engine.seed_members.ex#L21) | 100 | The fake members the task creates | the task takes a count as its argument |
 
-## What partners see
+## What clients see
 
-Step 11.12 publishes, in `GET /api/v1/partner-settings` and in the API's
-reference, generated from the constants and settings that apply them:
+Since step 11.12 `GET /api/v1/settings` gives any authenticated caller, an API
+key or a signed-in user, the API's limits in force, read from the modules that
+apply them, so configured values are included (D71):
 
-| Group | Values |
-| --- | --- |
-| Partners' contract | The webhooks' attempts and retry schedule, their response time limit, the signature's tolerance, the import limits, and the page sizes |
-| Rules of the domain | A movement's largest amount, a key's address ranges, and the longest names |
+| Group | Attributes | Applied by |
+| --- | --- | --- |
+| `webhooks` | `maxAttempts`, `retryDelaysSeconds`, `responseTimeoutSeconds`, `signatureToleranceSeconds` | `Webhooks.DeliveryPolicy`, which the Oban worker, the HTTP client, and `Signature` read |
+| `imports` | `maxBytes`, `maxLines`, `maxLineBytes` | `ImportFile`, with `IMPORT_MAX_BYTES` and `IMPORT_MAX_LINES` |
+| `pagination` | `defaultSize`, `maxSize` | `Infrastructure.Page`, with `PAGE_DEFAULT_SIZE` and `PAGE_MAX_SIZE` |
+| `movements` | `maxAmount` | `MovementRequest` |
+| `apiKeys` | `maxAllowedIps` | `ApiKey` |
+
+It describes the API, not the caller: clients read it to adapt, and keep their
+own choices, such as a view's page size, in their code. The partner API's
+reference writes its webhook guide from the same policy, and its schemas take
+a movement's largest amount and a key's most address ranges from the domain.
+Its descriptions of the configured limits state the defaults and point to
+`settings`, since the document is built at compile time. The longest names
+and references stay written in each resource's schema.
 
 Step 11.4 adds the personal tokens' default and longest validity, 24 hours and
 30 days, as configuration too.

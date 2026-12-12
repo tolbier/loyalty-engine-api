@@ -72,6 +72,7 @@ The local server listens on `http://localhost:4000`, started with
 | --- | --- | --- |
 | `api_docs/` | Describe the API (D40) | `GET /api/openapi`, `GET /api/docs` |
 | `health/` | `CheckReadiness` | `GET /api/health` |
+| `settings/` | `ReadSettings` (D71) | `GET /api/v1/settings` |
 | `members/` | `EnrolMember` | `POST /api/v1/members` |
 | `members/` | `ListMembers` | `GET /api/v1/members` |
 | `members/` | `FetchMember` | `GET /api/v1/members/:id` |

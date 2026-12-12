@@ -15,7 +15,7 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
     def allowed_ips do
       %Schema{
         type: :array,
-        maxItems: 20,
+        maxItems: LoyaltyEngine.Identity.max_allowed_ips(),
         items: %Schema{type: :string, example: "203.0.113.0/24"},
         description:
           "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is " <>

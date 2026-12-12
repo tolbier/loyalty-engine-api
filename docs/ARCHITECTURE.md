@@ -130,9 +130,9 @@ flowchart LR
 ```
 
 Each boundary exports its root module. The domain also exports the `Health`,
-`Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, and `Imports`
-facades, so the API may use them, but not internal modules such as `Repo`,
-ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
+`Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, `Imports`, and
+`Settings` facades, so the API may use them, but not internal modules such as
+`Repo`, ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
 `Partners`, `Audit`, `Webhooks`, `Imports`, `Bridges`, `Health`, and
 `Infrastructure` are boundaries too: `Webhooks` depends on `Imports`, `Ledger`,
 `Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
@@ -141,28 +141,29 @@ depends on it but the configuration, so neither `Ledger` nor `Imports` depends
 on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
 `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
 onboard a partner (D51), `Imports` on `Members`, `Ledger`, and `Infrastructure`,
-`Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Identity`
-exports its `User` and `UserToken` entities, `Ledger` its `Program`, `Wallet`,
-`Transaction`, `Discrepancy`, and its `Ports.MovementNotifier`, `Webhooks` its
-`Endpoint`, `Event`, `Attempt`, and `Signature`, `Members` its `Member` and
-`Enrolment`, `Partners` its `Partner`, `Audit` its `Entry`, `Imports` its
-`Import`, `PipelineSupervisor`, and its `Ports.CompletionNotifier`, and
-`Infrastructure` exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`,
-`PublicId`, `Transaction`, and `EncryptedBinary`. The domain boundary checks the
-API application explicitly, so a domain reference to an API module is a
-`Boundary` violation. Violations are compiler warnings, which fail the build
-only with `--warnings-as-errors`. In that mode, a domain reference to the API
-also fails earlier, because Elixir cannot find the module from the domain
-application. `DataCase` is a top-level boundary without checks, compiled only
-for tests. Both test helpers enable the manual sandbox through it, so they do
-not name `Repo`. `ConnCase` also makes the audit log's doubles use its real
-store through `DataCase.stub_audit_log/0`, since every successful write of the
-API records an entry (D57), and the movements' notifier use the real webhooks
-adapters through `DataCase.stub_webhooks/0`, so every partner registered in a
-test gets its endpoint and every movement of the API notifies as in production
-(D62). The demo partner's endpoint comes from the migrations, as every existing
-partner's, so no test creates it; tests that change an endpoint register a
-partner of their own.
+`Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Settings`
+on `Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`, whose
+limits it gathers (D71), `Identity` exports its `User` and `UserToken` entities,
+`Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and its
+`Ports.MovementNotifier`, `Webhooks` its `Endpoint`, `Event`, `Attempt`,
+`Signature`, and `DeliveryPolicy`, `Members` its `Member` and `Enrolment`,
+`Partners` its `Partner`, `Audit` its `Entry`, `Imports` its `Import`,
+`PipelineSupervisor`, and its `Ports.CompletionNotifier`, and `Infrastructure`
+exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`,
+and `EncryptedBinary`. The domain boundary checks the API application
+explicitly, so a domain reference to an API module is a `Boundary` violation.
+Violations are compiler warnings, which fail the build only with
+`--warnings-as-errors`. In that mode, a domain reference to the API also fails
+earlier, because Elixir cannot find the module from the domain application.
+`DataCase` is a top-level boundary without checks, compiled only for tests. Both
+test helpers enable the manual sandbox through it, so they do not name `Repo`.
+`ConnCase` also makes the audit log's doubles use its real store through
+`DataCase.stub_audit_log/0`, since every successful write of the API records an
+entry (D57), and the movements' notifier use the real webhooks adapters through
+`DataCase.stub_webhooks/0`, so every partner registered in a test gets its
+endpoint and every movement of the API notifies as in production (D62). The demo
+partner's endpoint comes from the migrations, as every existing partner's, so no
+test creates it; tests that change an endpoint register a partner of their own.
 
 ### HTTP behavior
 
@@ -214,16 +215,19 @@ from the code, as decided in
   development routes, as decided in
   [D63](DECISIONS.md#d63-publish-a-partner-api-reference-apart-from-the-internal-one).
 - `LoyaltyEngineApi.PartnerApiSpec` is the public document, derived from the
-  internal one: the health check and the operations a partner's API key
-  reaches, the routes of the `partner_scoped` pipeline as `partner_route?/1`
-  finds them, without the operators' `X-Partner-Id` header nor the session's
-  `X-CSRF-Token`, authenticated by the API key alone, and with only the
-  schemas they refer to. It is OpenAPI 3.1, the first version with
-  `webhooks`: it adds the four events a partner receives, with their
-  signature headers and payload, and its description is the partner's guide
-  to them. `GET /api/openapi` renders it, through its own pipeline, and
-  `GET /api/docs`, outside the pipelines, serves the Scalar page that loads
-  it.
+  internal one: the health check and the operations a partner's API key reaches,
+  the routes of the `partner_scoped` and `any_caller` pipelines as
+  `partner_route?/1` finds them, without the operators' `X-Partner-Id` header
+  nor the session's `X-CSRF-Token`, authenticated by the API key alone, and with
+  only the schemas they refer to. It is OpenAPI 3.1, the first version with
+  `webhooks`: it adds the four events a partner receives, with their signature
+  headers and payload, and its description is the partner's guide to them. Since
+  step 11.12 `guide/0` writes the guide's delivery policy, the signature's
+  tolerance, the answer's time limit, and the retries, from
+  `Webhooks.delivery_policy/0`, and the schemas take a movement's largest amount
+  and a key's most address ranges from the domain (D71). `GET /api/openapi`
+  renders it, through its own pipeline, and `GET /api/docs`, outside the
+  pipelines, serves the Scalar page that loads it.
 - `mix openapi.export` writes both, to `apps/loyalty_engine_api/openapi.json`
   and `openapi.partner.json`, which are committed, and `mix quality` fails
   when either file differs from the code.
@@ -443,6 +447,30 @@ flowchart LR
   a wallet's history has the rest.
 - **Scope.** Only the partner's programs and the transactions with an entry
   in them count, as for every partner route (D45).
+
+### Settings endpoint
+
+Since step 11.12 `GET /api/v1/settings`, in the `any_caller` pipeline, which
+authenticates an API key or any user's session or personal token and needs no
+partner, answers the API's limits in force as the singleton `settings` whose
+id is `current` (D71). `LoyaltyEngine.Settings.current/0` gathers them from
+the facades of the contexts that apply them and from `Infrastructure.Page`,
+so configured values are included (D70). The partner API's reference
+documents it.
+
+```mermaid
+flowchart LR
+  C[Settings.Controller] --> S[LoyaltyEngine.Settings.current]
+  S -->|webhooks| W[Webhooks.delivery_policy]
+  S -->|imports| I[Imports.max_bytes, max_lines, max_line_bytes]
+  S -->|pagination| P[Infrastructure.Page.default_size, max_size]
+  S -->|movements| L[Ledger.max_amount]
+  S -->|apiKeys| K[Identity.max_allowed_ips]
+```
+
+It describes the API, not the caller: clients read it to adapt, and keep
+their own choices in their code. A query parameter answers `400`, and a
+request without credentials `401`.
 
 ### Ledger endpoints
 
@@ -1462,8 +1490,13 @@ flowchart LR
   Log -.->|Ecto EventStore| DB[(webhooks.events, webhooks.attempts)]
   Sender -.->|Req WebhookClient| Partner[partner's https endpoint]
   Deliver -->|2xx: :ok, else {:error, reason}| Worker
-  Worker -->|retry with backoff, up to 8 attempts| Oban
+  Worker -->|retry as DeliveryPolicy says, up to 8 attempts| Oban
 ```
+
+Since step 11.12 `Webhooks.DeliveryPolicy` holds the attempts, the wait
+after each failed one, the answer's time limit, and the signature's
+tolerance, which `DeliveryWorker`, `WebhookClient`, and `Signature` apply and
+`GET /api/v1/settings` publishes (D71).
 
 `Webhooks.put_endpoint/2` creates a partner's `https` endpoint, enabled unless
 it says otherwise, with a new `whsec_` secret of 32 random bytes, and returns

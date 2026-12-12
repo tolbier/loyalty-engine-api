@@ -558,10 +558,12 @@ with a step for each improvement that the review finds.
   the decision.
 - [x] **11.11** Allow `PATCH` in the CORS policy, so the web client can send
   the `PATCH /api/v1/api-keys/:id` of step 11.3. Amend D47.
-- [ ] **11.12** Publish to partners the values of their contract and the rules
-  of the domain they see, read from the constants and settings that apply
-  them: in `GET /api/v1/partner-settings`, and in the API's reference and the
-  OpenAPI limits, generated rather than written by hand. Record the decision.
+- [x] **11.12** Publish the API's limits in force, read from the constants and
+  settings that apply them, in `GET /api/v1/settings` for any authenticated
+  caller: the webhooks' delivery policy, the import limits, the page sizes, a
+  movement's largest amount, and a key's most address ranges. Write the
+  reference's webhook guide and those OpenAPI limits from the same values.
+  Record the decision.
 - [x] **11.13** Organize `config/runtime.exs` by area, without changing what
   it configures: the helpers first, with one way to fix a setting in tests,
   then one section per area, with one block per module and what production

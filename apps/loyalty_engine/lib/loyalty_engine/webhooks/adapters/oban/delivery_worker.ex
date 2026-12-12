@@ -1,17 +1,15 @@
 defmodule LoyaltyEngine.Webhooks.Adapters.Oban.DeliveryWorker do
   @moduledoc """
   Oban worker that delivers one webhook event, in the `webhooks` queue
-  (D62). Oban runs it under its supervision and retries a failed attempt,
-  8 attempts in all over about 28 hours; the last one marks the event
-  `failed`.
+  (D62). Oban runs it under its supervision and retries a failed attempt as
+  `DeliveryPolicy` says, 8 attempts in all over about 28 hours; the last one
+  marks the event `failed`.
   """
 
-  use Oban.Worker, queue: :webhooks, max_attempts: 8
-
+  alias LoyaltyEngine.Webhooks.DeliveryPolicy
   alias LoyaltyEngine.Webhooks.UseCases.DeliverEvent
 
-  # Seconds to wait after each failed attempt: 5 s, 5 min, 30 min, 2 h, 5 h, 10 h, 10 h.
-  @backoff_s [5, 300, 1_800, 7_200, 18_000, 36_000, 36_000]
+  use Oban.Worker, queue: :webhooks, max_attempts: DeliveryPolicy.max_attempts()
 
   @impl Oban.Worker
   @spec perform(Oban.Job.t()) :: :ok | {:error, DeliverEvent.error()} | {:cancel, :not_found}
@@ -24,10 +22,10 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Oban.DeliveryWorker do
 
   @impl Oban.Worker
   @spec backoff(Oban.Job.t()) :: pos_integer()
-  def backoff(%Oban.Job{attempt: attempt}), do: Enum.at(@backoff_s, attempt - 1, 36_000)
+  def backoff(%Oban.Job{attempt: attempt}), do: DeliveryPolicy.retry_delay_s(attempt)
 
-  # Above the client's 10 seconds, so the client's timeout is the one recorded.
+  # Above the client's time limit, so the client's timeout is the one recorded.
   @impl Oban.Worker
   @spec timeout(Oban.Job.t()) :: pos_integer()
-  def timeout(_job), do: 15_000
+  def timeout(_job), do: DeliveryPolicy.response_timeout_ms() + 5_000
 end

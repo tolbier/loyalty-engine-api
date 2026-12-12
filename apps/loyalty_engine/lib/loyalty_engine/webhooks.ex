@@ -14,10 +14,11 @@ defmodule LoyaltyEngine.Webhooks do
       LoyaltyEngine.Ledger,
       LoyaltyEngine.Members
     ],
-    exports: [Endpoint, Event, Attempt, Signature]
+    exports: [Endpoint, Event, Attempt, Signature, DeliveryPolicy]
 
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Ledger.Transaction
+  alias LoyaltyEngine.Webhooks.DeliveryPolicy
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Event
   alias LoyaltyEngine.Webhooks.Signature
@@ -28,6 +29,14 @@ defmodule LoyaltyEngine.Webhooks do
 
   @typedoc "The events of a page, their total number, and the page."
   @type event_listing :: ReviewEvents.listing()
+
+  @doc """
+  How events are delivered, as partners rely on it (D71): the attempts, the
+  wait after each failed one, the time limit of an answer, and the signature's
+  tolerance.
+  """
+  @spec delivery_policy() :: DeliveryPolicy.t()
+  defdelegate delivery_policy(), to: DeliveryPolicy, as: :policy
 
   @doc """
   Records the event of a partner's movement, a transaction with its entries
