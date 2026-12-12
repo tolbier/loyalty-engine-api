@@ -6,17 +6,28 @@ See [the design decisions](DECISIONS.md) for the reasoning.
 
 ## Current state
 
-The domain has seven contexts, and each owns its tables:
+The domain has seven contexts, and each owns its tables, in a PostgreSQL
+schema named after it since step 11.10 (D69):
 
-| Context | Tables | Since |
-| --- | --- | --- |
-| `Members` | `members`, `enrolments` | Step 5.2 for `members`, step 7.7 for `enrolments` |
-| `Ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
-| `Identity` | `users`, `users_tokens`, `api_keys`, `user_members` | Step 7.5; step 7.8 for `api_keys`; step 9.3 for `user_members` |
-| `Partners` | `partners` | Step 7.6 |
-| `Audit` | `audit_entries` | Step 7.21 |
-| `Webhooks` | `webhook_endpoints`, `webhook_events`, `webhook_attempts`, and Oban's `oban_jobs` and `oban_peers` | Step 8.2 |
-| `Imports` | `imports`, `import_rows` | Step 10.2 |
+| Context | Schema | Tables | Since |
+| --- | --- | --- | --- |
+| `Members` | `members` | `members`, `enrolments` | Step 5.2 for `members`, step 7.7 for `enrolments` |
+| `Ledger` | `ledger` | `wallets`, `programs`, `accounts`, `transactions`, `entries`, `reversal_reasons` | Step 5.2 for `wallets`, step 6.10 for `reversal_reasons`, step 6.7 for the rest |
+| `Identity` | `identity` | `users`, `users_tokens`, `api_keys`, `user_members` | Step 7.5; step 7.8 for `api_keys`; step 9.3 for `user_members` |
+| `Partners` | `partners` | `partners` | Step 7.6 |
+| `Audit` | `audit` | `entries` | Step 7.21 |
+| `Webhooks` | `webhooks` | `endpoints`, `events`, `attempts`, and Oban's `oban_jobs` and `oban_peers` in the `oban` schema | Step 8.2 |
+| `Imports` | `imports` | `imports`, `rows` | Step 10.2 |
+
+A table's name does not repeat its schema's: the audit log is `audit.entries`,
+not `audit_entries`, and an import's rows are `imports.rows`. Each Ecto schema
+sets its `@schema_prefix`, and SQL written by hand names the schema, such as
+`ledger.entries`, since the search path holds only `public`. Oban's tables
+keep their names in an `oban` schema, which Oban's `prefix` option names, and
+only Ecto's `schema_migrations` stays in `public`. The ledger's trigger
+functions live in `ledger` and qualify the tables they read; the append-only
+triggers of the audit log and of webhook attempts call functions in their own
+schemas.
 
 Partners own programs, users, API keys, a webhook endpoint, and imports, and
 enrol customers, each linked to a global member with one wallet. The
@@ -34,10 +45,11 @@ split them into two contexts, then named `Accounts` and `Loyalty` and renamed
 
 ## Complete model
 
-Every stored class, with its table's columns, in a frame per context. An arrow
-goes from the class referred to towards the one that holds the foreign key,
-with a dashed line across contexts. `Audit.Entry` has none: it keeps copies of
-the ids. The sections below give the rules of each context.
+Every stored class, with its table's columns, in a frame per context, which is
+also its PostgreSQL schema (D69). An arrow goes from the class referred to
+towards the one that holds the foreign key, with a dashed line across contexts.
+`Audit.Entry` has none: it keeps copies of the ids. The sections below give the
+rules of each context.
 
 ```mermaid
 ---
@@ -762,7 +774,7 @@ who name the partner they act for (step 7.22).
 
 ## Audit context
 
-`Audit.Entry` maps `audit_entries`, the append-only log of who did what, for
+`Audit.Entry` maps `audit.entries`, the append-only log of who did what, for
 which partner, and when (D57). Its rows are snapshots: they keep public ids
 and the actor's label without foreign keys, so the log outlives renames and
 keeps the actor as it was. Having no relationships, it appears only in
@@ -784,28 +796,28 @@ keeps the actor as it was. Having no relationships, it appears only in
 
 | Rule | Application | Database |
 | --- | --- | --- |
-| The log is append-only | `EntryStore` only inserts | The statement trigger `audit_entries_append_only` rejects `UPDATE`, `DELETE`, and `TRUNCATE` |
+| The log is append-only | `EntryStore` only inserts | The statement trigger `entries_append_only` rejects `UPDATE`, `DELETE`, and `TRUNCATE` |
 | A change and its entry are stored together or not at all | `RecordAction` runs both in one transaction | Transaction atomicity |
-| An action on a `subject_id` for a partner is recorded once | `insert_entry/1` uses `ON CONFLICT DO NOTHING` | `audit_entries_once_index` on `(action, subject_id, partner_id)` with `NULLS NOT DISTINCT` |
+| An action on a `subject_id` for a partner is recorded once | `insert_entry/1` uses `ON CONFLICT DO NOTHING` | `entries_once_index` on `(action, subject_id, partner_id)` with `NULLS NOT DISTINCT` |
 | A partner's entries list quickly | `list_entries/2` filters by partner, newest first | Index on `(partner_id, id)` |
 
 ## Webhooks context
 
 Decided by
 [D62](DECISIONS.md#d62-notify-partners-of-movements-with-signed-webhooks-delivered-by-oban)
-and stored since step 8.2. Oban's own `oban_jobs` table holds the pending
-deliveries and `oban_peers` elects its leader. Finished jobs are pruned seven
+and stored since step 8.2. Oban's own `oban.oban_jobs` table holds the pending
+deliveries and `oban.oban_peers` elects its leader. Finished jobs are pruned seven
 days after they ran or, if completed, were scheduled, while events and attempts
 stay. The diagram leaves Oban's tables out.
 
 ```mermaid
 erDiagram
-  PARTNERS ||--o| WEBHOOK_ENDPOINTS : "public_id, across contexts"
-  PARTNERS ||--o{ WEBHOOK_EVENTS : "public_id, across contexts"
-  TRANSACTIONS |o--o| WEBHOOK_EVENTS : "public_id, across contexts"
-  IMPORTS |o--o| WEBHOOK_EVENTS : "public_id, across contexts"
-  WEBHOOK_EVENTS ||--o{ WEBHOOK_ATTEMPTS : "delivered by"
-  WEBHOOK_ENDPOINTS {
+  PARTNERS ||--o| ENDPOINTS : "public_id, across contexts"
+  PARTNERS ||--o{ EVENTS : "public_id, across contexts"
+  TRANSACTIONS |o--o| EVENTS : "public_id, across contexts"
+  IMPORTS |o--o| EVENTS : "public_id, across contexts"
+  EVENTS ||--o{ ATTEMPTS : "delivered by"
+  ENDPOINTS {
     bigint id PK
     uuid partner_id FK, UK
     text url
@@ -814,7 +826,7 @@ erDiagram
     timestamp inserted_at
     timestamp updated_at
   }
-  WEBHOOK_EVENTS {
+  EVENTS {
     bigint id PK
     text public_id UK
     uuid partner_id FK
@@ -826,7 +838,7 @@ erDiagram
     timestamp inserted_at
     timestamp updated_at
   }
-  WEBHOOK_ATTEMPTS {
+  ATTEMPTS {
     bigint id PK
     bigint event_id FK
     integer number "unique with event_id"
@@ -891,7 +903,7 @@ erDiagram
 - Every attempt of an event signs the same payload with its own timestamp, and
   uses the URL and the secret the endpoint has then.
 - A statement trigger rejects any update, delete, or truncate of
-  `webhook_attempts`.
+  `webhooks.attempts`.
 - Endpoints and events reference their partner, and events their
   transaction or import, by public id, with `ON DELETE RESTRICT`.
 
@@ -906,8 +918,8 @@ erDiagram
   PARTNERS ||--o{ IMPORTS : "public_id, across contexts"
   USERS |o--o{ IMPORTS : "uploads, across contexts"
   API_KEYS |o--o{ IMPORTS : "uploads, across contexts"
-  IMPORTS ||--|{ IMPORT_ROWS : has
-  TRANSACTIONS |o--o{ IMPORT_ROWS : "public_id, across contexts"
+  IMPORTS ||--|{ ROWS : has
+  TRANSACTIONS |o--o{ ROWS : "public_id, across contexts"
   IMPORTS {
     bigint id PK
     uuid public_id UK
@@ -921,7 +933,7 @@ erDiagram
     timestamp inserted_at
     timestamp updated_at
   }
-  IMPORT_ROWS {
+  ROWS {
     bigint id PK
     bigint import_id FK "unique with line"
     integer line
@@ -979,8 +991,8 @@ operation with the same id fails with `idempotency_key_reused`.
 | --- | --- | --- |
 | An import and all its rows are stored together or not at all | `ImportStore` inserts them in one transaction | Transaction atomicity |
 | An import has one actor | `Import.new/3` takes it | Check `imports_one_actor` |
-| A row has a reason exactly when it failed | A new row is pending, without one | Check `import_rows_reason_when_failed` |
-| An applied operation, and no other row, has its transaction | `ApplyOperation` returns it | Check `import_rows_transaction_when_applied` |
+| A row has a reason exactly when it failed | A new row is pending, without one | Check `rows_reason_when_failed` |
+| An applied operation, and no other row, has its transaction | `ApplyOperation` returns it | Check `rows_transaction_when_applied` |
 | An import is completed when none of its rows is pending | `ImportStore` completes it as it settles them, with the import locked | |
 | An import counts each row that settles once | `ImportStore` counts only those that were pending, as it settles them | Check `imports_settled_rows_within_total`, that the counts are not negative nor above the total |
 | A file has 1 to 50,000 rows, customers before operations, at most 10,000,000 bytes, and 10,000 per record; a blank line counts in `line` but is no row | `ImportFile` rejects the whole file | Check `imports_total_rows_positive` |
@@ -1001,4 +1013,4 @@ operation with the same id fails with `idempotency_key_reused`.
 | A wallet belongs to an existing member | `enrol` creates both | Foreign key with restricted deletion |
 | An enrolment belongs to an existing partner | The caller's partner, from the API's scope; `enrol` answers `partner_not_found` | Foreign key to `partners.public_id` with restricted deletion |
 | A program belongs to an existing partner, and so does a user who has one | `Partners.onboard/2` creates a partner, its first program, and optionally its first user in one transaction; `Identity.register_user/1` answers `partner_not_found` | Foreign keys to `partners.public_id` with restricted deletion; only `programs.partner_id` is required |
-| A partner has a webhook endpoint from its registration | `RegisterPartner` creates it through the `RegistrationNotifier` port, in the same transaction | Unique index on `webhook_endpoints.partner_id`, for at most one |
+| A partner has a webhook endpoint from its registration | `RegisterPartner` creates it through the `RegistrationNotifier` port, in the same transaction | Unique index on `webhooks.endpoints.partner_id`, for at most one |

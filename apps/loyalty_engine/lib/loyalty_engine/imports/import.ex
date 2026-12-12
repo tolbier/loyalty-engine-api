@@ -30,6 +30,7 @@ defmodule LoyaltyEngine.Imports.Import do
           updated_at: DateTime.t() | nil
         }
 
+  @schema_prefix "imports"
   schema "imports" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :partner_id, Ecto.UUID

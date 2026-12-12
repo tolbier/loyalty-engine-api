@@ -117,7 +117,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert {:ok, %{entries: [%{customer_reference: "C-1", name: "Ada"}]}} =
              Members.list_members(partner, %{})
 
-    assert SqlConstraints.count("wallets") == 1
+    assert SqlConstraints.count("ledger.wallets") == 1
   end
 
   test "[RM_10_3] applies the rows of a customer in the order of the file", %{partner: partner} do
@@ -154,8 +154,8 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
 
     assert_received :not_stored
     assert log =~ "the database went away"
-    assert SqlConstraints.count("members") == 1
-    assert SqlConstraints.count("enrolments") == 1
+    assert SqlConstraints.count("members.members") == 1
+    assert SqlConstraints.count("members.enrolments") == 1
   end
 
   test "[RM_10_3] takes the rows of an import that arrives while it runs", %{partner: partner} do
@@ -251,7 +251,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     end)
 
     assert balance(partner, "C-1") == [70]
-    assert SqlConstraints.count("transactions") == 2
+    assert SqlConstraints.count("ledger.transactions") == 2
   end
 
   test "[RM_10_6] an import records one event, when it ends, and none of its operations", %{

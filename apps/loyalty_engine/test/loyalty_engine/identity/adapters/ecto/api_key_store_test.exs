@@ -70,7 +70,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
 
     insert = fn partner_id, lookup_id ->
       error_code(
-        "INSERT INTO api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
+        "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
           "VALUES (gen_random_uuid(), $1, $2, 'x', 'Shop', now())",
         [Ecto.UUID.dump!(partner_id), lookup_id]
       )
@@ -139,7 +139,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     api_key = insert!(partner)
 
     sql =
-      "UPDATE api_keys SET allowed_ips = array_fill('203.0.113.0/24'::text, ARRAY[$1::int]) " <>
+      "UPDATE identity.api_keys SET allowed_ips = array_fill('203.0.113.0/24'::text, ARRAY[$1::int]) " <>
         "WHERE id = $2"
 
     assert %{num_rows: 1} = Repo.query!(sql, [20, api_key.id])

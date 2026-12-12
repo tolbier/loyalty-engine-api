@@ -14,6 +14,7 @@ defmodule LoyaltyEngine.Ledger.ReversalReason do
         }
 
   @primary_key {:code, :string, autogenerate: false}
+  @schema_prefix "ledger"
   schema "reversal_reasons" do
     field :name, :string
 

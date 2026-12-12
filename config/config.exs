@@ -76,8 +76,10 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
 
 # Durable jobs in PostgreSQL (D62): the webhook deliveries, in their own queue,
 # with finished jobs pruned after a week. Events and attempts outlive them.
+# Its tables live in the oban schema (D69).
 config :loyalty_engine, Oban,
   repo: LoyaltyEngine.Infrastructure.Repo,
+  prefix: "oban",
   queues: [webhooks: 10],
   plugins: [{Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}]
 

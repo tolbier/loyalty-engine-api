@@ -45,7 +45,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     :ok = TokenStore.insert_session(user, session)
 
     Repo.query!(
-      "UPDATE users_tokens SET inserted_at = now() - interval '901 seconds' WHERE token_hash = $1",
+      "UPDATE identity.users_tokens SET inserted_at = now() - interval '901 seconds' WHERE token_hash = $1",
       [expired]
     )
 
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI")
 
     Repo.query!(
-      "UPDATE users_tokens SET inserted_at = now() - interval '400 days' WHERE token_hash = $1",
+      "UPDATE identity.users_tokens SET inserted_at = now() - interval '400 days' WHERE token_hash = $1",
       [personal]
     )
 
@@ -104,7 +104,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     :ok = TokenStore.insert_invitation(user, expired)
 
     Repo.query!(
-      "UPDATE users_tokens SET inserted_at = now() - interval '8 days' WHERE token_hash = $1",
+      "UPDATE identity.users_tokens SET inserted_at = now() - interval '8 days' WHERE token_hash = $1",
       [expired]
     )
 
@@ -123,7 +123,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.fetch_session_user(session, ago(60)) == {:ok, signed_in}
 
     Repo.query!(
-      "UPDATE users_tokens SET inserted_at = now() - interval '61 seconds' WHERE token_hash = $1",
+      "UPDATE identity.users_tokens SET inserted_at = now() - interval '61 seconds' WHERE token_hash = $1",
       [session]
     )
 
@@ -135,7 +135,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
 
   test "[RM_9_7] the database keeps an email exactly in email verifications", %{user: user} do
     insert =
-      "INSERT INTO users_tokens (public_id, user_id, context, token_hash, email, inserted_at) " <>
+      "INSERT INTO identity.users_tokens (public_id, user_id, context, token_hash, email, inserted_at) " <>
         "VALUES (gen_random_uuid(), $1, $2, $3, $4, now())"
 
     without_email = [user.id, "email_verification", hash(), nil]

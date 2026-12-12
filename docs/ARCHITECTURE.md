@@ -54,6 +54,16 @@ repository,
 mailer of every email, from "Loyalty Engine" at `MAIL_FROM`. Migrations stay in
 `priv/repo/`, which Ecto derives from the repository name.
 
+Since step 11.10 each context's tables live in a PostgreSQL schema named after
+it, `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
+`imports`, without a prefix that repeats it, such as `webhooks.events` (D69).
+Each Ecto schema sets its `@schema_prefix`, so queries, joins across contexts,
+and `insert_all` find their tables, and SQL written by hand names the schema.
+Oban's tables live in an `oban` schema, named by its `prefix` option. The
+connection's search path stays `public`, which holds only Ecto's
+`schema_migrations`. [The data model](DATA_MODEL.md#current-state) lists
+the tables of each schema.
+
 ```mermaid
 flowchart LR
   API[loyalty_engine_api] -->|in_umbrella dependency| Domain[loyalty_engine]
@@ -965,7 +975,7 @@ partner, and an operator's personal token has none. `EntryStore` only
 inserts: the unique index on the action, subject, and partner makes a retried
 request, which answers its original transaction again, record nothing new, and
 a statement trigger rejects every update, delete, or truncate of
-`audit_entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
+`audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
 Sign-in and sign-out are not recorded.
 
 Since step 7.23 each entry also keeps its details as they were then, in a
@@ -1375,8 +1385,8 @@ sequenceDiagram
   M->>W: notify(partner_id, transaction)
   W->>E: enabled_endpoint?(partner_id)
   W->>E: insert_event(event with payload)
-  E->>DB: INSERT webhook_events ON CONFLICT (transaction_id) DO NOTHING
-  E->>DB: INSERT oban_jobs, only for a new event
+  E->>DB: INSERT webhooks.events ON CONFLICT (transaction_id) DO NOTHING
+  E->>DB: INSERT oban.oban_jobs, only for a new event
   M->>DB: COMMIT
 ```
 
@@ -1388,7 +1398,7 @@ the current time as Standard Webhooks defines (`webhook-id`,
 HMAC-SHA256 of `id.timestamp.body`), and posts it through the
 `WebhookSender` port, `WebhookClient` with Req, which waits 10 seconds,
 follows no redirect, and does not retry. Only a `2xx` answer delivers the
-event. Every attempt is recorded in `webhook_attempts` with the next number,
+event. Every attempt is recorded in `webhooks.attempts` with the next number,
 the URL, the duration, and the status or the error, and the event's status
 changes with it, under a lock on the event, where its status is read too: a
 `delivered` event stays delivered, since an attempt that overlapped the one
@@ -1447,7 +1457,7 @@ flowchart LR
   Deliver -->|headers| Signature[Webhooks.Signature]
   Deliver -->|post| Sender[Ports.WebhookSender]
   Deliver -->|record_attempt| Log
-  Log -.->|Ecto EventStore| DB[(webhook_events, webhook_attempts)]
+  Log -.->|Ecto EventStore| DB[(webhooks.events, webhooks.attempts)]
   Sender -.->|Req WebhookClient| Partner[partner's https endpoint]
   Deliver -->|2xx: :ok, else {:error, reason}| Worker
   Worker -->|retry with backoff, up to 8 attempts| Oban
@@ -1559,7 +1569,7 @@ negative amount, is accepted, to be the outcome of its row.
 
 ```mermaid
 flowchart LR
-  DB[(import_rows)] -->|pending rows, oldest first| Producer
+  DB[(imports.rows)] -->|pending rows, oldest first| Producer
   Producer -->|partition by partner and customer| P1[processor 1]
   Producer --> P2[processor 2]
   Producer --> P3[processor 3]

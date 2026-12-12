@@ -16,6 +16,7 @@ defmodule LoyaltyEngine.Identity.UserMember do
 
   @timestamps_opts [type: :utc_datetime_usec, updated_at: false]
 
+  @schema_prefix "identity"
   schema "user_members" do
     field :member_id, Ecto.UUID
     belongs_to :user, LoyaltyEngine.Identity.User

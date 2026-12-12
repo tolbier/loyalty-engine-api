@@ -26,6 +26,7 @@ defmodule LoyaltyEngine.Ledger.Entry do
           inserted_at: DateTime.t() | nil
         }
 
+  @schema_prefix "ledger"
   schema "entries" do
     belongs_to :transaction, Transaction
     belongs_to :account, Account

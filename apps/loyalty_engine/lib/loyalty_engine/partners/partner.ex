@@ -26,6 +26,7 @@ defmodule LoyaltyEngine.Partners.Partner do
 
   @max_name_length 100
 
+  @schema_prefix "partners"
   schema "partners" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :name, :string

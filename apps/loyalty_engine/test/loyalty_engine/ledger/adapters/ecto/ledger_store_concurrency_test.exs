@@ -32,7 +32,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
         SqlConstraints.insert_system_account!(program_id, "redemption")
 
         %{rows: [[public_id]]} =
-          Repo.query!("SELECT public_id FROM wallets WHERE id = $1", [wallet_id])
+          Repo.query!("SELECT public_id FROM ledger.wallets WHERE id = $1", [wallet_id])
 
         %{member_id: member_id, wallet_id: wallet_id, wallet: Ecto.UUID.load!(public_id)}
         |> Map.put(:program_id, program_id)
@@ -208,14 +208,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
   defp unboxed(fun), do: Sandbox.unboxed_run(Repo, fun)
 
   defp balance(ctx) do
-    one!("SELECT balance FROM accounts WHERE wallet_id = $1 AND program_id = $2", [
+    one!("SELECT balance FROM ledger.accounts WHERE wallet_id = $1 AND program_id = $2", [
       ctx.wallet_id,
       ctx.program_id
     ])
   end
 
   defp member_account_count(ctx) do
-    one!("SELECT count(*) FROM accounts WHERE wallet_id = $1 AND program_id = $2", [
+    one!("SELECT count(*) FROM ledger.accounts WHERE wallet_id = $1 AND program_id = $2", [
       ctx.wallet_id,
       ctx.program_id
     ])
@@ -223,9 +223,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
   defp transaction_count(ctx, type) do
     one!(
-      "SELECT count(DISTINCT t.id) FROM transactions t " <>
-        "JOIN entries e ON e.transaction_id = t.id " <>
-        "JOIN accounts a ON a.id = e.account_id " <>
+      "SELECT count(DISTINCT t.id) FROM ledger.transactions t " <>
+        "JOIN ledger.entries e ON e.transaction_id = t.id " <>
+        "JOIN ledger.accounts a ON a.id = e.account_id " <>
         "WHERE a.program_id = $1 AND t.type = $2",
       [ctx.program_id, type]
     )
@@ -233,7 +233,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
   defp entry_count(ctx) do
     one!(
-      "SELECT count(*) FROM entries e JOIN accounts a ON a.id = e.account_id " <>
+      "SELECT count(*) FROM ledger.entries e JOIN ledger.accounts a ON a.id = e.account_id " <>
         "WHERE a.program_id = $1",
       [ctx.program_id]
     )
@@ -241,8 +241,8 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
 
   defp entries_sum(ctx) do
     one!(
-      "SELECT coalesce(sum(e.amount), 0)::bigint FROM entries e " <>
-        "JOIN accounts a ON a.id = e.account_id WHERE a.program_id = $1",
+      "SELECT coalesce(sum(e.amount), 0)::bigint FROM ledger.entries e " <>
+        "JOIN ledger.accounts a ON a.id = e.account_id WHERE a.program_id = $1",
       [ctx.program_id]
     )
   end
@@ -261,21 +261,21 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
     Repo.transaction(fn ->
       Repo.query!("SET LOCAL session_replication_role = replica")
 
-      accounts = "SELECT id FROM accounts WHERE program_id = $1"
-      transactions = "SELECT transaction_id FROM entries WHERE account_id IN (#{accounts})"
+      accounts = "SELECT id FROM ledger.accounts WHERE program_id = $1"
+      transactions = "SELECT transaction_id FROM ledger.entries WHERE account_id IN (#{accounts})"
 
       Repo.query!(
         "CREATE TEMP TABLE doomed ON COMMIT DROP AS #{transactions}",
         [ids.program_id]
       )
 
-      Repo.query!("DELETE FROM entries WHERE transaction_id IN (SELECT * FROM doomed)")
-      Repo.query!("DELETE FROM transactions WHERE id IN (SELECT * FROM doomed)")
-      Repo.query!("DELETE FROM accounts WHERE program_id = $1", [ids.program_id])
-      Repo.query!("DELETE FROM programs WHERE id = $1", [ids.program_id])
-      Repo.query!("DELETE FROM wallets WHERE id = $1", [ids.wallet_id])
+      Repo.query!("DELETE FROM ledger.entries WHERE transaction_id IN (SELECT * FROM doomed)")
+      Repo.query!("DELETE FROM ledger.transactions WHERE id IN (SELECT * FROM doomed)")
+      Repo.query!("DELETE FROM ledger.accounts WHERE program_id = $1", [ids.program_id])
+      Repo.query!("DELETE FROM ledger.programs WHERE id = $1", [ids.program_id])
+      Repo.query!("DELETE FROM ledger.wallets WHERE id = $1", [ids.wallet_id])
 
-      Repo.query!("DELETE FROM members WHERE public_id = $1", [
+      Repo.query!("DELETE FROM members.members WHERE public_id = $1", [
         Ecto.UUID.dump!(ids.member_id)
       ])
     end)

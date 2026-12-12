@@ -537,13 +537,13 @@ defmodule LoyaltyEngine.IdentityTest do
     _expired = verification_token(ada, "expired@example.com")
     :ok = TokenStore.insert_invitation(ada, :crypto.strong_rand_bytes(32))
 
-    Repo.query!("UPDATE users_tokens SET inserted_at = now() - interval '901 seconds'")
+    Repo.query!("UPDATE identity.users_tokens SET inserted_at = now() - interval '901 seconds'")
 
     valid = verification_token(ada, "valid@example.com")
     _new = verification_token(grace, "new@example.com")
 
     assert %{rows: [["new@example.com"], ["valid@example.com"], [nil]]} =
-             Repo.query!("SELECT email FROM users_tokens ORDER BY email")
+             Repo.query!("SELECT email FROM identity.users_tokens ORDER BY email")
 
     assert {:ok, _verified} = Identity.verify_email(valid)
   end

@@ -36,7 +36,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     CreatePartner.run(["Acme", "--currency", "ACME"])
 
     assert_received {:mix_shell, :info, ["Created the partner Acme (" <> _rest]}
-    assert count("programs") == 2
+    assert count("ledger.programs") == 2
   end
 
   test "[RM_7_6] creates nothing when the currency is taken, and reports the usage" do
@@ -44,7 +44,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
       CreatePartner.run(["Acme", "--currency", "DEMO"])
     end
 
-    assert count("partners") == 1
+    assert count("partners.partners") == 1
 
     assert_raise Mix.Error, ~r/Usage: mix loyalty_engine.create_partner NAME --currency/, fn ->
       CreatePartner.run(["Acme"])
@@ -56,7 +56,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
 
     assert_received {:mix_shell, :info, [message]}
     assert message =~ "and its user grace@acme.com"
-    assert count("users") == 1
+    assert count("identity.users") == 1
   end
 
   test "[RM_7_13] creates nothing when the user's email is taken" do
@@ -66,6 +66,6 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
       CreatePartner.run(["Globex", "--currency", "GLOB", "--user", "grace@acme.com"])
     end
 
-    assert count("partners") == 2
+    assert count("partners.partners") == 2
   end
 end

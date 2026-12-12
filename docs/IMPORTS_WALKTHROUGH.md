@@ -24,7 +24,7 @@ is split in two halves that do not wait for each other:
 flowchart LR
   Partner -->|uploads a file| Upload[1. Upload]
   Upload -->|answers 202 at once| Partner
-  Upload -->|one pending row per line| DB[(import_rows)]
+  Upload -->|one pending row per line| DB[(imports.rows)]
   DB -->|pending rows| Pipeline[2. Pipeline]
   Pipeline -->|applied or failed| DB
   Pipeline -->|enrols and renames customers| Members
@@ -92,9 +92,9 @@ and `Ledger` facades, so a row follows the same rules as a request to the API.
 
 ## The data model
 
-An upload writes `imports` and `import_rows`. Applying a customer writes the
-same tables as any enrolment: `members`, `wallets`, and `enrolments`. Applying
-an operation writes those of any movement, which
+An upload writes `imports.imports` and `imports.rows`. Applying a customer
+writes the same tables as any enrolment: `members`, `wallets`, and
+`enrolments`. Applying an operation writes those of any movement, which
 [the ledger walkthrough](LEDGER_WALKTHROUGH.md) explains.
 
 ```mermaid
@@ -224,7 +224,7 @@ are stored, or none.
 | --- | --- | --- | --- |
 | 1 | Acme | processing | 6 |
 
-`import_rows`
+`imports.rows`
 
 | id | import_id | line | record | customer_reference | status | reason |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -286,7 +286,7 @@ functions, and it creates and supervises the processes:
 
 ```mermaid
 flowchart LR
-  DB[(import_rows)] -->|list_pending| Producer
+  DB[(imports.rows)] -->|list_pending| Producer
   Producer -->|C-1| P1[processor 1]
   Producer -->|C-2| P2[processor 2]
   Producer -->|C-3| P3[processor 3]
@@ -426,7 +426,7 @@ wallet, and would leave the customer's points behind.
 Eve is unknown and her email is not valid, so her row fails, and the others do
 not notice.
 
-`import_rows`
+`imports.rows`
 
 | id | line | record | customer_reference | status | reason |
 | --- | --- | --- | --- | --- | --- |
@@ -501,7 +501,7 @@ A redemption of more points than the customer has fails with
 
 Eve was not enrolled, so there is no customer to give her points to.
 
-`import_rows`
+`imports.rows`
 
 | id | line | record | customer_reference | status | reason | transaction_id |
 | --- | --- | --- | --- | --- | --- | --- |

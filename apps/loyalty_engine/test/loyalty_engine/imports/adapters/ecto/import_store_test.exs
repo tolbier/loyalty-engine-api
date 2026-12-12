@@ -53,7 +53,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
 
   test "[RM_10_2] the database rejects an import without an actor and a failed row without a reason" do
     assert SqlConstraints.error_code(
-             "INSERT INTO imports (public_id, partner_id, total_rows, inserted_at, updated_at) " <>
+             "INSERT INTO imports.imports (public_id, partner_id, total_rows, inserted_at, updated_at) " <>
                "VALUES (gen_random_uuid(), $1, 1, now(), now())",
              [Ecto.UUID.dump!(@partner)]
            ) == :check_violation
@@ -61,7 +61,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     {:ok, %Import{id: id}} = ImportStore.insert_import(new_import(1), [row(1)])
 
     assert SqlConstraints.error_code(
-             "UPDATE import_rows SET status = 'failed' WHERE import_id = $1",
+             "UPDATE imports.rows SET status = 'failed' WHERE import_id = $1",
              [id]
            ) == :check_violation
   end
@@ -148,7 +148,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       SqlConstraints.insert_transaction!("import-store-test")
 
       %{rows: [[transaction_id]]} =
-        Repo.query!("SELECT public_id FROM transactions WHERE idempotency_key = $1", [
+        Repo.query!("SELECT public_id FROM ledger.transactions WHERE idempotency_key = $1", [
           "import-store-test"
         ])
 
@@ -162,7 +162,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       %Import{id: id} = insert!([row(1)])
 
       assert SqlConstraints.error_code(
-               "UPDATE import_rows SET status = 'applied' WHERE import_id = $1",
+               "UPDATE imports.rows SET status = 'applied' WHERE import_id = $1",
                [id]
              ) == :check_violation
     end
@@ -249,7 +249,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
 
       # A page of rows reads only its own.
       sources = QueryLog.sources(fn -> ImportStore.list_rows(import, %{}, page(1, 1)) end)
-      assert sources == ["import_rows"]
+      assert sources == ["rows"]
     end
 
     test "[RM_10_12] counts a row settled twice once" do
@@ -284,7 +284,10 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     test "[RM_10_12] cannot be of more rows than it has" do
       %Import{id: id} = insert!([customer(1)])
 
-      assert SqlConstraints.error_code("UPDATE imports SET applied_rows = 2 WHERE id = $1", [id]) ==
+      assert SqlConstraints.error_code(
+               "UPDATE imports.imports SET applied_rows = 2 WHERE id = $1",
+               [id]
+             ) ==
                :check_violation
     end
 

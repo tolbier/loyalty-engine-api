@@ -440,7 +440,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
       %{rows: [[account_id]]} =
         Repo.query!(
-          "UPDATE accounts SET balance = 35 WHERE wallet_id IS NOT NULL AND balance = 30 " <>
+          "UPDATE ledger.accounts SET balance = 35 WHERE wallet_id IS NOT NULL AND balance = 30 " <>
             "RETURNING public_id::text"
         )
 

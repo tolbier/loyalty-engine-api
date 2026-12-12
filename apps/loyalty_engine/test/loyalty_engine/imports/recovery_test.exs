@@ -395,33 +395,33 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     partner = Ecto.UUID.dump!(partner)
 
     accounts =
-      "SELECT a.id FROM accounts a JOIN programs p ON p.id = a.program_id AND p.partner_id = $1"
+      "SELECT a.id FROM ledger.accounts a JOIN ledger.programs p ON p.id = a.program_id AND p.partner_id = $1"
 
-    events = "SELECT id FROM webhook_events WHERE partner_id = $1"
-    imports = "SELECT id FROM imports WHERE partner_id = $1"
-    members = "SELECT member_id FROM enrolments WHERE partner_id = $1"
+    events = "SELECT id FROM webhooks.events WHERE partner_id = $1"
+    imports = "SELECT id FROM imports.imports WHERE partner_id = $1"
+    members = "SELECT member_id FROM members.enrolments WHERE partner_id = $1"
 
     Repo.transaction(fn ->
       Repo.query!("SET LOCAL session_replication_role = replica")
 
       for delete <- [
-            "oban_jobs WHERE (args->>'event_id')::bigint IN (#{events})",
-            "webhook_events WHERE partner_id = $1",
-            "webhook_endpoints WHERE partner_id = $1",
-            "import_rows WHERE import_id IN (#{imports})",
-            "imports WHERE partner_id = $1",
-            "transactions WHERE id IN (SELECT transaction_id FROM entries WHERE account_id IN (#{accounts}))",
-            "entries WHERE account_id IN (#{accounts})",
-            "accounts WHERE id IN (#{accounts})",
-            "programs WHERE partner_id = $1",
-            "wallets WHERE member_id IN (SELECT public_id FROM members WHERE id IN (#{members}))",
-            "members WHERE id IN (#{members})",
-            "enrolments WHERE partner_id = $1",
-            "partners WHERE public_id = $1"
+            "oban.oban_jobs WHERE (args->>'event_id')::bigint IN (#{events})",
+            "webhooks.events WHERE partner_id = $1",
+            "webhooks.endpoints WHERE partner_id = $1",
+            "imports.rows WHERE import_id IN (#{imports})",
+            "imports.imports WHERE partner_id = $1",
+            "ledger.transactions WHERE id IN (SELECT transaction_id FROM ledger.entries WHERE account_id IN (#{accounts}))",
+            "ledger.entries WHERE account_id IN (#{accounts})",
+            "ledger.accounts WHERE id IN (#{accounts})",
+            "ledger.programs WHERE partner_id = $1",
+            "ledger.wallets WHERE member_id IN (SELECT public_id FROM members.members WHERE id IN (#{members}))",
+            "members.members WHERE id IN (#{members})",
+            "members.enrolments WHERE partner_id = $1",
+            "partners.partners WHERE public_id = $1"
           ],
           do: Repo.query!("DELETE FROM #{delete}", [partner])
 
-      Repo.query!("DELETE FROM users WHERE public_id = $1", [Ecto.UUID.dump!(user)])
+      Repo.query!("DELETE FROM identity.users WHERE public_id = $1", [Ecto.UUID.dump!(user)])
     end)
   end
 end

@@ -33,7 +33,8 @@ defmodule LoyaltyEngine.Webhooks.Event do
           updated_at: DateTime.t() | nil
         }
 
-  schema "webhook_events" do
+  @schema_prefix "webhooks"
+  schema "events" do
     field :public_id, :string
     field :partner_id, Ecto.UUID
     field :transaction_id, Ecto.UUID

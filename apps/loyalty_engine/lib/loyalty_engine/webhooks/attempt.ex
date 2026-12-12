@@ -18,7 +18,8 @@ defmodule LoyaltyEngine.Webhooks.Attempt do
           inserted_at: DateTime.t() | nil
         }
 
-  schema "webhook_attempts" do
+  @schema_prefix "webhooks"
+  schema "attempts" do
     field :event_id, :id
     field :number, :integer
     field :url, :string

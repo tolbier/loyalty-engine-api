@@ -24,6 +24,7 @@ defmodule LoyaltyEngine.Members.Member do
 
   @timestamps_opts [type: :utc_datetime_usec]
 
+  @schema_prefix "members"
   schema "members" do
     field :public_id, Ecto.UUID, autogenerate: true
     field :email, :string

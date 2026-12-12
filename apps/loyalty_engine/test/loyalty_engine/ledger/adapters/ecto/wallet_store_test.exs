@@ -14,7 +14,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   alias LoyaltyEngine.Ledger.Wallet
   alias LoyaltyEngine.QueryLog
 
-  @insert_wallet "INSERT INTO wallets (public_id, member_id, inserted_at) " <>
+  @insert_wallet "INSERT INTO ledger.wallets (public_id, member_id, inserted_at) " <>
                    "VALUES (gen_random_uuid(), $1, now())"
 
   setup do
@@ -25,7 +25,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     assert {:ok, _wallet} = WalletStore.open(member_id)
 
     assert WalletStore.open(member_id) == {:error, :wallet_exists}
-    assert count("wallets") == 1
+    assert count("ledger.wallets") == 1
   end
 
   test "[RM_5_6] fetches a wallet by public id", %{member_id: member_id} do
@@ -83,7 +83,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
     test "[RM_5_6] reject deleting a member that has a wallet", %{member_id: member_id} do
       assert {:ok, _wallet} = WalletStore.open(member_id)
 
-      assert error_code("DELETE FROM members WHERE public_id = $1", [Ecto.UUID.dump!(member_id)]) ==
+      assert error_code("DELETE FROM members.members WHERE public_id = $1", [
+               Ecto.UUID.dump!(member_id)
+             ]) ==
                :restrict_violation
     end
   end
@@ -91,13 +93,13 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
   test "[RM_6_13] opens a wallet with a public id and no accounts", %{member_id: member_id} do
     assert {:ok, %Wallet{public_id: public_id, accounts: []}} = WalletStore.open(member_id)
     assert {:ok, _} = Ecto.UUID.cast(public_id)
-    assert count("wallets") == 1
+    assert count("ledger.wallets") == 1
   end
 
   test "[RM_6_13] fetches and lists wallets with their accounts and programs",
        %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
-    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM wallets")
+    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM ledger.wallets")
     program_id = insert_program!("ACME")
     insert_member_account!(program_id, wallet_id, 40)
 
@@ -115,7 +117,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   test "[RM_7_6] shows only the accounts of the partner's programs", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
-    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM wallets")
+    %{rows: [[wallet_id]]} = Repo.query!("SELECT id FROM ledger.wallets")
     insert_member_account!(insert_program!("ACME"), wallet_id, 40)
     other = insert_partner!("Other partner")
     insert_member_account!(insert_program!("OTHER", other), wallet_id, 7)

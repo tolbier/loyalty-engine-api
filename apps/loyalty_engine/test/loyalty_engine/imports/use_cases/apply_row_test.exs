@@ -56,7 +56,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert ada() == :applied
 
     assert enrolments() == [{"C-1", "Ada", "ada@example.com"}]
-    assert SqlConstraints.count("wallets") == 1
+    assert SqlConstraints.count("ledger.wallets") == 1
   end
 
   test "[RM_10_3] changes only the name of a known customer" do
@@ -196,7 +196,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     test "[RM_10_4] applied again gives its first transaction", context do
       assert {:applied, id} = apply_operation(context)
       assert apply_operation(context) == {:applied, id}
-      assert SqlConstraints.count("transactions") == 1
+      assert SqlConstraints.count("ledger.transactions") == 1
     end
 
     test "[RM_10_4] fails when its id was another operation's", context do

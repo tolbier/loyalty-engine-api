@@ -35,7 +35,8 @@ defmodule LoyaltyEngine.Webhooks.Endpoint do
 
   @secret_prefix "whsec_"
 
-  schema "webhook_endpoints" do
+  @schema_prefix "webhooks"
+  schema "endpoints" do
     field :partner_id, Ecto.UUID
     field :url, :string
     field :secret, EncryptedBinary, redact: true
