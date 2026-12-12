@@ -110,6 +110,7 @@ classDiagram
       text lookup_id UK
       bytea secret_hash
       text name
+      text[] allowed_ips
       timestamp last_used_at nullable
       timestamp revoked_at nullable
       timestamp archived_at nullable
@@ -647,6 +648,7 @@ erDiagram
     text lookup_id UK
     bytea secret_hash
     text name
+    text_array allowed_ips
     timestamp last_used_at "nullable"
     timestamp revoked_at "nullable"
     uuid created_by_user_id FK "nullable"
@@ -709,6 +711,7 @@ hash of the whole secret is stored.
 | `lookup_id` | text | Unique, 16 lower-case base32 characters |
 | `secret_hash` | bytea | SHA-256 of the whole secret, compared in constant time |
 | `name` | text | Required, 1 to 100 code points (`api_keys_name_length`) |
+| `allowed_ips` | text[] | The IPv4 or IPv6 ranges, in canonical CIDR form, the key authenticates from; empty, the default, for any address; at most 20 (`api_keys_allowed_ips_count`), since step 11.3 (D47) |
 | `last_used_at` | timestamp | Set each time the key authenticates a request |
 | `revoked_at` | timestamp | Set once when revoked; a revoked key never authenticates |
 | `created_by_user_id` | UUID | The user who created it, foreign key to `users.public_id`; empty before step 7.17 (D52) |
@@ -723,6 +726,8 @@ hash of the whole secret is stored.
   key, or the output of the release task that makes a demo link.
 - A partner lists and revokes only its own API keys; revoking keeps the key
   and the time of its first revocation.
+- An API key with address ranges authenticates only from an address in one
+  of them; only an active key's ranges change.
 - An archived key, a revoked key the partner deleted for good, stays for the
   transactions that name it, and no list or revocation finds it again.
 - A sign-in link token is valid for 15 minutes and works once: redeeming it

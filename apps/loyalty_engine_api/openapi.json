@@ -148,6 +148,15 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "allowedIps": {
+                "description": "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is accepted from; empty for any address. Answered in canonical form.",
+                "items": {
+                  "example": "203.0.113.0/24",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
               "insertedAt": {
                 "format": "date-time",
                 "type": "string"
@@ -176,6 +185,7 @@
               }
             },
             "required": [
+              "allowedIps",
               "insertedAt",
               "key",
               "lastUsedAt",
@@ -730,6 +740,15 @@
               "attributes": {
                 "additionalProperties": false,
                 "properties": {
+                  "allowedIps": {
+                    "description": "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is accepted from; empty for any address. Answered in canonical form.",
+                    "items": {
+                      "example": "203.0.113.0/24",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "name": {
                     "example": "Shop",
                     "maxLength": 100,
@@ -1232,6 +1251,15 @@
           "attributes": {
             "additionalProperties": false,
             "properties": {
+              "allowedIps": {
+                "description": "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is accepted from; empty for any address. Answered in canonical form.",
+                "items": {
+                  "example": "203.0.113.0/24",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
               "insertedAt": {
                 "format": "date-time",
                 "type": "string"
@@ -1256,6 +1284,7 @@
               }
             },
             "required": [
+              "allowedIps",
               "insertedAt",
               "lastUsedAt",
               "name",
@@ -2048,7 +2077,8 @@
                   "operator_invited",
                   "operator_revoked",
                   "signed_in_with_demo_link",
-                  "import_created"
+                  "import_created",
+                  "api_key_allowed_ips_set"
                 ],
                 "type": "string"
               },
@@ -2545,6 +2575,56 @@
           "data"
         ],
         "title": "PartnerUserCollection",
+        "type": "object"
+      },
+      "ApiKeyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "attributes": {
+                "additionalProperties": false,
+                "properties": {
+                  "allowedIps": {
+                    "description": "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is accepted from; empty for any address. Answered in canonical form.",
+                    "items": {
+                      "example": "203.0.113.0/24",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "allowedIps"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "description": "The key's id, as in the path",
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "apiKeys"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "attributes",
+              "id",
+              "type"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ApiKeyUpdate",
         "type": "object"
       },
       "InvitedUserDocument": {
@@ -6707,6 +6787,155 @@
         "tags": [
           "API keys"
         ]
+      },
+      "patch": {
+        "callbacks": {},
+        "description": "Replaces the address ranges, `allowedIps`, an active key is accepted from;\nan empty list accepts it from any address. A revoked key answers `409`\n`api_key_revoked`.\n",
+        "operationId": "updateApiKey",
+        "parameters": [
+          {
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "in": "header",
+            "name": "X-Partner-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Public id of the key",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CSRF token of the session, required with the session cookie",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyUpdate"
+              }
+            }
+          },
+          "description": "An apiKeys document",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyDocument"
+                }
+              }
+            },
+            "description": "The key"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Limit an API key to address ranges",
+        "tags": [
+          "API keys"
+        ]
       }
     },
     "/api/v1/me/emails": {
@@ -7516,7 +7745,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Creates a key for the partner's systems, sent as `Authorization: Bearer\n<key>`, which acts as the partner. The secret is in the answer only; store\nit then.\n",
+        "description": "Creates a key for the partner's systems, sent as `Authorization: Bearer\n<key>`, which acts as the partner. The secret is in the answer only; store\nit then. With `allowedIps`, IPv4 or IPv6 ranges in CIDR notation or single\naddresses, at most 20, the key is accepted only from those addresses and\nanswers `403` `api_key_address_not_allowed` from any other.\n",
         "operationId": "createApiKey",
         "parameters": [
           {

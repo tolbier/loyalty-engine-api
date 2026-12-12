@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
 
   alias LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore
   alias LoyaltyEngine.Identity.ApiKey
+  alias LoyaltyEngine.Infrastructure.Repo
 
   defp insert!(partner_id, name \\ "Shop") do
     {:ok, api_key} =
@@ -96,5 +97,52 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert ApiKeyStore.list(partner) == [kept]
     assert ApiKeyStore.archive(partner, api_key.public_id, now) == {:error, :not_found}
     assert ApiKeyStore.revoke(partner, api_key.public_id, now, nil) == {:error, :not_found}
+  end
+
+  test "[RM_11_3] stores the address ranges of a new key, and none by default", %{
+    partner: partner
+  } do
+    {:ok, restricted} =
+      partner
+      |> ApiKey.create_changeset(ApiKey.generate(), nil, %{
+        name: "Shop",
+        allowed_ips: ["203.0.113.0/24"]
+      })
+      |> ApiKeyStore.insert()
+
+    assert {:ok, %ApiKey{allowed_ips: ["203.0.113.0/24"]}} =
+             ApiKeyStore.fetch_active(restricted.lookup_id)
+
+    assert %ApiKey{allowed_ips: []} = insert!(partner)
+  end
+
+  test "[RM_11_3] replaces the address ranges of an active key of the partner",
+       %{partner: partner, other: other} do
+    api_key = insert!(partner)
+    ranges = ["203.0.113.0/24", "2001:db8::/32"]
+
+    assert ApiKeyStore.update_allowed_ips(other, api_key.public_id, ranges) ==
+             {:error, :not_found}
+
+    assert {:ok, %ApiKey{allowed_ips: ^ranges}} =
+             ApiKeyStore.update_allowed_ips(partner, api_key.public_id, ranges)
+
+    assert {:ok, %ApiKey{allowed_ips: ^ranges}} = ApiKeyStore.fetch_active(api_key.lookup_id)
+
+    {:ok, _revoked} = ApiKeyStore.revoke(partner, api_key.public_id, DateTime.utc_now(), nil)
+
+    assert ApiKeyStore.update_allowed_ips(partner, api_key.public_id, []) ==
+             {:error, :revoked}
+  end
+
+  test "[RM_11_3] the table keeps at most 20 address ranges of a key", %{partner: partner} do
+    api_key = insert!(partner)
+
+    sql =
+      "UPDATE api_keys SET allowed_ips = array_fill('203.0.113.0/24'::text, ARRAY[$1::int]) " <>
+        "WHERE id = $2"
+
+    assert %{num_rows: 1} = Repo.query!(sql, [20, api_key.id])
+    assert error_code(sql, [21, api_key.id]) == :check_violation
   end
 end

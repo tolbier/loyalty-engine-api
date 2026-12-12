@@ -1,8 +1,8 @@
 defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
   @moduledoc """
   Ecto store of API keys, which implements the `ApiKeyManager` and
-  `ApiKeyVerifier` ports (D47). A partner lists, revokes, and archives only
-  its own keys, an archived key is in none of its lists, and a revoked key is
+  `ApiKeyVerifier` ports (D47). A partner lists, revokes, archives, and
+  limits to address ranges only its own keys, and only active ones are limited; an archived key is in none of its lists, and a revoked key is
   never found as active.
   """
 
@@ -42,6 +42,29 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStore do
   defp not_archived(partner_id, public_id) do
     if Repo.exists?(from k in of_partner(partner_id), where: k.public_id == ^public_id),
       do: {:error, :active},
+      else: {:error, :not_found}
+  end
+
+  @impl true
+  @spec update_allowed_ips(Ecto.UUID.t(), Ecto.UUID.t(), [String.t()]) ::
+          {:ok, ApiKey.t()} | {:error, :revoked | :not_found}
+  def update_allowed_ips(partner_id, public_id, allowed_ips) do
+    query =
+      from k in of_partner(partner_id),
+        where: k.public_id == ^public_id and is_nil(k.revoked_at),
+        select: k,
+        update: [set: [allowed_ips: ^allowed_ips]]
+
+    case Repo.update_all(query, []) do
+      {1, [api_key]} -> {:ok, api_key}
+      {0, []} -> not_updated(partner_id, public_id)
+    end
+  end
+
+  # Tells a revoked key, whose ranges no longer matter, from one it cannot see.
+  defp not_updated(partner_id, public_id) do
+    if Repo.exists?(from k in of_partner(partner_id), where: k.public_id == ^public_id),
+      do: {:error, :revoked},
       else: {:error, :not_found}
   end
 

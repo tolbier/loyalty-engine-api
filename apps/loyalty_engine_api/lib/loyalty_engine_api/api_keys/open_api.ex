@@ -1,11 +1,27 @@
 defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
-  @moduledoc "OpenAPI schemas of the API key documents and of their creation request (D40, D47)."
+  @moduledoc """
+  OpenAPI schemas of the API key documents and of the requests that create a
+  key and limit it to address ranges (D40, D47).
+  """
 
   defmodule Attributes do
     @moduledoc "The attributes and relationships of an `apiKeys` resource."
 
     alias LoyaltyEngineApi.JsonApi.OpenApiSchema
     alias OpenApiSpex.Schema
+
+    @doc "The address ranges a key is accepted from, an empty list for any address."
+    @spec allowed_ips() :: Schema.t()
+    def allowed_ips do
+      %Schema{
+        type: :array,
+        maxItems: 20,
+        items: %Schema{type: :string, example: "203.0.113.0/24"},
+        description:
+          "IPv4 or IPv6 ranges in CIDR notation, or single addresses, the key is " <>
+            "accepted from; empty for any address. Answered in canonical form."
+      }
+    end
 
     @doc "The attributes schema, merged with `extra` properties."
     @spec schema(%{atom() => Schema.t()}) :: Schema.t()
@@ -20,6 +36,7 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
               type: :string,
               description: "The start of the key, `le_live_<id>`, to recognize it"
             },
+            allowedIps: allowed_ips(),
             insertedAt: timestamp,
             lastUsedAt: %Schema{timestamp | nullable: true},
             revokedAt: %Schema{timestamp | nullable: true}
@@ -134,6 +151,7 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
 
     require OpenApiSpex
 
+    alias LoyaltyEngineApi.ApiKeys.OpenApi
     alias LoyaltyEngineApi.JsonApi.OpenApiSchema
     alias OpenApiSpex.Schema
 
@@ -141,9 +159,44 @@ defmodule LoyaltyEngineApi.ApiKeys.OpenApi do
       %{
         OpenApiSchema.request(
           "apiKeys",
-          OpenApiSchema.object(%{name: %Schema{type: :string, maxLength: 100, example: "Shop"}})
+          OpenApiSchema.object(
+            %{
+              name: %Schema{type: :string, maxLength: 100, example: "Shop"},
+              allowedIps: OpenApi.Attributes.allowed_ips()
+            },
+            [:allowedIps]
+          )
         )
         | title: "ApiKeyCreation"
+      },
+      struct?: false
+    )
+  end
+
+  defmodule ApiKeyUpdate do
+    @moduledoc "OpenAPI schema of the request that replaces an API key's address ranges."
+
+    require OpenApiSpex
+
+    alias LoyaltyEngineApi.ApiKeys.OpenApi
+    alias LoyaltyEngineApi.JsonApi.OpenApiSchema
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(
+      %{
+        OpenApiSchema.object(%{
+          data:
+            OpenApiSchema.object(%{
+              type: %Schema{type: :string, enum: ["apiKeys"]},
+              id: %Schema{
+                type: :string,
+                format: :uuid,
+                description: "The key's id, as in the path"
+              },
+              attributes: OpenApiSchema.object(%{allowedIps: OpenApi.Attributes.allowed_ips()})
+            })
+        })
+        | title: "ApiKeyUpdate"
       },
       struct?: false
     )

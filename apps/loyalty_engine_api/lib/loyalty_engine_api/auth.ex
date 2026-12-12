@@ -5,7 +5,9 @@ defmodule LoyaltyEngineApi.Auth do
   `:current_user`. With `api_keys: true`, a partner's API key, recognized by
   its `le_live_` prefix, assigns `:current_api_key` (D47); elsewhere a key
   answers `403`, since keys only act for their partner's systems: they do
-  not manage keys or users nor reach the operator's views. A bearer token is
+  not manage keys or users nor reach the operator's views. A key limited to
+  address ranges also answers `403` from any address but theirs, the client's
+  as `LoyaltyEngineApi.ClientAddress` gives it. A bearer token is
   never ignored: when it is invalid, the cookie is not tried.
 
   Since step 7.9 every route that uses it requires credentials, and a request
@@ -24,6 +26,7 @@ defmodule LoyaltyEngineApi.Auth do
   import Plug.Conn
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngineApi.ClientAddress
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.Response
 
@@ -86,9 +89,10 @@ defmodule LoyaltyEngineApi.Auth do
     do: if(Identity.api_key?(secret), do: {:api_key, secret}, else: {:personal, secret})
 
   defp authenticate_api_key(conn, secret, true) do
-    case Identity.authenticate_api_key(secret) do
+    case Identity.authenticate_api_key(secret, ClientAddress.ip(conn)) do
       {:ok, api_key} -> assign(conn, :current_api_key, api_key)
       {:error, :unauthenticated} -> unauthenticated(conn)
+      {:error, :address_not_allowed} -> address_not_allowed(conn)
     end
   end
 
@@ -97,6 +101,16 @@ defmodule LoyaltyEngineApi.Auth do
       Error.new(403,
         code: "api_key_not_allowed",
         detail: "an API key only acts for its partner's systems; send a user's credentials"
+      )
+
+    conn |> Response.send_errors(403, [error]) |> halt()
+  end
+
+  defp address_not_allowed(conn) do
+    error =
+      Error.new(403,
+        code: "api_key_address_not_allowed",
+        detail: "this API key is not allowed from the client's address"
       )
 
     conn |> Response.send_errors(403, [error]) |> halt()

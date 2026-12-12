@@ -19,6 +19,7 @@ defmodule LoyaltyEngine.Audit.Entry do
     :api_key_created,
     :api_key_revoked,
     :api_key_archived,
+    :api_key_allowed_ips_set,
     :operator_invited,
     :operator_revoked,
     :signed_in_with_demo_link,
@@ -41,6 +42,7 @@ defmodule LoyaltyEngine.Audit.Entry do
           | :api_key_created
           | :api_key_revoked
           | :api_key_archived
+          | :api_key_allowed_ips_set
           | :operator_invited
           | :operator_revoked
           | :signed_in_with_demo_link

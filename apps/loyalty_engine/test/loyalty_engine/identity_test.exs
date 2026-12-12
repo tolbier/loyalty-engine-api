@@ -3,6 +3,9 @@ defmodule LoyaltyEngine.IdentityTest do
 
   @moduletag :integration
 
+  # The address of the client of a request, as the API reads it.
+  @client {198, 51, 100, 1}
+
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
@@ -163,7 +166,7 @@ defmodule LoyaltyEngine.IdentityTest do
       assert %{name: "Shop", partner_id: ^partner_id, last_used_at: nil} = api_key
 
       assert {:ok, %{public_id: public_id, partner_id: ^partner_id} = used} =
-               Identity.authenticate_api_key(secret)
+               Identity.authenticate_api_key(secret, @client)
 
       assert public_id == api_key.public_id
       assert %DateTime{} = used.last_used_at
@@ -174,7 +177,7 @@ defmodule LoyaltyEngine.IdentityTest do
       assert {:ok, %{revoked_at: %DateTime{}}} =
                Identity.revoke_api_key(user, partner_id, public_id)
 
-      assert Identity.authenticate_api_key(secret) == {:error, :unauthenticated}
+      assert Identity.authenticate_api_key(secret, @client) == {:error, :unauthenticated}
       assert {:ok, [%{revoked_at: %DateTime{}}]} = Identity.list_api_keys(user, partner_id)
     end
 
@@ -185,7 +188,7 @@ defmodule LoyaltyEngine.IdentityTest do
       {:ok, %{secret: secret}} = Identity.create_api_key(user, partner_id, %{name: "Shop"})
 
       for invalid <- [secret <> "x", "le_live_unknown_secret", "le_pat_x", nil] do
-        assert Identity.authenticate_api_key(invalid) == {:error, :unauthenticated}
+        assert Identity.authenticate_api_key(invalid, @client) == {:error, :unauthenticated}
       end
     end
 
@@ -234,6 +237,53 @@ defmodule LoyaltyEngine.IdentityTest do
 
       assert {revoked.created_by_user_id, revoked.revoked_by_user_id} ==
                {operator.public_id, user.public_id}
+    end
+
+    test "[RM_11_3] a key with address ranges authenticates only from an address in them",
+         %{user: user, partner_id: partner_id} do
+      {:ok, %{api_key: api_key, secret: secret}} =
+        Identity.create_api_key(user, partner_id, %{name: "Shop", allowed_ips: ["203.0.113.0/24"]})
+
+      assert api_key.allowed_ips == ["203.0.113.0/24"]
+      assert {:ok, _api_key} = Identity.authenticate_api_key(secret, {203, 0, 113, 7})
+
+      for address <- [@client, nil] do
+        assert Identity.authenticate_api_key(secret, address) == {:error, :address_not_allowed}
+      end
+
+      assert {:ok, [%{last_used_at: %DateTime{}}]} = Identity.list_api_keys(user, partner_id)
+    end
+
+    test "[RM_11_3] the users who manage a partner's keys replace the address ranges of an active one",
+         %{user: user, partner_id: partner_id} do
+      {:ok, %{api_key: api_key, secret: secret}} =
+        Identity.create_api_key(user, partner_id, %{name: "Shop"})
+
+      assert {:ok, %{allowed_ips: ["203.0.113.7/32"]}} =
+               Identity.set_api_key_allowed_ips(user, partner_id, api_key.public_id, %{
+                 allowed_ips: ["203.0.113.7"]
+               })
+
+      assert Identity.authenticate_api_key(secret, @client) == {:error, :address_not_allowed}
+
+      assert Identity.set_api_key_allowed_ips(user, partner_id, api_key.public_id, %{
+               allowed_ips: ["x"]
+             }) == {:error, {:invalid, %{allowed_ips: :invalid_format}}}
+
+      {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+
+      assert Identity.set_api_key_allowed_ips(nobody, partner_id, api_key.public_id, %{
+               allowed_ips: []
+             }) == {:error, :not_allowed}
+
+      assert Identity.set_api_key_allowed_ips(user, partner_id, "42", %{allowed_ips: []}) ==
+               {:error, :not_found}
+
+      {:ok, _revoked} = Identity.revoke_api_key(user, partner_id, api_key.public_id)
+
+      assert Identity.set_api_key_allowed_ips(user, partner_id, api_key.public_id, %{
+               allowed_ips: []
+             }) == {:error, :revoked}
     end
   end
 

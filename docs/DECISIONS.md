@@ -2317,6 +2317,28 @@ exception of D42 a property of the routes, not of each controller.
   references it with `ON DELETE RESTRICT` (D58), so its row stays while no
   list shows it again. Only a revoked key is archived, so a deletion never
   stops a system; an active one answers `409` `api_key_active`.
+- Step 11.3 lets a partner limit a key to address ranges, so a leaked key is
+  useless from elsewhere:
+  - `api_keys.allowed_ips` keeps at most 20 IPv4 or IPv6 ranges in canonical
+    CIDR form, as text, since the domain parses and compares them; a single
+    address is its `/32` or `/128`, and a range with bits set after its
+    prefix is rejected rather than widened. Empty, the default, allows any
+    address, as before.
+  - They are set on creation, `allowedIps`, recorded in the details of
+    `api_key_created` when there are any, and replaced on an active key with
+    `PATCH /api-keys/:id`, recorded as `api_key_allowed_ips_set`; a revoked
+    key answers `409` `api_key_revoked`.
+  - The client's address is the peer, or the header that `client_ip_header`
+    names, `fly-client-ip` behind Fly.io's proxy, which sets it. An IPv4
+    range also contains its addresses mapped into IPv6. A key with ranges is
+    refused when the address is unknown.
+  - The address is checked after the secret, so only a holder of the secret
+    learns of the limit, with `403` `api_key_address_not_allowed`, and a
+    refused request records no use.
+  - A range is a second barrier, not a replacement for the secret: many
+    clients, such as serverless ones, have no fixed address, so it stays
+    optional. Request signing, mTLS, or short-lived OAuth2 tokens would be
+    the next steps for a production system.
 
 ## D48. Require credentials on every endpoint but health, reference, and sign-in
 

@@ -1,8 +1,9 @@
 defmodule LoyaltyEngineApi.ApiKeys.JSON do
   @moduledoc """
   Renders a partner's API keys as JSON:API `apiKeys` resources (D47), with
-  their name, the `le_live_<id>` prefix that recognizes them, and when they
-  were created, last used, and revoked. A key's secret is rendered only when
+  their name, the `le_live_<id>` prefix that recognizes them, the address
+  ranges they may be used from, and when they were created, last used, and
+  revoked. A key's secret is rendered only when
   it is created.
   """
 
@@ -34,6 +35,7 @@ defmodule LoyaltyEngineApi.ApiKeys.JSON do
       attributes: %{
         name: api_key.name,
         prefix: "le_live_" <> api_key.lookup_id,
+        allowedIps: api_key.allowed_ips,
         insertedAt: api_key.inserted_at,
         lastUsedAt: api_key.last_used_at,
         revokedAt: api_key.revoked_at

@@ -165,7 +165,8 @@ defmodule LoyaltyEngine.Identity do
   defdelegate revoke_personal_token(user, public_id), to: ManagePersonalTokens, as: :revoke
 
   @doc """
-  Creates an API key with a `:name` for a partner, by one of its users or an
+  Creates an API key with a `:name`, and optional `:allowed_ips`, the address
+  ranges it may be used from, for a partner, by one of its users or an
   operator, who acts for any partner (D52); the key records who created it.
   Its secret, `le_live_<id>_<secret>`, is returned only here. Any other user
   gets `{:error, :not_allowed}`.
@@ -190,6 +191,19 @@ defmodule LoyaltyEngine.Identity do
   defdelegate revoke_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :revoke
 
   @doc """
+  Replaces the address ranges of a partner's active API key by public id with
+  `:allowed_ips`, as `create_api_key/3` allows; an empty list allows any
+  address. A revoked key answers `{:error, :revoked}`.
+  """
+  @spec set_api_key_allowed_ips(User.t(), Ecto.UUID.t(), term(), term()) ::
+          {:ok, ApiKey.t()}
+          | {:error,
+             {:invalid, ApiKey.errors()} | :revoked | :not_found | ManageApiKeys.not_allowed()}
+  defdelegate set_api_key_allowed_ips(user, partner_id, public_id, attrs),
+    to: ManageApiKeys,
+    as: :set_allowed_ips
+
+  @doc """
   Archives a partner's revoked API key by public id, as `create_api_key/3`
   allows: the partner's deletion for good, which leaves every list while its
   transactions still name it. A key not yet revoked answers
@@ -204,9 +218,12 @@ defmodule LoyaltyEngine.Identity do
   defdelegate api_key?(token), to: ApiKey
 
   @doc """
-  Finds the active API key of a secret and records its use. A revoked or
-  unknown key returns `{:error, :unauthenticated}`.
+  Finds the active API key of a secret used from the client's address, `nil`
+  when it is not known, and records its use. A revoked or unknown key returns
+  `{:error, :unauthenticated}`, and a key limited to address ranges used from
+  any other address `{:error, :address_not_allowed}`.
   """
-  @spec authenticate_api_key(term()) :: {:ok, ApiKey.t()} | {:error, :unauthenticated}
-  defdelegate authenticate_api_key(secret), to: AuthenticateApiKey, as: :call
+  @spec authenticate_api_key(term(), :inet.ip_address() | nil) ::
+          {:ok, ApiKey.t()} | {:error, :unauthenticated | :address_not_allowed}
+  defdelegate authenticate_api_key(secret, address), to: AuthenticateApiKey, as: :call
 end

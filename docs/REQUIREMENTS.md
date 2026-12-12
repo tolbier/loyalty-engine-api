@@ -521,7 +521,7 @@ with a step for each improvement that the review finds.
   read the member's instead. Amend D46.
 - [x] **11.2** Rename `Identity.MemberLink` to `UserMember`, after its table,
   `user_members`.
-- [ ] **11.3** Give each API key an optional allowlist of client addresses,
+- [x] **11.3** Give each API key an optional allowlist of client addresses,
   IPv4 or IPv6 CIDR ranges, set when it is created and editable later: a key
   with one authenticates only from those addresses, and from any other answers
   `403`. Amend D47.
