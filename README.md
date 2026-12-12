@@ -74,6 +74,8 @@ Run and operate it:
   scratch, and reset the database.
 - [Development](docs/DEVELOPMENT.md): tests, quality checks, configuration, and
   calling the API by hand.
+- [The configuration](docs/CONFIGURATION.md): the settings from the
+  environment, and the constants that could join them.
 - [The production setup](docs/SETUP_PROD.md): operate the deployed demo.
 - [The deployment](docs/DEPLOYMENT.md): how the demo runs on Fly.io.
 
