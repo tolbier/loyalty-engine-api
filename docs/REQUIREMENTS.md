@@ -549,6 +549,11 @@ with a step for each improvement that the review finds.
   configuration, read in `config/runtime.exs` from environment variables with
   their current values as defaults, validated, and documented. Record the
   decision.
+- [ ] **11.10** Move each table to a PostgreSQL schema named after its context,
+  `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
+  `imports`, and drop the prefixes that repeat it, such as `webhooks.events`
+  for `webhook_events` and `imports.rows` for `import_rows`. Oban's tables and
+  `schema_migrations` stay in `public`. Record the decision.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
