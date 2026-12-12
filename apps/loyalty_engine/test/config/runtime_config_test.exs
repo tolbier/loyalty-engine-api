@@ -6,7 +6,38 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   @moduletag :unit
 
   @runtime_config Path.expand("../../../../config/runtime.exs", __DIR__)
-  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY WEBHOOK_ENCRYPTION_KEY DEMO_LINKS_ENABLED)
+  # The settings that only tune behavior (step 11.9): each variable, its
+  # default, where the configuration keeps it, and the value it gets, in the
+  # unit the code uses, from the default and from 3.
+  @tuning [
+    {"SIGN_IN_LINK_VALIDITY_MINUTES", "15",
+     [:loyalty_engine, LoyaltyEngine.Identity, :sign_in_link_validity_s], 900, 180},
+    {"INVITATION_VALIDITY_DAYS", "7",
+     [:loyalty_engine, LoyaltyEngine.Identity, :invitation_validity_s], 604_800, 259_200},
+    {"SESSION_VALIDITY_DAYS", "60",
+     [:loyalty_engine, LoyaltyEngine.Identity, :session_validity_s], 5_184_000, 259_200},
+    {"EMAIL_VERIFICATION_VALIDITY_MINUTES", "15",
+     [:loyalty_engine, LoyaltyEngine.Identity, :email_verification_validity_s], 900, 180},
+    {"SIGN_IN_RATE_WINDOW_MINUTES", "60",
+     [:loyalty_engine_api, LoyaltyEngineApi.Sessions.Throttle, :window_ms], 3_600_000, 180_000},
+    {"SIGN_IN_RATE_PER_ADDRESS", "20",
+     [:loyalty_engine_api, LoyaltyEngineApi.Sessions.Throttle, :per_address], 20, 3},
+    {"SIGN_IN_RATE_PER_EMAIL", "5",
+     [:loyalty_engine_api, LoyaltyEngineApi.Sessions.Throttle, :per_email], 5, 3},
+    {"IMPORT_MAX_BYTES", "10000000", [:loyalty_engine, LoyaltyEngine.Imports, :max_bytes],
+     10_000_000, 3},
+    {"IMPORT_MAX_LINES", "50000", [:loyalty_engine, LoyaltyEngine.Imports, :max_lines], 50_000,
+     3},
+    {"IMPORT_PROCESSORS", "4", [:loyalty_engine, LoyaltyEngine.Imports, :processors], 4, 3},
+    {"IMPORT_BATCH_SIZE", "100", [:loyalty_engine, LoyaltyEngine.Imports, :batch_size], 100, 3},
+    {"WEBHOOK_CONCURRENCY", "10", [:loyalty_engine, Oban, :queues], [webhooks: 10],
+     [webhooks: 3]},
+    {"WEBHOOK_JOB_RETENTION_DAYS", "7", [:loyalty_engine, Oban, :plugins],
+     [{Oban.Plugins.Pruner, max_age: 604_800}], [{Oban.Plugins.Pruner, max_age: 259_200}]}
+  ]
+
+  @variables ~w(PGHOST PGPORT PGUSER PGPASSWORD PORT DATABASE_URL SECRET_KEY_BASE POOL_SIZE HEALTH_CHECK_TIMEOUT_MS PAGE_DEFAULT_SIZE PAGE_MAX_SIZE DEV_DATABASE SIGN_IN_URL MAIL_FROM RESEND_API_KEY WEBHOOK_ENCRYPTION_KEY DEMO_LINKS_ENABLED CLIENT_IP_HEADER) ++
+               Enum.map(@tuning, &elem(&1, 0))
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -242,7 +273,11 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     System.put_env("MAIL_FROM", "sign-in@mail.example.com")
     config = Config.Reader.read!(@runtime_config, env: :prod)
 
-    assert config[:loyalty_engine][LoyaltyEngine.Identity] == [
+    assert Keyword.take(config[:loyalty_engine][LoyaltyEngine.Identity], [
+             :sign_in_url,
+             :email_verification_url,
+             :demo_links_enabled
+           ]) == [
              sign_in_url: "https://app.example.com/sign-in",
              email_verification_url: "https://app.example.com/verify-email",
              demo_links_enabled: false
@@ -268,6 +303,86 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
 
     assert prod_config[:loyalty_engine][LoyaltyEngine.Identity][:demo_links_enabled]
     assert test_config[:loyalty_engine][LoyaltyEngine.Identity][:demo_links_enabled]
+  end
+
+  for {variable, default, path, from_default, from_three} <- @tuning do
+    @tag variable: variable, path: path
+    test "[RM_11_9] uses #{default} when #{variable} is unset", %{path: path} do
+      assert get_in(Config.Reader.read!(@runtime_config, env: :dev), path) ==
+               unquote(Macro.escape(from_default))
+    end
+
+    @tag variable: variable, path: path
+    test "[RM_11_9] reads #{variable}, in production too", %{variable: variable, path: path} do
+      put_production_env()
+      System.put_env(variable, "3")
+
+      for env <- [:dev, :prod] do
+        assert get_in(Config.Reader.read!(@runtime_config, env: env), path) ==
+                 unquote(Macro.escape(from_three))
+      end
+    end
+
+    @tag variable: variable, path: path
+    test "[RM_11_9] uses #{default} in test, whatever #{variable} holds",
+         %{variable: variable, path: path} do
+      System.put_env(variable, "3")
+
+      assert get_in(Config.Reader.read!(@runtime_config, env: :test), path) ==
+               unquote(Macro.escape(from_default))
+    end
+
+    for value <- ["", "0", "-1", "abc", "5 "] do
+      @tag variable: variable
+      test "[RM_11_9] rejects #{inspect(value)} as #{variable} naming the variable",
+           %{variable: variable} do
+        System.put_env(variable, unquote(value))
+
+        assert_raise RuntimeError,
+                     "environment variable #{variable} must be a positive integer",
+                     fn -> Config.Reader.read!(@runtime_config, env: :dev) end
+      end
+    end
+  end
+
+  test "[RM_11_9] reads the client address from fly-client-ip in production only, by default" do
+    put_production_env()
+
+    assert client_ip_header(:prod) == "fly-client-ip"
+    assert client_ip_header(:dev) == nil
+    assert client_ip_header(:test) == nil
+  end
+
+  test "[RM_11_9] reads the client address header from CLIENT_IP_HEADER, in lowercase" do
+    put_production_env()
+    System.put_env("CLIENT_IP_HEADER", "X-Forwarded-For")
+
+    assert client_ip_header(:prod) == "x-forwarded-for"
+    assert client_ip_header(:dev) == "x-forwarded-for"
+    assert client_ip_header(:test) == nil
+  end
+
+  test "[RM_11_9] uses the peer's address when CLIENT_IP_HEADER is empty" do
+    put_production_env()
+    System.put_env("CLIENT_IP_HEADER", "")
+
+    assert client_ip_header(:prod) == nil
+  end
+
+  for value <- ["x forwarded", "x-ip:", "ñ"] do
+    test "[RM_11_9] rejects #{inspect(value)} as CLIENT_IP_HEADER naming the variable" do
+      System.put_env("CLIENT_IP_HEADER", unquote(value))
+
+      assert_raise RuntimeError,
+                   "environment variable CLIENT_IP_HEADER must be a header name or empty",
+                   fn -> client_ip_header(:dev) end
+    end
+  end
+
+  defp client_ip_header(env) do
+    @runtime_config
+    |> Config.Reader.read!(env: env)
+    |> get_in([:loyalty_engine_api, :client_ip_header])
   end
 
   defp page_config(env) do

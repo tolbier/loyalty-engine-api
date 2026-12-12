@@ -41,7 +41,7 @@ defmodule LoyaltyEngineApi.Operator.Operators.Controller do
     description: """
     Makes the user with the email an operator, registering them, or giving the
     role back to a revoked operator, and emails them a link to sign in, valid
-    for 7 days. An email of a partner user or an operator answers `422`
+    for a configured time, 7 days by default. An email of a partner user or an operator answers `422`
     `taken`. Recorded in the audit log. Operators only.
     """,
     parameters: [OpenApiSchema.csrf_token_parameter()],

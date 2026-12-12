@@ -22,3 +22,23 @@ export PGPASSWORD=postgres
 # sends them to the local mailbox at http://localhost:4000/dev/mailbox.
 # export SIGN_IN_URL=http://localhost:5173/sign-in
 # export MAIL_FROM=sign-in@localhost
+
+# Settings that tune behavior, shown with their defaults (D70). See
+# docs/CONFIGURATION.md.
+# export SIGN_IN_LINK_VALIDITY_MINUTES=15
+# export INVITATION_VALIDITY_DAYS=7
+# export SESSION_VALIDITY_DAYS=60
+# export EMAIL_VERIFICATION_VALIDITY_MINUTES=15
+# export SIGN_IN_RATE_WINDOW_MINUTES=60
+# export SIGN_IN_RATE_PER_ADDRESS=20
+# export SIGN_IN_RATE_PER_EMAIL=5
+# export IMPORT_MAX_BYTES=10000000
+# export IMPORT_MAX_LINES=50000
+# export IMPORT_PROCESSORS=4
+# export IMPORT_BATCH_SIZE=100
+# export WEBHOOK_CONCURRENCY=10
+# export WEBHOOK_JOB_RETENTION_DAYS=7
+
+# The header with the client's address behind a proxy; empty, or unset outside
+# production, uses the connection's peer.
+# export CLIENT_IP_HEADER=

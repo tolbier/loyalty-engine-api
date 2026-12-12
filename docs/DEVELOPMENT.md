@@ -103,6 +103,11 @@ is set:
 | `SIGN_IN_URL` | Web client page that receives sign-in links | `http://localhost:5173/sign-in` |
 | `MAIL_FROM` | Address that sends the sign-in emails | `sign-in@localhost` |
 | `DEMO_LINKS_ENABLED` | Whether the operators' permanent demo links sign in, with `true` or `1` (D65) | Off; on in tests |
+| `CLIENT_IP_HEADER` | Header with the client's address behind a proxy; empty for the peer | None; `fly-client-ip` in production |
+
+The validities of links and sessions, the sign-in rate limits, the import
+limits and pipeline, and the webhook queue are also set by variables, listed
+in [the configuration](CONFIGURATION.md) (D70).
 
 To change them, copy `.envrc.example` to `.envrc`, which Git ignores, and load it
 with `source .envrc` in each terminal, or with `direnv` if you use it. Docker
@@ -113,10 +118,11 @@ connects to the database with TLS, and
 reads `POOL_SIZE` (`10` when unset) and `PHX_HOST`, the public host of
 generated URLs. [The deployment](DEPLOYMENT.md) describes the Fly.io
 demo.
-An invalid port, pool size, health check time limit, page size, or CORS origin
-stops startup. Tests ignore `HEALTH_CHECK_TIMEOUT_MS`, `PAGE_DEFAULT_SIZE`,
-`PAGE_MAX_SIZE`, and `CORS_ALLOWED_ORIGINS` and use fixed values, so your
-`.envrc` does not change their results.
+An invalid port, pool size, health check time limit, page size, CORS origin,
+client address header, or tuning setting stops startup. Tests ignore
+`HEALTH_CHECK_TIMEOUT_MS`, `PAGE_DEFAULT_SIZE`, `PAGE_MAX_SIZE`,
+`CORS_ALLOWED_ORIGINS`, `CLIENT_IP_HEADER`, and the tuning settings, and use
+fixed values, so your `.envrc` does not change their results.
 
 PostgreSQL is published only on `127.0.0.1`.
 

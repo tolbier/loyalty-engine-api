@@ -40,7 +40,8 @@ defmodule LoyaltyEngine.Identity do
 
   @doc """
   Emails a new user an invitation to sign in for the named partner, with a
-  link valid once for 7 days (D51). A failed delivery is only logged.
+  link valid once for the configured time (D51, D70). A failed delivery is
+  only logged.
   """
   @spec invite_user(User.t(), String.t()) :: :ok
   defdelegate invite_user(user, partner_name), to: InviteUser, as: :call
@@ -69,18 +70,18 @@ defmodule LoyaltyEngine.Identity do
   defdelegate request_sign_in_link(email), to: RequestSignInLink, as: :call
 
   @doc """
-  Exchanges the token of a sign-in link, valid once for 15 minutes, an
-  invitation's, or a demo link's (D65), for a session token valid for 60
-  days, and says which it was. It links the user to the member of their
+  Exchanges the token of a sign-in link, valid once, an invitation's, or a
+  demo link's (D65), for a session token, each valid for the configured time
+  (D70), and says which it was. It links the user to the member of their
   email, which gives them the member role (D67).
   """
   @spec sign_in(term()) :: {:ok, SignIn.signed_in()} | {:error, :invalid_link}
   defdelegate sign_in(token), to: SignIn, as: :call
 
   @doc """
-  Emails a link, valid once for 15 minutes, that verifies another email of
-  the user (D67). It returns `:ok` whether a member has the email or not, and
-  when the email cannot be sent.
+  Emails a link, valid once for the configured time, that verifies another
+  email of the user (D67). It returns `:ok` whether a member has the email or
+  not, and when the email cannot be sent.
   """
   @spec add_email(User.t(), term()) :: :ok | {:error, AddEmail.error()}
   defdelegate add_email(user, email), to: AddEmail, as: :call
@@ -144,8 +145,8 @@ defmodule LoyaltyEngine.Identity do
   @doc """
   Invites an operator with an `:email`, on behalf of an operator (D64): it
   registers them, or makes a user of no role, such as a revoked operator, one
-  again, and emails them an invitation valid once for 7 days. An email of
-  another user answers `{:error, :email_taken}`.
+  again, and emails them an invitation valid once for the configured time.
+  An email of another user answers `{:error, :email_taken}`.
   """
   @spec invite_operator(User.t(), term()) ::
           {:ok, User.t()} | {:error, ManageOperators.invite_error()}

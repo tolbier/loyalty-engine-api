@@ -995,7 +995,7 @@ operation with the same id fails with `idempotency_key_reused`.
 | An applied operation, and no other row, has its transaction | `ApplyOperation` returns it | Check `rows_transaction_when_applied` |
 | An import is completed when none of its rows is pending | `ImportStore` completes it as it settles them, with the import locked | |
 | An import counts each row that settles once | `ImportStore` counts only those that were pending, as it settles them | Check `imports_settled_rows_within_total`, that the counts are not negative nor above the total |
-| A file has 1 to 50,000 rows, customers before operations, at most 10,000,000 bytes, and 10,000 per record; a blank line counts in `line` but is no row | `ImportFile` rejects the whole file | Check `imports_total_rows_positive` |
+| A file has 1 to `IMPORT_MAX_LINES` rows, 50,000 by default, customers before operations, at most `IMPORT_MAX_BYTES`, 10,000,000 by default (D70), and 10,000 per record; a blank line counts in `line` but is no row | `ImportFile` rejects the whole file | Check `imports_total_rows_positive` |
 | An import belongs to an existing partner and actor | The request's, from the API's scope | Foreign keys with restricted deletion |
 
 ## Across contexts

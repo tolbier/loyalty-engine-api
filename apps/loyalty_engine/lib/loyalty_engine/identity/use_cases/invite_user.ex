@@ -2,7 +2,8 @@ defmodule LoyaltyEngine.Identity.UseCases.InviteUser do
   @moduledoc """
   Use case that emails a new partner user, or a new operator (D64), their
   invitation (D51): it stores
-  the hash of a new invitation token, valid once for 7 days, and sends the
+  the hash of a new invitation token, valid once for the configured time
+  (D70), and sends the
   link, the configured `sign_in_url` with the token in its fragment, as a
   sign-in link does. A failed delivery is only logged: the user can still ask
   for a sign-in link.

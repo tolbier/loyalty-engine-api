@@ -24,4 +24,35 @@ defmodule LoyaltyEngineApi.Sessions.ThrottleTest do
     assert {:error, {:too_many_requests, seconds}} = Throttle.check(conn.({10, 0, 1, 1}), nil)
     assert seconds in 1..3600
   end
+
+  test "[RM_11_9] applies the configured limits and window" do
+    previous = Application.fetch_env!(:loyalty_engine_api, Throttle)
+
+    Application.put_env(:loyalty_engine_api, Throttle,
+      window_ms: 2_000,
+      per_address: 2,
+      per_email: 1
+    )
+
+    on_exit(fn -> Application.put_env(:loyalty_engine_api, Throttle, previous) end)
+
+    unique = System.unique_integer([:positive])
+    email = "configured-#{unique}@example.com"
+    conn = fn n -> %{Plug.Test.conn(:post, "/") | remote_ip: {10, 9, rem(unique, 250), n}} end
+
+    by_address =
+      Plug.Conn.put_req_header(
+        conn.(1),
+        "fly-client-ip",
+        "198.51.100.#{rem(unique, 250)}-#{unique}"
+      )
+
+    assert Throttle.check(conn.(2), email) == :ok
+    assert {:error, {:too_many_requests, seconds}} = Throttle.check(conn.(3), email)
+    assert seconds in 1..2
+
+    assert Throttle.check(by_address, nil) == :ok
+    assert Throttle.check(by_address, nil) == :ok
+    assert {:error, {:too_many_requests, _seconds}} = Throttle.check(by_address, nil)
+  end
 end

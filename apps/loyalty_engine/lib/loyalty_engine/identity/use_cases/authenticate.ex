@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Identity.UseCases.Authenticate do
   @moduledoc """
   Use case that finds the user of a session or a personal token (D42). A
-  session lasts 60 days; a personal token lasts until it is revoked.
+  session lasts the configured time (D70), 60 days by default; a personal
+  token lasts until it is revoked.
   """
 
   alias LoyaltyEngine.Identity.Ports.TokenVerifier

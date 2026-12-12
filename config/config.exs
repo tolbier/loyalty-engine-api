@@ -80,8 +80,8 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
 config :loyalty_engine, Oban,
   repo: LoyaltyEngine.Infrastructure.Repo,
   prefix: "oban",
-  queues: [webhooks: 10],
-  plugins: [{Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}]
+  # The queue's concurrency and the pruning are read in config/runtime.exs.
+  queues: []
 
 # The AES-256-GCM key of the webhook secrets (D62). Local use only: production
 # reads its own key from WEBHOOK_ENCRYPTION_KEY in runtime.exs.
