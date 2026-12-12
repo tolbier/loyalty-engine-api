@@ -1,13 +1,13 @@
 defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @moduledoc """
   Use case that exchanges the token of a sign-in link for a session (D42). In
-  one transaction it redeems the link token, valid once for 15 minutes, or
-  an invitation's, valid once for 7 days (D51), or uses an operator's demo
-  link, valid any number of times while demo links are enabled (D65), and
-  stores a new session token, valid for 60 days, whose secret only the caller
-  receives. In the same transaction it links the user to the member of their
-  email, if any, which gives them the member role (D67). Signing out deletes
-  the session.
+  one transaction it redeems the link token, valid once, or an invitation's,
+  valid once (D51), or uses an operator's demo link, valid any number of times
+  while demo links are enabled (D65), and stores a new session token, whose
+  secret only the caller receives. How long each works is configured (D70):
+  15 minutes, 7 days, and 60 days by default. In the same transaction it
+  links the user to the member of their email, if any, which gives them the
+  member role (D67). Signing out deletes the session.
   """
 
   alias LoyaltyEngine.Identity.Ports.DemoLinkManager
@@ -18,10 +18,6 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   alias LoyaltyEngine.Identity.UserToken
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Repo
-
-  @link_validity_s 15 * 60
-  @invitation_validity_s 7 * 24 * 60 * 60
-  @session_validity_s 60 * 24 * 60 * 60
 
   @typedoc "How the user signed in: an emailed link, an invitation, or a demo link."
   @type via :: :link | :invitation | :demo_link
@@ -55,18 +51,21 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
 
   @doc "The earliest issue time of a valid session."
   @spec session_valid_since() :: DateTime.t()
-  def session_valid_since, do: since(@session_validity_s)
+  def session_valid_since, do: since(session_validity_s())
 
   @doc "How long a session lasts, in seconds, for the cookie that carries it."
   @spec session_validity_s() :: pos_integer()
-  def session_validity_s, do: @session_validity_s
+  def session_validity_s, do: Config.fetch!(LoyaltyEngine.Identity, :session_validity_s)
 
   defp redeem(hash) do
     with {:error, :not_found} <-
-           tagged(session_starter().redeem_link(hash, since(@link_validity_s)), :link),
+           tagged(
+             session_starter().redeem_link(hash, since(validity_s(:sign_in_link_validity_s))),
+             :link
+           ),
          {:error, :not_found} <-
            tagged(
-             session_starter().redeem_invitation(hash, since(@invitation_validity_s)),
+             session_starter().redeem_invitation(hash, since(validity_s(:invitation_validity_s))),
              :invitation
            ),
          do: demo_user(hash)
@@ -82,6 +81,8 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   defp tagged({:error, :not_found}, _via), do: {:error, :not_found}
 
   defp since(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
+
+  defp validity_s(key), do: Config.fetch!(LoyaltyEngine.Identity, key)
 
   @spec session_starter() :: SessionStarter.t()
   defp session_starter, do: Config.fetch!(LoyaltyEngine.Identity, :session_starter)

@@ -615,7 +615,7 @@ sequenceDiagram
   transaction it registers the partner, creates its first program through
   `Ledger.create_program/2`, and, given `userEmail`, registers the partner
   user through `Identity.register_user/1`; after the outermost commit it calls
-  `Identity.invite_user/2`, which emails a link valid once for 7 days. A
+  `Identity.invite_user/2`, which emails a link valid once, 7 days by default. A
   rejected part rolls back the others, and `422` names the attribute, such
   as `taken` at `/data/attributes/currency` (D51).
 
@@ -1185,7 +1185,8 @@ Since step 11.3 a key may be limited to address ranges, `allowedIps`, set
 when it is created or replaced with `PATCH /api/v1/api-keys/:id`: from any
 other address it answers `403` `api_key_address_not_allowed`, without
 recording a use. `ClientAddress` gives the client's address, the request's
-peer or, behind Fly.io's proxy, its `fly-client-ip` header, as the throttle
+peer or, behind a proxy, the header `CLIENT_IP_HEADER` names, `fly-client-ip`
+in production, as the throttle
 of sign-in links counts it.
 
 Since step 7.14 a partner user invites a colleague with `POST /api/v1/users`
@@ -1256,7 +1257,7 @@ sequenceDiagram
   participant Mail as Mailer: Resend or local mailbox
   participant User as User's inbox
   App->>API: POST /sign-in-links {email}
-  API->>API: Throttle: 20 per hour per address, 5 per email
+  API->>API: Throttle: by default 20 per hour per address, 5 per email
   API->>Mail: link to SIGN_IN_URL#token=secret, when the user or member exists
   API-->>App: 202, the same answer for any email
   Mail->>User: email with the link
@@ -1271,10 +1272,10 @@ sequenceDiagram
 - **Domain.** `LoyaltyEngine.Identity` owns `User`, with its email, unique
   without regard to case, and its `operator` flag, and `UserToken`, which
   stores the SHA-256 hash of each secret with its context: a sign-in link,
-  valid once for 15 minutes; an invitation, valid once for 7 days (D51); a
-  session, valid for 60 days; or a named
-  personal token, valid until revoked. Its ports serve one client each (D46,
-  D56): `UserRegistrar` for `RegisterUser`, implemented by
+  valid once; an invitation, valid once (D51); a session; or a named
+  personal token, valid until revoked. The first three last 15 minutes, 7
+  days, and 60 days unless configured otherwise (D70). Its ports serve one
+  client each (D46, D56): `UserRegistrar` for `RegisterUser`, implemented by
   `Adapters.Ecto.UserStore`; `SignInLinkIssuer` for `RequestSignInLink`,
   `InvitationIssuer` for `InviteUser`, `SessionStarter` for `SignIn`,
   `TokenVerifier` for `Authenticate`, and `PersonalTokenManager` for
@@ -1305,12 +1306,13 @@ sequenceDiagram
   `EmailVerifier` port, implemented by `Adapters.Ecto.TokenStore`, and sends
   its link, the web client's `verify-email` page beside `sign-in`, with
   `SignInLinkSender.deliver_email_verification/2`. `VerifyEmail` redeems the
-  token once within 15 minutes and, in the same transaction, links the user
-  to the member of that email, if any, with `LinkMember`. A member may be
-  linked to several users, one per user who verified its email; members are
-  never merged. Since step 9.7 storing a token first deletes every expired
-  verification token, so the email of an unopened link is not kept. Since
-  step 9.8 `User` validates the email by the same rules as a registration's.
+  token once within its validity, 15 minutes by default, and, in the same
+  transaction, links the user to the member of that email, if any, with
+  `LinkMember`. A member may be linked to several users, one per user who
+  verified its email; members are never merged. Since step 9.7 storing a
+  token first deletes every expired verification token, so the email of an
+  unopened link is not kept. Since step 9.8 `User` validates the email by
+  the same rules as a registration's.
 - **Users.** Nobody signs up: `mix loyalty_engine.create_user EMAIL
   [--operator] [--partner PARTNER_ID]` creates a user, and a release runs
   `LoyaltyEngine.Release.create_user/2`. `mix loyalty_engine.create_partner
@@ -1324,11 +1326,11 @@ sequenceDiagram
   `DELETE` needs `X-CSRF-Token`, an HMAC of the session token with the
   endpoint's secret, or answers `403`. Its responses are `no-store`.
 - **Cookie.** `le_session` is `HttpOnly`, `Secure`, `SameSite=Lax`, for the
-  API's host, and lasts 60 days, like its session.
-- **Rate limit.** `Sessions.Throttle` counts requests for links in one-hour
-  windows of `RateLimit`, by client address and by email, and builds the `429`
-  with `Retry-After` that both routes answer. On Fly.io the address comes from
-  `Fly-Client-IP`.
+  API's host, and lasts as long as its session.
+- **Rate limit.** `Sessions.Throttle` counts requests for links in windows
+  of `RateLimit`, one hour by default, by client address and by email, and
+  builds the `429` with `Retry-After` that both routes answer. The address
+  comes from the header `CLIENT_IP_HEADER` names, `Fly-Client-IP` on Fly.io.
 - **Email.** Swoosh sends a plain-text email through `Infrastructure.Mailer`,
   shared with the enrolment notices (D46), from "Loyalty Engine" at
   `MAIL_FROM`: to the local mailbox in development, at `/dev/mailbox`, which
@@ -1513,7 +1515,7 @@ body is the file, in JSON Lines. The file is stored as an import with a pending
 row per line. A pipeline applies its customers, since step 10.3, and then its
 operations, since step 10.4, and completes the import when no row is pending.
 
-`Imports.Controller` reads the body, up to 10 MB, and its rows with
+`Imports.Controller` reads the body, up to the configured size, and its rows with
 `Imports.read_file/1`: `ImportFile` knows the lines and their order, and
 `ImportRecord` the fields of each. It reads a line at a time and stops at the
 first that is not valid, so blank lines, or lines over the limit, take no
@@ -1531,7 +1533,7 @@ sequenceDiagram
   participant F as ImportFile, ImportRecord
   participant DB as PostgreSQL
   C->>I: POST /api/v1/imports, JSON Lines
-  I->>I: read the body, up to 10 MB
+  I->>I: read the body, up to Imports.max_bytes()
   I->>F: read_file(content)
   alt a line is not valid
     F-->>I: the line's number and the reason
@@ -1550,8 +1552,8 @@ sequenceDiagram
 | Status | Code | When |
 | --- | --- | --- |
 | `202` | | The file is stored; the answer has the import's `status` and `totalRows` |
-| `413` | `file_too_large` | Over 10 MB |
-| `413` | `too_many_lines` | Over 50,000 lines, without the blank ones |
+| `413` | `file_too_large` | Over `IMPORT_MAX_BYTES`, 10 MB by default |
+| `413` | `too_many_lines` | Over `IMPORT_MAX_LINES`, 50,000 by default, without the blank ones |
 | `415` | | The body is not `application/jsonl` |
 | `422` | `empty_file` | No lines |
 | `422` | `line_too_long` | A line is over 10,000 bytes |
@@ -1703,7 +1705,7 @@ and [D11](DECISIONS.md#d11-apply-the-local-configuration).
 flowchart LR
   Envrc[.envrc, optional] -. loaded by the shell .-> Env[Environment variables]
   Fly[Fly.io env and secrets] -. production .-> Env
-  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY, WEBHOOK_ENCRYPTION_KEY, DEMO_LINKS_ENABLED| Runtime[config/runtime.exs]
+  Env -->|PG*, DEV_DATABASE, PORT, HEALTH_CHECK_TIMEOUT_MS, PAGE_*, CORS_ALLOWED_ORIGINS, SIGN_IN_URL, MAIL_FROM, RESEND_API_KEY, WEBHOOK_ENCRYPTION_KEY, DEMO_LINKS_ENABLED, CLIENT_IP_HEADER, tuning| Runtime[config/runtime.exs]
   Env -->|PG*| Compose[Docker Compose]
   Runtime --> Repo[loyalty_engine: Repo]
   Runtime --> Health[loyalty_engine: Health time limit]
@@ -1711,6 +1713,7 @@ flowchart LR
   Runtime --> Endpoint[loyalty_engine_api: endpoint and CORS]
   Runtime --> Identity[loyalty_engine: sign-in URL and mailer]
   Runtime --> Encryption[loyalty_engine: EncryptedBinary key, production]
+  Runtime --> Tuning[validities, throttle, import limits and pipeline, Oban queue and pruner]
   Compose -->|127.0.0.1 only| DB[(PostgreSQL, postgres_data volume)]
   Repo --> DB
 ```
@@ -1748,9 +1751,23 @@ flowchart LR
 - Production requires `WEBHOOK_ENCRYPTION_KEY`, 32 random bytes in Base64,
   the key of `Infrastructure.EncryptedBinary`, and stops startup without it or with
   another length. Development and tests use a fixed key from
-  `config/config.exs`, for local use only. Oban's queue and pruner are
-  configured there too; tests use its `:manual` testing mode and route the
-  webhook client's requests to a `Req.Test` stub through `req_options`.
+  `config/config.exs`, for local use only. Oban is configured there too; tests
+  use its `:manual` testing mode and route the webhook client's requests to a
+  `Req.Test` stub through `req_options`.
+- Since step 11.9 development and production read 13 settings that tune
+  behavior, each a positive integer with the value the code had as its default
+  (D70): the validities of sign-in links, invitations, sessions, and email
+  verifications; the throttle's window and limits; the import file's size and
+  lines; the import pipeline's processors and batch size; and the webhook
+  queue's concurrency and the pruner's age. Tests use the defaults.
+  [The configuration](CONFIGURATION.md) lists them. The code reads them at run
+  time, so `SignIn`, `VerifyEmail`, `Sessions.Throttle`, `ImportFile`, and
+  `Pipeline` keep no copy, and the mailer writes each link's validity from
+  them.
+- `CLIENT_IP_HEADER` names the header with the client's address behind a
+  proxy, `fly-client-ip` by default in production and none elsewhere; empty
+  uses the peer's address. An invalid name, like an invalid tuning setting,
+  stops startup.
 - Docker Compose has a health check and publishes PostgreSQL only on the
   loopback address.
 
@@ -1782,8 +1799,9 @@ flowchart LR
   command, and the readiness health check, which sends
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
 - `fly.toml` also sets `SIGN_IN_URL` and `MAIL_FROM`, and
-  `config/prod.exs` reads the client address of rate limits from
-  `Fly-Client-IP`, which Fly.io's proxy sets.
+  production reads the client address of rate limits and of API keys from
+  `Fly-Client-IP`, which Fly.io's proxy sets, unless `CLIENT_IP_HEADER` names
+  another.
 - Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, `RESEND_API_KEY`, and
   `WEBHOOK_ENCRYPTION_KEY`, are set with `fly secrets`, never in the
   repository. So is `DEMO_LINKS_ENABLED`, though not secret, so that it

@@ -28,7 +28,8 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
     description:
       "Creates a partner, its first program, named after the partner unless `programName` " <>
         "is given, and, with `userEmail`, its first partner user, all or none. The user " <>
-        "gets an invitation email with a sign-in link valid for 7 days. `Location` has the " <>
+        "gets an invitation email with a sign-in link valid for a configured time, 7 days " <>
+        "by default. `Location` has the " <>
         "partner's path. Operators only.",
     parameters: [OpenApiSchema.csrf_token_parameter()],
     request_body:

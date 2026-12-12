@@ -27,10 +27,11 @@ defmodule LoyaltyEngineApi.MemberEmails.Controller do
     summary: "Add another email of the member",
     description: """
     Emails a link to the web client's email verification page, with a token
-    valid once for 15 minutes. Verifying it links the user to the member
-    enrolled with that email, if any; the answer is the same either way. At
-    most 5 requests per hour for an email and 20 from an address; `429` says
-    in `Retry-After` how many seconds to wait.
+    valid once for a configured time, 15 minutes by default. Verifying it
+    links the user to the member enrolled with that email, if any; the answer
+    is the same either way. The requests for an email and from an address are
+    limited, by default to 5 and 20 an hour; `429` says in `Retry-After` how
+    many seconds to wait.
     """,
     parameters: [OpenApiSchema.csrf_token_parameter()],
     request_body:

@@ -545,12 +545,11 @@ with a step for each improvement that the review finds.
   configuration, with a default and an environment variable: their module,
   value, meaning, and whether to move them, in a document for the user to
   choose from.
-- [ ] **11.9** Move the constants that the user chose in step 11.8 to the
+- [x] **11.9** Move the constants that the user chose in step 11.8 to the
   configuration, read in `config/runtime.exs` from environment variables with
-  their current values as defaults, validated, and documented. Publish the
-  values of the partners' contract and the rules of the domain that they see,
-  from the same constants, in `GET /api/v1/partner-settings` and in the API's
-  reference and emails. Record the decision.
+  their current values as defaults, validated, and documented. The emails
+  state the configured validities and the API's descriptions the defaults.
+  Record the decision.
 - [x] **11.10** Move each table to a PostgreSQL schema named after its context,
   `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
   `imports`, and drop the prefixes that repeat it, such as `webhooks.events`
@@ -559,6 +558,10 @@ with a step for each improvement that the review finds.
   the decision.
 - [x] **11.11** Allow `PATCH` in the CORS policy, so the web client can send
   the `PATCH /api/v1/api-keys/:id` of step 11.3. Amend D47.
+- [ ] **11.12** Publish to partners the values of their contract and the rules
+  of the domain they see, read from the constants and settings that apply
+  them: in `GET /api/v1/partner-settings`, and in the API's reference and the
+  OpenAPI limits, generated rather than written by hand. Record the decision.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

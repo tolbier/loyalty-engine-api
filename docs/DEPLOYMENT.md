@@ -222,6 +222,20 @@ it means every partner sets its endpoint again, with a new secret. Oban's
 jobs live in the same Neon database, in `oban_jobs`, and need no other
 service.
 
+## Tuning
+
+Since step 11.9 the validities of links and sessions, the sign-in rate
+limits, the import limits and pipeline, and the webhook queue read their
+values from the environment, with the code's former values as defaults (D70).
+[The configuration](CONFIGURATION.md) lists the variables. To change one, set
+it in the `[env]` section of `fly.toml` and deploy, or with `fly secrets set`
+to apply it with a restart. An invalid value stops the release, and the
+machines keep the previous one.
+
+`CLIENT_IP_HEADER` defaults to `fly-client-ip` in production, the header
+Fly.io's proxy sets with the client's address. Another proxy needs its own
+header here, and an empty value uses the connection's peer.
+
 ## Requests against the demo
 
 The requests files of D39 run against the demo by choosing their `prod`

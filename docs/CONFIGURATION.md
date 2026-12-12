@@ -1,10 +1,9 @@
 # Configuration
 
-This document lists the settings of the API: those that the environment
-already sets, and the constants in the code that could move to the
-configuration, with a recommendation for each. Step 11.8 wrote the inventory;
-step 11.9 moves the constants that the user chooses, and publishes those that
-partners see.
+This document lists the settings of the API, which the environment sets, and
+the constants that stay in the code, with the reason for each. Step 11.8 wrote
+the inventory, step 11.9 moved the constants that the user chose to the
+configuration (D70), and step 11.12 publishes those that partners see.
 
 ## Settings from the environment
 
@@ -31,9 +30,33 @@ invalid value stops startup with an error that names it.
 | `SECRET_KEY_BASE` | The key of the endpoint's signatures, such as the CSRF token | Required in production | — |
 | `RESEND_API_KEY` | The key of the email service | Required in production | — |
 | `WEBHOOK_ENCRYPTION_KEY` | The key that encrypts the webhook secrets (D62) | Required in production | 32 bytes in Base64 |
+| `CLIENT_IP_HEADER` | The header with the client's address behind a proxy, which the rate limits and the API keys' address ranges read | `fly-client-ip` in production; empty elsewhere, for the peer's address | A header name, or empty |
+
+Since step 11.9 these settings tune behavior, each a positive integer in the
+unit its name gives, with the value the code had as its default (D70):
+
+| Variable | Controls | Default |
+| --- | --- | --- |
+| `SIGN_IN_LINK_VALIDITY_MINUTES` | How long an emailed sign-in link works | 15 |
+| `INVITATION_VALIDITY_DAYS` | How long an invitation's link works (D51) | 7 |
+| `SESSION_VALIDITY_DAYS` | How long a web session lasts, and its cookie | 60 |
+| `EMAIL_VERIFICATION_VALIDITY_MINUTES` | How long a member's email verification link works (D67) | 15 |
+| `SIGN_IN_RATE_WINDOW_MINUTES` | The window of the limits on requests for links | 60 |
+| `SIGN_IN_RATE_PER_ADDRESS` | The requests for links from one client address per window | 20 |
+| `SIGN_IN_RATE_PER_EMAIL` | The requests for links for one email per window | 5 |
+| `IMPORT_MAX_BYTES` | The largest file a partner can upload (D68) | 10000000 |
+| `IMPORT_MAX_LINES` | The most lines of a file, without the blank ones | 50000 |
+| `IMPORT_PROCESSORS` | The import pipeline's concurrent processors, which share the database pool | 4 |
+| `IMPORT_BATCH_SIZE` | The rows the pipeline settles per batch | 100 |
+| `WEBHOOK_CONCURRENCY` | The concurrent webhook deliveries | 10 |
+| `WEBHOOK_JOB_RETENTION_DAYS` | How long finished delivery jobs stay (D62) | 7 |
+
+The emails state each link's configured validity; the API's descriptions state
+the defaults.
 
 Tests ignore `HEALTH_CHECK_TIMEOUT_MS`, the page sizes,
-`CORS_ALLOWED_ORIGINS`, `SIGN_IN_URL`, and `MAIL_FROM`, and use fixed values.
+`CORS_ALLOWED_ORIGINS`, `SIGN_IN_URL`, `MAIL_FROM`, `CLIENT_IP_HEADER`, and the
+settings that tune behavior, and use fixed values.
 `bin/requests` also reads `REQUESTS_DATABASE` and `REQUESTS_PORT`, which only
 that script uses. [Development](DEVELOPMENT.md#configuration) explains how to
 set them locally, and [the deployment](DEPLOYMENT.md) which ones Fly.io sets.
@@ -55,99 +78,65 @@ and internal details, such as pauses and retries, change in the code if ever.
 ## Constants in the code
 
 The tables below list the values that the code fixes, grouped by what they
-control. Each gets one recommendation:
+control, with the reason each stays there: a rule of the domain, a contract
+published to partners, a limit that the database or a protocol imposes, or an
+internal detail with no reason to change per environment. Step 11.8
+recommended moving the others, and step 11.9 moved them.
 
-- **Move**: tuning per environment or a security trade-off that an operator may
-  want to change without a release.
-- **Keep**: a rule of the domain, a contract published to partners, a limit
-  that the database or a protocol imposes, or an internal detail with no reason
-  to change per environment.
+### Rate limits
 
-A proposed variable takes the constant's current value as its default.
-
-### Sign-in and sessions
-
-| Constant | Value | Controls | Recommendation | Variable and validation |
-| --- | --- | --- | --- | --- |
-| [`SignIn` `@link_validity_s`](../apps/loyalty_engine/lib/loyalty_engine/identity/use_cases/sign_in.ex#L22) | 15 minutes | How long an emailed sign-in link works | **Move**: a security trade-off between convenience and exposure | `SIGN_IN_LINK_VALIDITY_MINUTES`, positive integer |
-| [`SignIn` `@invitation_validity_s`](../apps/loyalty_engine/lib/loyalty_engine/identity/use_cases/sign_in.ex#L23) | 7 days | How long an invitation's link works (D51) | **Move**: a security trade-off | `INVITATION_VALIDITY_DAYS`, positive integer |
-| [`SignIn` `@session_validity_s`](../apps/loyalty_engine/lib/loyalty_engine/identity/use_cases/sign_in.ex#L24) | 60 days | How long a web session lasts, and its cookie's `max_age` | **Move**: a security trade-off | `SESSION_VALIDITY_DAYS`, positive integer |
-| [`VerifyEmail` `@validity_s`](../apps/loyalty_engine/lib/loyalty_engine/identity/use_cases/verify_email.ex#L16) | 15 minutes | How long a member's email verification link works (D67) | **Move**, with the sign-in link's | `EMAIL_VERIFICATION_VALIDITY_MINUTES`, positive integer |
-| [`Sessions.Throttle` `@window`](../apps/loyalty_engine_api/lib/loyalty_engine_api/sessions/throttle.ex#L15) | 1 hour | The window of the sign-in link limits | **Move**: rate limits depend on the traffic | `SIGN_IN_RATE_WINDOW_MINUTES`, positive integer |
-| [`Sessions.Throttle` `@per_address`](../apps/loyalty_engine_api/lib/loyalty_engine_api/sessions/throttle.ex#L16) | 20 | Sign-in links requested from one address per window | **Move** | `SIGN_IN_RATE_PER_ADDRESS`, positive integer |
-| [`Sessions.Throttle` `@per_email`](../apps/loyalty_engine_api/lib/loyalty_engine_api/sessions/throttle.ex#L17) | 5 | Sign-in links requested for one email per window | **Move** | `SIGN_IN_RATE_PER_EMAIL`, positive integer |
-| [`Application` `clean_period`](../apps/loyalty_engine_api/lib/loyalty_engine_api/application.ex#L10) | 10 minutes | How often the rate limiter drops expired counters | **Keep**: internal | — |
-| [`client_ip_header`](../config/prod.exs#L10) | `fly-client-ip` | The header with the client's address behind the proxy, used by the rate limits and the API keys' ranges | **Move**: it depends on where the API is deployed | `CLIENT_IP_HEADER`, a header name, or empty to use the peer's address |
-
-The emails, the API's operation descriptions, and the moduledocs state the
-validities in words, such as "within 15 minutes". Moving a validity also means
-writing those texts from the configured value.
+| Constant | Value | Controls | Reason to keep |
+| --- | --- | --- | --- |
+| [`Application` `clean_period`](../apps/loyalty_engine_api/lib/loyalty_engine_api/application.ex#L10) | 10 minutes | How often the rate limiter drops expired counters | internal |
 
 ### Imports
 
-| Constant | Value | Controls | Recommendation | Variable and validation |
-| --- | --- | --- | --- | --- |
-| [`ImportFile` `@max_bytes`](../apps/loyalty_engine/lib/loyalty_engine/imports/import_file.ex#L29) | 10 MB | The largest file a partner can upload (D68) | **Move**: it depends on the machine's memory | `IMPORT_MAX_BYTES`, positive integer |
-| [`ImportFile` `@max_lines`](../apps/loyalty_engine/lib/loyalty_engine/imports/import_file.ex#L30) | 50,000 | The most lines of a file | **Move** | `IMPORT_MAX_LINES`, positive integer |
-| [`ImportFile` `@max_line_bytes`](../apps/loyalty_engine/lib/loyalty_engine/imports/import_file.ex#L31) | 10,000 bytes | The longest line, which any valid record fits in | **Keep**: it bounds the decoder's memory per line, and valid values fit far below it | — |
-| [`Pipeline` `@processors`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L30) | 4 | The pipeline's concurrent processors | **Move**: it depends on the machine's cores and the pool | `IMPORT_PROCESSORS`, positive integer |
-| [`Pipeline` `batch_size`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L50) | 100 rows | The rows settled per batch | **Move** | `IMPORT_BATCH_SIZE`, positive integer |
-| [`Pipeline` `batch_timeout`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L50) | 500 ms | How long a partial batch waits | **Keep**: internal | — |
-| [`Pipeline` `poll_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L45) | 1 second | How often an idle producer looks for rows | **Keep**: step 11.7 replaces the polling with notifications | — |
-| [`Pipeline` `resubscribe_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L43) | 10 seconds | Broadway's wait before it resubscribes a producer | **Keep**: internal | — |
-| [`ApplyRow` `@attempts`, `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/apply_row.ex#L17-L18) | 3, 100 ms | The retries of a row after a conflict | **Keep**: internal | — |
-| [`SettleRows` `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/settle_rows.ex#L19) | 500 ms | The pause before settling a batch again | **Keep**: internal | — |
-| [`ImportStore` `@rows_per_insert`](../apps/loyalty_engine/lib/loyalty_engine/imports/adapters/ecto/import_store.ex#L24) | 5,000 | The rows of one `INSERT` | **Keep**: PostgreSQL limits a statement's parameters | — |
+| Constant | Value | Controls | Reason to keep |
+| --- | --- | --- | --- |
+| [`ImportFile` `@max_line_bytes`](../apps/loyalty_engine/lib/loyalty_engine/imports/import_file.ex#L31) | 10,000 bytes | The longest line, which any valid record fits in | it bounds the decoder's memory per line, and valid values fit far below it |
+| [`Pipeline` `batch_timeout`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L52) | 500 ms | How long a partial batch waits | internal |
+| [`Pipeline` `poll_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L43) | 1 second | How often an idle producer looks for rows | step 11.7 replaces the polling with notifications |
+| [`Pipeline` `resubscribe_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L41) | 10 seconds | Broadway's wait before it resubscribes a producer | internal |
+| [`ApplyRow` `@attempts`, `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/apply_row.ex#L17-L18) | 3, 100 ms | The retries of a row after a conflict | internal |
+| [`SettleRows` `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/settle_rows.ex#L19) | 500 ms | The pause before settling a batch again | internal |
+| [`ImportStore` `@rows_per_insert`](../apps/loyalty_engine/lib/loyalty_engine/imports/adapters/ecto/import_store.ex#L24) | 5,000 | The rows of one `INSERT` | PostgreSQL limits a statement's parameters |
 
 ### Webhooks
 
-| Constant | Value | Controls | Recommendation | Variable and validation |
-| --- | --- | --- | --- | --- |
-| [Oban `queues`](../config/config.exs#L83) | 10 | The concurrent webhook deliveries | **Move**: it depends on the machine and the pool | `WEBHOOK_CONCURRENCY`, positive integer |
-| [Oban `Pruner` `max_age`](../config/config.exs#L84) | 7 days | How long finished delivery jobs stay | **Move**: storage per environment | `WEBHOOK_JOB_RETENTION_DAYS`, positive integer |
-| [`DeliveryWorker` `max_attempts`, `@backoff_s`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/oban/delivery_worker.ex#L9-L14) | 8 attempts over about 28 hours | The retries of a failed delivery | **Keep**: a contract that the partner API's reference publishes | — |
-| [`WebhookClient` `@timeout_ms`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/req/webhook_client.ex#L12) | 10 seconds | How long a partner has to answer | **Keep**: a published contract | — |
-| [`DeliveryWorker` `timeout/1`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/oban/delivery_worker.ex#L32) | 15 seconds | The job's time limit, above the client's | **Keep**: it follows the client's | — |
-| [`Signature` `@tolerance_seconds`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/signature.ex#L11) | 5 minutes | The clock skew a signed delivery tolerates | **Keep**: a published contract, which partners check too | — |
-| [`ManageEndpoint` `@failure_status`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/use_cases/manage_endpoint.ex#L33) | 503 | The status of the demo receiver's failures | **Keep**: demo only | — |
-| [`DemoReceiver` `@max_body`](../apps/loyalty_engine_api/lib/loyalty_engine_api/demo_receiver.ex#L30) | 1 MB | The largest delivery the demo receiver reads | **Keep**: demo only | — |
-| [`DemoReceiver.Inbox` `@keep`](../apps/loyalty_engine_api/lib/loyalty_engine_api/demo_receiver/inbox.ex#L14) | 50 | The deliveries the demo receiver keeps per partner | **Keep**: demo only | — |
+| Constant | Value | Controls | Reason to keep |
+| --- | --- | --- | --- |
+| [`DeliveryWorker` `max_attempts`, `@backoff_s`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/oban/delivery_worker.ex#L9-L14) | 8 attempts over about 28 hours | The retries of a failed delivery | a contract that the partner API's reference publishes |
+| [`WebhookClient` `@timeout_ms`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/req/webhook_client.ex#L12) | 10 seconds | How long a partner has to answer | a published contract |
+| [`DeliveryWorker` `timeout/1`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/adapters/oban/delivery_worker.ex#L32) | 15 seconds | The job's time limit, above the client's | it follows the client's |
+| [`Signature` `@tolerance_seconds`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/signature.ex#L11) | 5 minutes | The clock skew a signed delivery tolerates | a published contract, which partners check too |
+| [`ManageEndpoint` `@failure_status`](../apps/loyalty_engine/lib/loyalty_engine/webhooks/use_cases/manage_endpoint.ex#L33) | 503 | The status of the demo receiver's failures | demo only |
+| [`DemoReceiver` `@max_body`](../apps/loyalty_engine_api/lib/loyalty_engine_api/demo_receiver.ex#L30) | 1 MB | The largest delivery the demo receiver reads | demo only |
+| [`DemoReceiver.Inbox` `@keep`](../apps/loyalty_engine_api/lib/loyalty_engine_api/demo_receiver/inbox.ex#L14) | 50 | The deliveries the demo receiver keeps per partner | demo only |
 
 ### Rules of the domain and of the database
 
 These stay in the code: changing them changes what the platform accepts, and
 some have a database constraint with the same value.
 
-| Constant | Value | Controls | Recommendation |
+| Constant | Value | Controls | Reason to keep |
 | --- | --- | --- | --- |
-| [`MovementRequest` `@max_amount`](../apps/loyalty_engine/lib/loyalty_engine/ledger/movement_request.ex#L50) | 1,000,000,000 | The largest amount of one movement | **Keep**: a rule of the ledger |
-| [`ApiKey` `@max_allowed_ips`](../apps/loyalty_engine/lib/loyalty_engine/identity/api_key.ex#L51) | 20 | The address ranges of a key | **Keep**: a database check enforces it |
-| [`ApiKey`](../apps/loyalty_engine/lib/loyalty_engine/identity/api_key.ex#L50), [`UserToken`](../apps/loyalty_engine/lib/loyalty_engine/identity/user_token.ex#L44), [`Partner`](../apps/loyalty_engine/lib/loyalty_engine/partners/partner.ex#L27), [`Program`](../apps/loyalty_engine/lib/loyalty_engine/ledger/program.ex#L28), [`Enrolment`](../apps/loyalty_engine/lib/loyalty_engine/members/enrolment.ex#L43) name lengths | 100 | The longest names | **Keep**: rules of the API's contract |
-| [`Page` `@max_offset`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/page.ex#L12) | The largest bigint | The furthest page | **Keep**: PostgreSQL's limit |
-| [`EncryptedBinary` `@version`, `@iv_bytes`, `@tag_bytes`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/encrypted_binary.ex#L19-L21) | 1, 12, 16 | The format of the encrypted secrets | **Keep**: a storage format |
-| [`Outage` `@first_pause_ms`, `@longest_pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/outage.ex#L10-L11) | 50 ms, 5 seconds | The waits while the database is unavailable | **Keep**: internal |
-| [`seed_members` `@default_count`](../apps/loyalty_engine/lib/mix/tasks/loyalty_engine.seed_members.ex#L21) | 100 | The fake members the task creates | **Keep**: the task takes a count as its argument |
+| [`MovementRequest` `@max_amount`](../apps/loyalty_engine/lib/loyalty_engine/ledger/movement_request.ex#L50) | 1,000,000,000 | The largest amount of one movement | a rule of the ledger |
+| [`ApiKey` `@max_allowed_ips`](../apps/loyalty_engine/lib/loyalty_engine/identity/api_key.ex#L51) | 20 | The address ranges of a key | a database check enforces it |
+| [`ApiKey`](../apps/loyalty_engine/lib/loyalty_engine/identity/api_key.ex#L50), [`UserToken`](../apps/loyalty_engine/lib/loyalty_engine/identity/user_token.ex#L44), [`Partner`](../apps/loyalty_engine/lib/loyalty_engine/partners/partner.ex#L27), [`Program`](../apps/loyalty_engine/lib/loyalty_engine/ledger/program.ex#L28), [`Enrolment`](../apps/loyalty_engine/lib/loyalty_engine/members/enrolment.ex#L43) name lengths | 100 | The longest names | rules of the API's contract |
+| [`Page` `@max_offset`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/page.ex#L12) | The largest bigint | The furthest page | PostgreSQL's limit |
+| [`EncryptedBinary` `@version`, `@iv_bytes`, `@tag_bytes`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/encrypted_binary.ex#L19-L21) | 1, 12, 16 | The format of the encrypted secrets | a storage format |
+| [`Outage` `@first_pause_ms`, `@longest_pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/infrastructure/outage.ex#L10-L11) | 50 ms, 5 seconds | The waits while the database is unavailable | internal |
+| [`seed_members` `@default_count`](../apps/loyalty_engine/lib/mix/tasks/loyalty_engine.seed_members.ex#L21) | 100 | The fake members the task creates | the task takes a count as its argument |
 
-## The choice for step 11.9
+## What partners see
 
-The user chose every constant recommended to move. Step 11.9 adds these
-variables, each with the current value as its
-default, and read them in `config/runtime.exs` with the existing validation:
-
-| Group | Variables |
-| --- | --- |
-| Sign-in and sessions | `SIGN_IN_LINK_VALIDITY_MINUTES`, `INVITATION_VALIDITY_DAYS`, `SESSION_VALIDITY_DAYS`, `EMAIL_VERIFICATION_VALIDITY_MINUTES`, `SIGN_IN_RATE_WINDOW_MINUTES`, `SIGN_IN_RATE_PER_ADDRESS`, `SIGN_IN_RATE_PER_EMAIL`, `CLIENT_IP_HEADER` |
-| Imports | `IMPORT_MAX_BYTES`, `IMPORT_MAX_LINES`, `IMPORT_PROCESSORS`, `IMPORT_BATCH_SIZE` |
-| Webhooks | `WEBHOOK_CONCURRENCY`, `WEBHOOK_JOB_RETENTION_DAYS` |
-
-Step 11.9 also publishes, in `GET /api/v1/partner-settings` and in the
-API's reference, generated from the same constants:
+Step 11.12 publishes, in `GET /api/v1/partner-settings` and in the API's
+reference, generated from the constants and settings that apply them:
 
 | Group | Values |
 | --- | --- |
 | Partners' contract | The webhooks' attempts and retry schedule, their response time limit, the signature's tolerance, the import limits, and the page sizes |
 | Rules of the domain | A movement's largest amount, a key's address ranges, and the longest names |
 
-The emails and the API's descriptions that state a validity in words are
-also written from the configured value. Step 11.4 adds the personal tokens'
-default and longest validity, 24 hours and 30 days, as configuration too.
+Step 11.4 adds the personal tokens' default and longest validity, 24 hours and
+30 days, as configuration too.

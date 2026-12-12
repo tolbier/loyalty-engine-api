@@ -102,6 +102,71 @@ config :loyalty_engine, LoyaltyEngine.Infrastructure.Page,
   default_size: page_default_size,
   max_size: page_max_size
 
+# Settings that only tune behavior (D70, docs/CONFIGURATION.md): a positive
+# integer, in the unit its variable names. Tests use the defaults, whatever the
+# shell defines.
+read_tuning = fn variable, default ->
+  if config_env() == :test,
+    do: String.to_integer(default),
+    else: read_integer.(variable, default, &(&1 > 0), "a positive integer")
+end
+
+minute_s = 60
+day_s = 24 * 60 * minute_s
+
+# How long each sign-in credential works (D42, D51, D67), in seconds.
+config :loyalty_engine, LoyaltyEngine.Identity,
+  sign_in_link_validity_s: read_tuning.("SIGN_IN_LINK_VALIDITY_MINUTES", "15") * minute_s,
+  invitation_validity_s: read_tuning.("INVITATION_VALIDITY_DAYS", "7") * day_s,
+  session_validity_s: read_tuning.("SESSION_VALIDITY_DAYS", "60") * day_s,
+  email_verification_validity_s:
+    read_tuning.("EMAIL_VERIFICATION_VALIDITY_MINUTES", "15") * minute_s
+
+# The limits of the requests for links, per client address and per email, in a
+# window of milliseconds (D42).
+config :loyalty_engine_api, LoyaltyEngineApi.Sessions.Throttle,
+  window_ms: read_tuning.("SIGN_IN_RATE_WINDOW_MINUTES", "60") * minute_s * 1_000,
+  per_address: read_tuning.("SIGN_IN_RATE_PER_ADDRESS", "20"),
+  per_email: read_tuning.("SIGN_IN_RATE_PER_EMAIL", "5")
+
+# The limits of an uploaded file, and the pipeline's concurrency and batches
+# (D68). The processors share the database pool with the requests.
+config :loyalty_engine, LoyaltyEngine.Imports,
+  max_bytes: read_tuning.("IMPORT_MAX_BYTES", "10000000"),
+  max_lines: read_tuning.("IMPORT_MAX_LINES", "50000"),
+  processors: read_tuning.("IMPORT_PROCESSORS", "4"),
+  batch_size: read_tuning.("IMPORT_BATCH_SIZE", "100")
+
+# The concurrent webhook deliveries, and how long finished delivery jobs stay
+# (D62). Events and attempts outlive them.
+config :loyalty_engine, Oban,
+  queues: [webhooks: read_tuning.("WEBHOOK_CONCURRENCY", "10")],
+  plugins: [
+    {Oban.Plugins.Pruner, max_age: read_tuning.("WEBHOOK_JOB_RETENTION_DAYS", "7") * day_s}
+  ]
+
+# The header with the client's address behind a proxy, which the rate limits
+# and the API keys' address ranges read: Fly.io's in production, and the
+# peer's address when empty, as in development. Tests set it themselves.
+client_ip_header =
+  if config_env() == :test do
+    nil
+  else
+    default_header = if config_env() == :prod, do: "fly-client-ip", else: ""
+
+    case System.get_env("CLIENT_IP_HEADER", default_header) do
+      "" ->
+        nil
+
+      header ->
+        if header =~ ~r/\A[!#$%&'*+.^_`|~0-9A-Za-z-]+\z/,
+          do: String.downcase(header),
+          else: raise("environment variable CLIENT_IP_HEADER must be a header name or empty")
+    end
+  end
+
+config :loyalty_engine_api, client_ip_header: client_ip_header
+
 # The page of the web client that signs in with the token of an emailed link,
 # which follows it in the fragment (D42), and the address that sends them. The
 # page that verifies another email of a member is its sibling (D67).

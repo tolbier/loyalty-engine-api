@@ -4377,7 +4377,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid or has over 10,000 bytes, a customer comes after an operation,\nor it has over 10 MB or 50,000 lines. An `operationId` identifies an\noperation among the partner's, with 1 to 200 printable ASCII characters, so\nuploading it again applies nothing twice.\n",
+        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid or has over 10,000 bytes, a customer comes after an operation,\nor it is over the configured size or lines, by default 10 MB and 50,000\nlines. An `operationId` identifies an\noperation among the partner's, with 1 to 200 printable ASCII characters, so\nuploading it again applies nothing twice.\n",
         "operationId": "createImport",
         "parameters": [
           {
@@ -4743,7 +4743,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Creates a partner, its first program, named after the partner unless `programName` is given, and, with `userEmail`, its first partner user, all or none. The user gets an invitation email with a sign-in link valid for 7 days. `Location` has the partner's path. Operators only.",
+        "description": "Creates a partner, its first program, named after the partner unless `programName` is given, and, with `userEmail`, its first partner user, all or none. The user gets an invitation email with a sign-in link valid for a configured time, 7 days by default. `Location` has the partner's path. Operators only.",
         "operationId": "onboardPartner",
         "parameters": [
           {
@@ -4866,7 +4866,7 @@
     "/api/v1/sign-in-links": {
       "post": {
         "callbacks": {},
-        "description": "Emails a link to the web client's sign-in page, with a token valid once for\n15 minutes. The answer is the same whether the email belongs to a user or\nnot. At most 5 requests per hour for an email and 20 from an address;\n`429` says in `Retry-After` how many seconds to wait.\n",
+        "description": "Emails a link to the web client's sign-in page, with a token valid once\nfor a configured time, 15 minutes by default. The answer is the same\nwhether the email belongs to a user or not. The requests for an email and\nfrom an address are limited, by default to 5 and 20 an hour; `429` says in\n`Retry-After` how many seconds to wait.\n",
         "operationId": "requestSignInLink",
         "parameters": [],
         "requestBody": {
@@ -6941,7 +6941,7 @@
     "/api/v1/me/emails": {
       "post": {
         "callbacks": {},
-        "description": "Emails a link to the web client's email verification page, with a token\nvalid once for 15 minutes. Verifying it links the user to the member\nenrolled with that email, if any; the answer is the same either way. At\nmost 5 requests per hour for an email and 20 from an address; `429` says\nin `Retry-After` how many seconds to wait.\n",
+        "description": "Emails a link to the web client's email verification page, with a token\nvalid once for a configured time, 15 minutes by default. Verifying it\nlinks the user to the member enrolled with that email, if any; the answer\nis the same either way. The requests for an email and from an address are\nlimited, by default to 5 and 20 an hour; `429` says in `Retry-After` how\nmany seconds to wait.\n",
         "operationId": "addOwnEmail",
         "parameters": [
           {
@@ -9260,7 +9260,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Makes the user with the email an operator, registering them, or giving the\nrole back to a revoked operator, and emails them a link to sign in, valid\nfor 7 days. An email of a partner user or an operator answers `422`\n`taken`. Recorded in the audit log. Operators only.\n",
+        "description": "Makes the user with the email an operator, registering them, or giving the\nrole back to a revoked operator, and emails them a link to sign in, valid\nfor a configured time, 7 days by default. An email of a partner user or an operator answers `422`\n`taken`. Recorded in the audit log. Operators only.\n",
         "operationId": "inviteOperator",
         "parameters": [
           {
@@ -9552,7 +9552,7 @@
     "/api/v1/sessions": {
       "post": {
         "callbacks": {},
-        "description": "Exchanges the token of an emailed link for a session of 60 days, sent in\nthe `HttpOnly` cookie `le_session`. The document has the user and the CSRF\ntoken that requests changing state with the cookie send in `X-CSRF-Token`.\n",
+        "description": "Exchanges the token of an emailed link for a session, of 60 days unless\nconfigured otherwise, sent in the `HttpOnly` cookie `le_session`. The document has the user and the CSRF\ntoken that requests changing state with the cookie send in `X-CSRF-Token`.\n",
         "operationId": "signIn",
         "parameters": [],
         "requestBody": {

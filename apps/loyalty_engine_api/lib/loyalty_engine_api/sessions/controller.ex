@@ -29,10 +29,11 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
     operation_id: "requestSignInLink",
     summary: "Request a sign-in link",
     description: """
-    Emails a link to the web client's sign-in page, with a token valid once for
-    15 minutes. The answer is the same whether the email belongs to a user or
-    not. At most 5 requests per hour for an email and 20 from an address;
-    `429` says in `Retry-After` how many seconds to wait.
+    Emails a link to the web client's sign-in page, with a token valid once
+    for a configured time, 15 minutes by default. The answer is the same
+    whether the email belongs to a user or not. The requests for an email and
+    from an address are limited, by default to 5 and 20 an hour; `429` says in
+    `Retry-After` how many seconds to wait.
     """,
     request_body:
       {"A signInLinks document", OpenApiSchema.media_type(), OpenApi.SignInLinkRequest,
@@ -46,8 +47,8 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
     operation_id: "signIn",
     summary: "Sign in with the token of a link",
     description: """
-    Exchanges the token of an emailed link for a session of 60 days, sent in
-    the `HttpOnly` cookie `le_session`. The document has the user and the CSRF
+    Exchanges the token of an emailed link for a session, of 60 days unless
+    configured otherwise, sent in the `HttpOnly` cookie `le_session`. The document has the user and the CSRF
     token that requests changing state with the cookie send in `X-CSRF-Token`.
     """,
     request_body:

@@ -3415,3 +3415,60 @@ two `entries` tables.
 - An upgrade of Oban runs its migrations with `prefix: "oban"`, and tests that
   read its jobs name the schema, such as `use Oban.Testing` with `prefix:`.
 - Earlier decisions and steps keep the table names of their time.
+
+## D70. Read the tuning settings from the environment
+
+**Status.** Accepted and implemented in step 11.9.
+
+**Context.** Step 11.8 listed the constants of the code in
+[the configuration](CONFIGURATION.md). Some tune behavior per environment or
+weigh security against convenience, such as how long a session lasts or how
+many processors read an import, and changing them took a release. The client
+address header of the rate limits was set only in `config/prod.exs`, for
+Fly.io's proxy.
+
+**Decision.**
+
+- **Thirteen settings from the environment.** `config/runtime.exs` reads the
+  validities of sign-in links, invitations, sessions, and email verifications;
+  the sign-in throttle's window and its limits per address and per email; the
+  import file's largest size and number of lines; the import pipeline's
+  processors and batch size; and the webhook queue's concurrency and the
+  pruner's age. Each is a positive integer in the unit its variable names,
+  such as `SESSION_VALIDITY_DAYS`, with the constant's former value as its
+  default, so an unset variable changes nothing.
+- **`CLIENT_IP_HEADER`.** It names the header with the client's address,
+  `fly-client-ip` by default in production and none elsewhere, and an empty
+  value uses the connection's peer. It replaces the setting of
+  `config/prod.exs`.
+- **Validated at startup.** A value that is not a positive integer, or not a
+  header name, stops startup with an error that names the variable.
+- **Fixed in tests.** Tests use the defaults whatever the environment says,
+  as with the page sizes (D9).
+- **Read at run time.** The settings live in each capability's application
+  environment and are read on use, through `Infrastructure.Config` in the
+  domain, so no module keeps a copy in an attribute. The mailer writes each
+  link's validity from them, in its largest whole unit, such as "1 hour".
+- **Defaults in the API's descriptions.** The OpenAPI documents are built at
+  compile time and committed, so their descriptions state the defaults.
+  Step 11.12 publishes the values in force to partners.
+- **The rest stay in the code.** Rules of the domain, the partners' contract,
+  limits of the database or a protocol, and internal details keep their
+  constants, for the reasons the configuration gives.
+
+**Reason.** An operator can shorten sessions after an incident, ease the
+sign-in limits for a demo, or fit the import pipeline to a larger database
+pool with a restart. Defaults equal to the former constants keep every
+environment unchanged, and strict validation turns a typo into a failed
+deployment rather than a surprising limit. Keeping domain rules and the
+contract in the code avoids values that would change what data is valid or
+what partners rely on per environment.
+
+**Consequences.**
+
+- A new tuning setting is read in `config/runtime.exs` with `read_tuning`,
+  tested in `runtime_config_test.exs`, and listed in the configuration.
+- Changing a setting in production is a `fly.toml` or `fly secrets` change,
+  without a build; an invalid value keeps the previous release running.
+- Texts that state a configured value either read it, as the emails do, or
+  say it is a default.

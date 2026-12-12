@@ -1,13 +1,15 @@
 defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
   @moduledoc """
   Sends sign-in links, invitations, and email verifications by email with Swoosh, implementing the
-  `SignInLinkSender` port, through the shared `Infrastructure.Mailer`.
+  `SignInLinkSender` port, through the shared `Infrastructure.Mailer`. Each
+  email states how long its link works, as configured (D70).
   """
 
   @behaviour LoyaltyEngine.Identity.Ports.SignInLinkSender
 
   import Swoosh.Email
 
+  alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Mailer
 
   @impl true
@@ -23,8 +25,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
 
       #{link}
 
-      The link works once, within 15 minutes. If you did not ask to sign in,
-      ignore this email.
+      The link works once, within #{validity(:sign_in_link_validity_s)}. If you
+      did not ask to sign in, ignore this email.
       """)
 
     send_message(message)
@@ -43,8 +45,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
 
     #{link}
 
-    The link works once, within 7 days. After that, ask for a new sign-in link
-    on the sign-in page with this email.
+    The link works once, within #{validity(:invitation_validity_s)}. After that,
+    ask for a new sign-in link on the sign-in page with this email.
     """)
     |> send_message()
   end
@@ -62,8 +64,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
 
     #{link}
 
-    The link works once, within 7 days. After that, ask for a new sign-in link
-    on the sign-in page with this email.
+    The link works once, within #{validity(:invitation_validity_s)}. After that,
+    ask for a new sign-in link on the sign-in page with this email.
     """)
     |> send_message()
   end
@@ -81,10 +83,23 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer do
 
     #{link}
 
-    The link works once, within 15 minutes. If you did not ask for it, ignore
-    this email.
+    The link works once, within #{validity(:email_verification_validity_s)}. If
+    you did not ask for it, ignore this email.
     """)
     |> send_message()
+  end
+
+  # A validity in its largest whole unit, such as "15 minutes" or "7 days".
+  defp validity(key) do
+    seconds = Config.fetch!(LoyaltyEngine.Identity, key)
+
+    {count, unit} =
+      Enum.find_value([day: 86_400, hour: 3_600, minute: 60], {seconds, :second}, fn
+        {unit, size} when rem(seconds, size) == 0 -> {div(seconds, size), unit}
+        _larger -> nil
+      end)
+
+    "#{count} #{unit}#{if count == 1, do: "", else: "s"}"
   end
 
   defp send_message(message) do

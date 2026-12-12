@@ -1,7 +1,8 @@
 defmodule LoyaltyEngine.Identity.UserToken do
   @moduledoc """
   A token of a user, stored as the SHA-256 hash of its secret (D42). Its
-  `context` says what it is for:
+  `context` says what it is for, with the validity it has by default, which
+  is configured (D70):
 
   - `:sign_in_link`, the token of an emailed link, used once within 15
     minutes;
