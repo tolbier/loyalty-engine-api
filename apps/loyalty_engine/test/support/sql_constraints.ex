@@ -97,14 +97,17 @@ defmodule LoyaltyEngine.SqlConstraints do
     Ecto.UUID.load!(public_id)
   end
 
-  # Returns the public id of a key of the partner.
+  # Returns the public id of a key of the partner, created by a new user.
   def insert_api_key!(partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
+    creator = insert_user!("key-creator-#{System.unique_integer([:positive])}@example.com")
+
     %{rows: [[public_id]]} =
       Repo.query!(
-        "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
-          "VALUES (gen_random_uuid(), $1, md5(random()::text), '\\x00', 'Key', now()) " <>
+        "INSERT INTO identity.api_keys " <>
+          "(public_id, partner_id, lookup_id, secret_hash, name, created_by_user_id, inserted_at) " <>
+          "VALUES (gen_random_uuid(), $1, md5(random()::text), '\\x00', 'Key', $2, now()) " <>
           "RETURNING public_id",
-        [Ecto.UUID.dump!(partner_id)]
+        [Ecto.UUID.dump!(partner_id), Ecto.UUID.dump!(creator)]
       )
 
     Ecto.UUID.load!(public_id)

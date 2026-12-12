@@ -1406,6 +1406,15 @@ could disagree with its account.
   inside the test sandbox, unlike a comparison of `xmin`, which savepoints
   change. A writer that sets the setting by hand bypasses the rule on purpose,
   as one that disables the triggers does.
+- Step 11.5 made one exception, in its migration: to delete the API keys
+  without a creator with everything they did (D52), it disabled
+  `transactions_immutable`, `entries_immutable`, and `attempts_append_only`
+  for that deletion only, within the migration's transaction, and enabled
+  them again. It took from each member account's `balance` the entries it
+  deleted, so the balance stays the sum of the entries that remain, and it
+  stops without changing anything if a balance would become negative, because
+  the points were already spent. Every remaining transaction still balances.
+  The deletion cannot be undone.
 
 ## D30. Earn through one store operation with a domain fingerprint
 
@@ -2527,7 +2536,7 @@ after the commit never invites a user that was rolled back.
 
 ## D52. Let operators act for a chosen partner and record who acts
 
-**Status.** Accepted in step 7.17.
+**Status.** Accepted in step 7.17; amended in step 11.5.
 
 **Context.** An operator acted for the demo partner on every partner route
 (D48), so supporting a partner meant signing in as one of its users. No
@@ -2568,6 +2577,14 @@ extra writes; public ids keep the ledger free of Identity's internal ids.
   for.
 - Deleting a user or an API key that acted is restricted; neither is deleted
   today.
+- Since step 11.5 every API key has its creator: `created_by_user_id` is not
+  null. The keys from before step 7.17, which had none, were deleted for good
+  by the migration, not archived, since this is a demo. Their imports, with
+  their rows, went with them, and so did their transactions, the reversals of
+  those in turn, whoever made them, their entries, and the webhook events of
+  all of them, with their attempts and pending jobs (an exception to D29).
+  Their audit entries stay, as the log is append-only, and their snapshots
+  still name the keys (D58).
 
 ## D53. Summarize the platform with the aggregates of a partner's activity
 
@@ -2806,6 +2823,9 @@ log append-only, and reads the log without joining other contexts.
 
 - Entries recorded before step 7.23 have empty details.
 - Revoking a personal token reads it first, to record its name.
+- The entries about the API keys that step 11.5 deleted stay, with their
+  snapshots, which are now the only record of those keys and of what they
+  did.
 
 ## D59. Let partner users invite their colleagues
 
