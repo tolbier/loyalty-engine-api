@@ -3,12 +3,11 @@ defmodule LoyaltyEngine.Webhooks.Signature do
   The signature of a delivery, as [Standard Webhooks](https://www.standardwebhooks.com/)
   defines it (D62): `v1,` and the Base64 HMAC-SHA256 of `id.timestamp.body`
   with the endpoint's secret. A partner checks it, and rejects a timestamp
-  more than 5 minutes from its clock.
+  further from its clock than `DeliveryPolicy` tolerates, 5 minutes.
   """
 
+  alias LoyaltyEngine.Webhooks.DeliveryPolicy
   alias LoyaltyEngine.Webhooks.Endpoint
-
-  @tolerance_seconds 300
 
   @typedoc "Why a delivery does not verify."
   @type verify_error :: :missing_headers | :expired | :invalid_signature
@@ -34,7 +33,7 @@ defmodule LoyaltyEngine.Webhooks.Signature do
   @doc """
   Verifies a delivery as its partner does: its headers, from any list of
   `{name, value}` pairs with lowercase names, such as a `Plug.Conn`'s, must
-  hold an id, a timestamp within 5 minutes of `now`, in Unix seconds, and a
+  hold an id, a timestamp within the policy's tolerance of `now`, in Unix seconds, and a
   `v1` signature of the body with the secret among the signatures they list,
   compared in constant time.
   """
@@ -66,6 +65,9 @@ defmodule LoyaltyEngine.Webhooks.Signature do
   defp same?(signature, expected),
     do: byte_size(signature) == byte_size(expected) and :crypto.hash_equals(signature, expected)
 
-  defp fresh(timestamp, now) when abs(now - timestamp) <= @tolerance_seconds, do: :ok
-  defp fresh(_timestamp, _now), do: {:error, :expired}
+  defp fresh(timestamp, now) do
+    if abs(now - timestamp) <= DeliveryPolicy.signature_tolerance_s(),
+      do: :ok,
+      else: {:error, :expired}
+  end
 end

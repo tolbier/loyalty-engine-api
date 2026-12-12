@@ -23,6 +23,12 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.PartnerScope
   end
 
+  # Any caller, an API key included, without a partner: the API's limits in
+  # force describe the platform (D71).
+  pipeline :any_caller do
+    plug LoyaltyEngineApi.Auth, api_keys: true
+  end
+
   # The partner's document is the public one (D63).
   pipeline :partner_api_spec do
     plug OpenApiSpex.Plug.PutApiSpec, module: LoyaltyEngineApi.PartnerApiSpec
@@ -116,6 +122,12 @@ defmodule LoyaltyEngineApi.Router do
     get "/me/tokens", Users.Controller, :list_tokens
     post "/me/tokens", Users.Controller, :create_token
     delete "/me/tokens/:id", Users.Controller, :revoke_token
+  end
+
+  scope "/api/v1", LoyaltyEngineApi do
+    pipe_through [:api, :any_caller]
+
+    get "/settings", Settings.Controller, :show
   end
 
   scope "/api/v1/me", LoyaltyEngineApi do

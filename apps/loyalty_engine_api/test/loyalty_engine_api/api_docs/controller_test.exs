@@ -108,5 +108,27 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       for topic <- ["Verifying", "Answering", "Retries", "Duplicates", "secret", "demo receiver"],
           do: assert(guide =~ topic)
     end
+
+    test "[RM_11_12] states the delivery policy in force, and where to read the limits", %{
+      document: document
+    } do
+      guide = document["info"]["description"]
+
+      assert guide =~ "more than 5 minutes from\nyour clock"
+      assert guide =~ "within 10 seconds"
+
+      assert guide =~
+               "5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, and 10 hours,\n" <>
+                 "8 attempts in about 28 hours"
+
+      assert guide =~ "`GET /api/v1/settings` gives the API's limits in force"
+      assert Map.has_key?(document["paths"], "/api/v1/settings")
+
+      movement = document["components"]["schemas"]["Movement"]
+
+      assert get_in(movement, ["properties", "data", "properties", "attributes", "properties"])[
+               "amount"
+             ]["maximum"] == LoyaltyEngine.Ledger.max_amount()
+    end
   end
 end

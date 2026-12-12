@@ -139,7 +139,12 @@ defmodule LoyaltyEngineApi.Transactions.OpenApi do
               description: "Currency of the program",
               example: "DEMO"
             },
-            amount: %Schema{type: :integer, minimum: 1, example: 100},
+            amount: %Schema{
+              type: :integer,
+              minimum: 1,
+              maximum: LoyaltyEngine.Ledger.max_amount(),
+              example: 100
+            },
             externalReference: %Schema{type: :string, maxLength: 255}
           }
         })

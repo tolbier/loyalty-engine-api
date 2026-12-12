@@ -134,7 +134,12 @@ defmodule LoyaltyEngineApi.JsonApi.OpenApiSchema do
   def page_parameters do
     [
       "page[number]": [in: :query, description: "Page number, from 1", type: :integer],
-      "page[size]": [in: :query, description: "Page size, from 1 to 100", type: :integer]
+      "page[size]": [
+        in: :query,
+        description:
+          "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
+        type: :integer
+      ]
     ]
   end
 

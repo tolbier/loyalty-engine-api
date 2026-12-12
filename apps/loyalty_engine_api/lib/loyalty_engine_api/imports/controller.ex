@@ -85,8 +85,8 @@ defmodule LoyaltyEngineApi.Imports.Controller do
     Stores the rows of a JSON Lines file and applies them in the background,
     the customers before the operations, or rejects the file whole when a line
     is not valid or has over 10,000 bytes, a customer comes after an operation,
-    or it is over the configured size or lines, by default 10 MB and 50,000
-    lines. An `operationId` identifies an
+    or it is over the size or lines that `GET /api/v1/settings` gives, by
+    default 10 MB and 50,000 lines. An `operationId` identifies an
     operation among the partner's, with 1 to 200 printable ASCII characters, so
     uploading it again applies nothing twice.
     """,

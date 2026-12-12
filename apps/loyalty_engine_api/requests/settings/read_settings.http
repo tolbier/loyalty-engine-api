@@ -1,0 +1,40 @@
+# ReadSettings: GET /api/v1/settings (D71).
+# Run with httpyac, in VS Code or from a terminal, from top to bottom: the ??
+# lines check each response. Choose the local or prod environment
+# (requests/README.md). Any caller reads the API's limits in force, the same
+# for all: here the partner's API key, apiKey. A signed-in user reads them too.
+
+### Read the limits in force
+# Expected: 200 with the singleton current, its webhooks' delivery policy, the
+# import limits, the page sizes, a movement's largest amount, and the most
+# address ranges of a key; the defaults unless the API's configuration changes
+# them.
+GET {{baseUrl}}/api/v1/settings
+Authorization: Bearer {{apiKey}}
+Accept: application/vnd.api+json
+
+?? status == 200
+?? js response.parsedBody.data.type == settings
+?? js response.parsedBody.data.id == current
+?? js response.parsedBody.data.attributes.webhooks.maxAttempts == 8
+?? js response.parsedBody.data.attributes.webhooks.retryDelaysSeconds.length == 7
+?? js response.parsedBody.data.attributes.imports.maxBytes > 0
+?? js response.parsedBody.data.attributes.pagination.maxSize - response.parsedBody.data.attributes.pagination.defaultSize >= 0
+?? js response.parsedBody.data.attributes.movements.maxAmount == 1000000000
+?? js response.parsedBody.data.attributes.apiKeys.maxAllowedIps == 20
+?? js response.parsedBody.data.links.self == /api/v1/settings
+
+### Read the limits with a query parameter
+# Expected: 400 with code bad_request.
+GET {{baseUrl}}/api/v1/settings?page[size]=5
+Authorization: Bearer {{apiKey}}
+
+?? status == 400
+?? js response.parsedBody.errors[0].code == bad_request
+
+### Read the limits without credentials
+# Expected: 401 with code unauthenticated.
+GET {{baseUrl}}/api/v1/settings
+
+?? status == 401
+?? js response.parsedBody.errors[0].code == unauthenticated

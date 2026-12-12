@@ -26,7 +26,7 @@ defmodule LoyaltyEngine.Infrastructure.Page do
   @spec new(term()) :: {:ok, t()} | {:error, :invalid_page}
   def new(attrs) when is_map(attrs) do
     number = Map.get(attrs, :number, 1)
-    size = Map.get(attrs, :size, Config.fetch!(__MODULE__, :default_size))
+    size = Map.get(attrs, :size, default_size())
 
     if valid_number?(number) and valid_size?(size) and (number - 1) * size <= @max_offset,
       do: {:ok, %__MODULE__{number: number, size: size}},
@@ -35,6 +35,14 @@ defmodule LoyaltyEngine.Infrastructure.Page do
 
   def new(_attrs), do: {:error, :invalid_page}
 
+  @doc "The size of a page when none is requested."
+  @spec default_size() :: pos_integer()
+  def default_size, do: Config.fetch!(__MODULE__, :default_size)
+
+  @doc "The largest size a page may have."
+  @spec max_size() :: pos_integer()
+  def max_size, do: Config.fetch!(__MODULE__, :max_size)
+
   @doc "The number of entries before the page."
   @spec offset(t()) :: non_neg_integer()
   def offset(%__MODULE__{number: number, size: size}), do: (number - 1) * size
@@ -42,5 +50,5 @@ defmodule LoyaltyEngine.Infrastructure.Page do
   defp valid_number?(number), do: is_integer(number) and number >= 1
 
   defp valid_size?(size),
-    do: is_integer(size) and size in 1..Config.fetch!(__MODULE__, :max_size)
+    do: is_integer(size) and size in 1..max_size()
 end

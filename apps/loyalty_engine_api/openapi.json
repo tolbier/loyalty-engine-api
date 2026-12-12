@@ -678,6 +678,7 @@
                 "properties": {
                   "amount": {
                     "example": 100,
+                    "maximum": 1000000000,
                     "minimum": 1,
                     "type": "integer"
                   },
@@ -1194,6 +1195,19 @@
           "meta"
         ],
         "title": "MemberCollection",
+        "type": "object"
+      },
+      "SettingsDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Settings"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SettingsDocument",
         "type": "object"
       },
       "ErrorDocument": {
@@ -3157,6 +3171,166 @@
         "title": "CreatedApiKeyDocument",
         "type": "object"
       },
+      "Settings": {
+        "additionalProperties": false,
+        "description": "The API's limits in force, the same for every caller",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "properties": {
+              "apiKeys": {
+                "additionalProperties": false,
+                "properties": {
+                  "maxAllowedIps": {
+                    "description": "The most address ranges of a key",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "maxAllowedIps"
+                ],
+                "type": "object"
+              },
+              "imports": {
+                "additionalProperties": false,
+                "properties": {
+                  "maxBytes": {
+                    "description": "The largest file",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxLineBytes": {
+                    "description": "The longest line",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxLines": {
+                    "description": "The most lines of a file, without the blank ones",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "maxBytes",
+                  "maxLineBytes",
+                  "maxLines"
+                ],
+                "type": "object"
+              },
+              "movements": {
+                "additionalProperties": false,
+                "properties": {
+                  "maxAmount": {
+                    "description": "The largest amount of a movement",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "maxAmount"
+                ],
+                "type": "object"
+              },
+              "pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "defaultSize": {
+                    "description": "The page size when none is requested",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxSize": {
+                    "description": "The largest page size",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "defaultSize",
+                  "maxSize"
+                ],
+                "type": "object"
+              },
+              "webhooks": {
+                "additionalProperties": false,
+                "properties": {
+                  "maxAttempts": {
+                    "description": "Attempts per event, the first one included",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "responseTimeoutSeconds": {
+                    "description": "How long an attempt waits for an answer",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "retryDelaysSeconds": {
+                    "description": "Seconds to wait after each failed attempt, in order",
+                    "items": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "signatureToleranceSeconds": {
+                    "description": "How far a delivery's timestamp may be from your clock",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "maxAttempts",
+                  "responseTimeoutSeconds",
+                  "retryDelaysSeconds",
+                  "signatureToleranceSeconds"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "apiKeys",
+              "imports",
+              "movements",
+              "pagination",
+              "webhooks"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "enum": [
+              "current"
+            ],
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": false,
+            "properties": {
+              "self": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "settings"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "id",
+          "links",
+          "type"
+        ],
+        "title": "Settings",
+        "type": "object"
+      },
       "Program": {
         "additionalProperties": false,
         "description": "A partner's loyalty program and the currency of its points",
@@ -4291,7 +4465,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -4377,7 +4551,7 @@
       },
       "post": {
         "callbacks": {},
-        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid or has over 10,000 bytes, a customer comes after an operation,\nor it is over the configured size or lines, by default 10 MB and 50,000\nlines. An `operationId` identifies an\noperation among the partner's, with 1 to 200 printable ASCII characters, so\nuploading it again applies nothing twice.\n",
+        "description": "Stores the rows of a JSON Lines file and applies them in the background,\nthe customers before the operations, or rejects the file whole when a line\nis not valid or has over 10,000 bytes, a customer comes after an operation,\nor it is over the size or lines that `GET /api/v1/settings` gives, by\ndefault 10 MB and 50,000 lines. An `operationId` identifies an\noperation among the partner's, with 1 to 200 printable ASCII characters, so\nuploading it again applies nothing twice.\n",
         "operationId": "createImport",
         "parameters": [
           {
@@ -4576,7 +4750,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -4667,7 +4841,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -5370,6 +5544,78 @@
         ]
       }
     },
+    "/api/v1/settings": {
+      "get": {
+        "callbacks": {},
+        "description": "The limits that the API applies now, configured ones included, so a client\nadapts to them rather than hard-coding them: how webhooks are delivered and\nsigned, the size of an import file, the page sizes, a movement's largest\namount, and the most address ranges of an API key. They are the same for\nevery caller, and change only when the platform's configuration does.\n",
+        "operationId": "getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDocument"
+                }
+              }
+            },
+            "description": "The limits in force"
+          },
+          "400": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "406": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "Read the API's limits in force",
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
     "/api/v1/transactions/{id}": {
       "get": {
         "callbacks": {},
@@ -5505,7 +5751,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -5613,7 +5859,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -5823,7 +6069,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -6239,7 +6485,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -6594,7 +6840,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -7095,7 +7341,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -8468,7 +8714,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -8633,7 +8879,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,
@@ -9768,7 +10014,7 @@
             }
           },
           {
-            "description": "Page size, from 1 to 100",
+            "description": "Page size, from 1 to the largest that `GET /api/v1/settings` gives, 100 by default",
             "in": "query",
             "name": "page[size]",
             "required": false,

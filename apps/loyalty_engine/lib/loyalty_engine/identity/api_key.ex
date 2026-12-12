@@ -52,6 +52,10 @@ defmodule LoyaltyEngine.Identity.ApiKey do
 
   @timestamps_opts [type: :utc_datetime_usec, updated_at: false]
 
+  @doc "The most address ranges a key may be limited to."
+  @spec max_allowed_ips() :: pos_integer()
+  def max_allowed_ips, do: @max_allowed_ips
+
   @schema_prefix "identity"
   schema "api_keys" do
     field :public_id, Ecto.UUID, autogenerate: true

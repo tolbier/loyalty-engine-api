@@ -214,6 +214,10 @@ defmodule LoyaltyEngine.Identity do
           {:ok, ApiKey.t()} | {:error, :active | :not_found | ManageApiKeys.not_allowed()}
   defdelegate archive_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :archive
 
+  @doc "The most address ranges an API key may be limited to (step 11.3)."
+  @spec max_allowed_ips() :: pos_integer()
+  defdelegate max_allowed_ips(), to: ApiKey
+
   @doc "Whether a bearer token is an API key's secret, by its `le_live_` prefix."
   @spec api_key?(term()) :: boolean()
   defdelegate api_key?(token), to: ApiKey
