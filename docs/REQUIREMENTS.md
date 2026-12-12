@@ -541,14 +541,16 @@ with a step for each improvement that the review finds.
   instead of polling every second: a new import notifies in the transaction
   that stores its rows, the producer fetches at once, and a slow poll stays as
   a fallback. Amend D68.
-- [ ] **11.8** Inventory the constants in the code that could move to the
+- [x] **11.8** Inventory the constants in the code that could move to the
   configuration, with a default and an environment variable: their module,
   value, meaning, and whether to move them, in a document for the user to
   choose from.
 - [ ] **11.9** Move the constants that the user chose in step 11.8 to the
   configuration, read in `config/runtime.exs` from environment variables with
-  their current values as defaults, validated, and documented. Record the
-  decision.
+  their current values as defaults, validated, and documented. Publish the
+  values of the partners' contract and the rules of the domain that they see,
+  from the same constants, in `GET /api/v1/partner-settings` and in the API's
+  reference and emails. Record the decision.
 - [x] **11.10** Move each table to a PostgreSQL schema named after its context,
   `members`, `ledger`, `identity`, `partners`, `audit`, `webhooks`, and
   `imports`, and drop the prefixes that repeat it, such as `webhooks.events`
